@@ -2,19 +2,20 @@
 {{define "fn/benchCsMapValLit"}}{{- $value := index .Args 0 -}}{{- $values := dict "bool" "i % 2 == 0" "string" "LargeString" "byte[]" "new byte[] { (byte)(i & 0xFF) }" "float" "(float)i * 0.5f" "double" "(double)i * 0.5" "long" "(long)i" "ulong" "(ulong)i" "uint" "(uint)i" "int" "i" -}}{{- if $value.MapValIsMsg -}}{{printf "new %s { Value = Build%s() }" $value.WrapMapValCS $value.MapValCS}}{{- else -}}{{- if has $values $value.MapValCS -}}{{get $values $value.MapValCS}}{{- else -}}{{printf "(%s)1" $value.MapValCS}}{{- end -}}{{- end -}}{{end}}
 {{define "fn/benchCsFixedMapValLit"}}{{- $value := index .Args 0 -}}{{- $values := dict "bool" "true" "string" "\"value\"" "byte[]" "new byte[] { 0x01 }" "float" "1.5f" "double" "1.5" "long" "42L" "ulong" "42UL" "uint" "42U" "int" "42" -}}{{- if $value.MapValIsMsg -}}{{printf "new %s { Value = Build%s() }" $value.WrapMapValCS $value.MapValCS}}{{- else -}}{{- if has $values $value.MapValCS -}}{{get $values $value.MapValCS}}{{- else -}}{{printf "(%s)1" $value.MapValCS}}{{- end -}}{{- end -}}{{end}}
 {{define "fn/benchCsElemLit"}}{{- $value := index .Args 0 -}}{{- $values := dict "bool" "i % 2 == 0" "string" "LargeString" "byte[]" "new byte[] { (byte)(i & 0xFF) }" "float" "(float)i * 0.5f" "double" "(double)i * 0.5" "long" "(long)i" "ulong" "(ulong)i" "uint" "(uint)i" "int" "i" -}}{{- if $value.ElemIsMsg -}}{{printf "Build%s()" $value.ElemTypeCS}}{{- else -}}{{- if has $values $value.ElemTypeCS -}}{{get $values $value.ElemTypeCS}}{{- else -}}{{printf "(%s)1" $value.ElemTypeCS}}{{- end -}}{{- end -}}{{end}}
-{{define "fn/benchCsScalarLit"}}{{- $value := index .Args 0 -}}{{- $values := dict "bool" "true" "double" "1.5" "float" "1.5f" "sint32" "-1" "sfixed32" "-1" "sint64" "-1L" "sfixed64" "-1L" "int64" "1L" "uint32" "1U" "fixed32" "1U" "uint64" "1UL" "fixed64" "1UL" -}}{{- if $value.IsEnum -}}{{printf "(%s)1" $value.WriterType}}{{- else -}}{{- if has $values $value.Type -}}{{get $values $value.Type}}{{- else -}}1{{- end -}}{{- end -}}{{end}}
+{{define "fn/benchCsScalarLit"}}{{- $value := index .Args 0 -}}{{- $values := dict "bool" "true" "double" "1.5" "float" "1.5f" "sint32" "-1" "sfixed32" "-1" "sint64" "-1L" "sfixed64" "-1L" "int64" "1L" "uint32" "1U" "fixed32" "1U" "uint64" "1UL" "fixed64" "1UL" -}}{{- if $value.IsEnum -}}{{printf "(%s)1" $value.WriterType}}{{- else if $value.IsDecimal -}}1.5m{{- else -}}{{- if has $values $value.Type -}}{{get $values $value.Type}}{{- else -}}1{{- end -}}{{- end -}}{{end}}
 {{define "fn/csDefault"}}{{- $value := index .Args 0 -}}{{- $values := dict "bool" "false" "string" "\"\"" "double" "0.0" "float" "0.0f" "decimal" "0m" -}}{{- if has $values $value -}}{{get $values $value}}{{- else -}}{{if or (hasSuffix $value "[]") (hasPrefix $value "Dictionary<")}}null{{else}}0{{end}}{{- end -}}{{end}}
 {{define "fn/csSampleLit"}}{{- $field := index .Args 0 -}}
 {{- if $field.IsMap -}}{{- $key := or (primitiveCSLit $field.MapKeyCS) "1" -}}{{- $value := "" -}}
 {{- if $field.MapValIsMsg -}}{{- if $field.UseMapValWrapper -}}
-{{- if $field.MapValIsSelfRef -}}{{- $value = printf "new %s()" $field.WrapMapValCS -}}
+{{- if $field.ElemIsRecursive -}}{{- $value = printf "new %s()" $field.WrapMapValCS -}}
 {{- else -}}{{- $value = printf "new %s { Value = %sTests.MakeSample%s() }" $field.WrapMapValCS $field.MapValCS $field.MapValCS -}}{{- end -}}
 {{- else -}}{{- $value = printf "%sTests.MakeSample%s()" $field.MapValCS $field.MapValCS -}}{{- end -}}
 {{- else -}}{{- $value = or (primitiveCSLit $field.MapValCS) (printf "(%s)1" $field.MapValCS) -}}{{- end -}}
 {{printf "new %s { { %s, %s } }" (or $field.EffWriterType $field.WriterType) $key $value}}
 {{- else if $field.IsRepeated -}}
 {{- $value := or (primitiveCSLit $field.ElemTypeCS) (printf "(%s)1" $field.ElemTypeCS) -}}
-{{- if $field.ElemIsMsg -}}{{- $value = printf "%sTests.MakeSample%s()" $field.ElemTypeCS $field.ElemTypeCS -}}{{- end -}}
+{{- if $field.ElemIsRecursive -}}{{- $value = printf "%sTests.MakeValueTypeOnly%s()" $field.ElemTypeCS $field.ElemTypeCS -}}
+{{- else if $field.ElemIsMsg -}}{{- $value = printf "%sTests.MakeSample%s()" $field.ElemTypeCS $field.ElemTypeCS -}}{{- end -}}
 {{printf "new %s { %s }" $field.WriterType $value}}
 {{- else if $field.IsMsg -}}{{- if $field.UseDirectWrapper -}}{{printf "new %s()" $field.EffWriterType}}{{- else -}}{{printf "%sTests.MakeSample%s()" $field.WriterType $field.WriterType}}{{- end -}}
 {{- else -}}{{or (primitiveCSLit $field.WriterType) (printf "(%s)1" $field.WriterType)}}{{- end -}}{{end}}
@@ -38,6 +39,7 @@
 {{- if eq $field.MapKeyCS "bool" -}}{{- $fixed := benchCsFixedMapValLit $field -}}{{printf "dict[true] = %s; dict[false] = %s;" $fixed $fixed}}
 {{- else -}}{{- $key := "i" -}}{{- if eq $field.MapKeyCS "string" -}}{{- $key = "i.ToString()" -}}{{- else if eq $field.MapKeyCS "long" "ulong" "uint" -}}{{- $key = printf "(%s)i" $field.MapKeyCS -}}{{- end -}}
 {{printf "for (var i = 0; i < 101; i++) { dict[%s] = %s; }" $key (benchCsMapValLit $field)}}{{- end -}}{{end}}
+{{define "fn/hasAnyCycleField"}}{{- $found := false -}}{{- range index .Args 0 -}}{{- if .InCycle -}}{{- $found = true -}}{{- end -}}{{- end -}}{{return $found}}{{end}}
 {{define "fn/benchCsSliceFill"}}{{printf "for (var i = 0; i < 101; i++) { lst.Add(%s); }" (benchCsElemLit (index .Args 0))}}{{end}}
 {{define "fn/csUrlKeyParse"}}{{- $type := index .Args 0 -}}{{- $name := index .Args 1 -}}
 {{- if eq $type "string" -}}var _key = _mk;{{- else if eq $type "bool" -}}var _key = _mk == "true" || _mk == "1";{{- else -}}

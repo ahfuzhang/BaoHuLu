@@ -1,10 +1,11 @@
 {{with model .}}
-{{/* YAML 编码。共享 YAML key 和注释常量只在本文件定义。 */ -}}
+{{/* YAML encoding. The shared YAML key and comment constants are defined only in this file. */ -}}
 {{template "partials/header.go.tpl" .}}
 
 import (
 	"encoding/base64"
 	"strconv"
+	"strings"
 {{- if hasDecimalFields .Msg.Fields}}
 	"github.com/govalues/decimal"
 {{- end}}
@@ -14,6 +15,7 @@ import (
 var (
 	_ = base64.StdEncoding
 	_ = strconv.IntSize
+	_ = strings.TrimSpace
 {{- if hasDecimalFields .Msg.Fields}}
 	_ = decimal.Decimal{}
 {{- end}}
@@ -75,6 +77,9 @@ func (m *{{$goName}}) ToYAML(dst []byte, indent int) []byte {
 	_ = sp2
 	// _strVal appends a YAML-safe string scalar value, quoting when necessary.
 	_strVal := func(dst []byte, s string) []byte {
+		if s == "" || strings.TrimSpace(s) != s {
+			return strconv.AppendQuote(dst, s)
+		}
 		for i := 0; i < len(s); i++ {
 			c := s[i]
 			if c < 0x20 || c == ':' || c == '#' || c == '"' || c == '\'' || c == '\\' ||
@@ -251,7 +256,9 @@ func (m *{{$goName}}) ToYAML(dst []byte, indent int) []byte {
 			dst = append(dst, ": "...)
 {{- if .MapValIsMsg}}
 			dst = append(dst, '\n')
-			dst = _v.ToYAML(dst, indent+4)
+			if _v != nil {
+				dst = _v.ToYAML(dst, indent+4)
+			}
 {{- else if eq .MapVal "string"}}
 			dst = _strVal(dst, _v)
 			dst = append(dst, '\n')
@@ -343,7 +350,7 @@ func (m *{{$goName}}) ToYAML(dst []byte, indent int) []byte {
 {{- if .IsRecursive}}
 	if m.{{.Name}} != nil {
 		_sub{{.Name}} := m.{{.Name}}.ToYAML(nil, indent+2)
-		if len(_sub{{.Name}}) > 0 {
+		{ // an empty message is written too: it is distinct from nil
 {{- range $i, $line := $cmt}}
 			dst = append(dst, sp...)
 			dst = append(dst, '#')

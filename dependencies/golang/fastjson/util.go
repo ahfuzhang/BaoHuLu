@@ -9,7 +9,7 @@ func b2s(b []byte) string {
 	return *(*string)(unsafe.Pointer(&b))
 }
 
-// todo: 这个做法居然比 unsafe.String() 更快。需要搞懂为什么
+// todo: surprisingly, this approach is faster than unsafe.String(). Need to figure out why
 func s2b(s string) (b []byte) {
 	strh := (*reflect.StringHeader)(unsafe.Pointer(&s))
 	sh := (*reflect.SliceHeader)(unsafe.Pointer(&b))

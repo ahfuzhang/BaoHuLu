@@ -1,5 +1,5 @@
 {{with model .}}
-{{/* JSON 解码：FromJSON、fromJSONValue 和 fromJSONArray。 */ -}}
+{{/* JSON decoding: FromJSON, fromJSONValue and fromJSONArray. */ -}}
 {{template "partials/header.go.tpl" .}}
 
 import (
@@ -433,7 +433,7 @@ func (r *Readonly{{$goName}}) fromJSONValue(obj *fastjson.Object, parser *fastjs
 {{- $kc := jsonMapKeyClass .MapKey}}
 {{- if eq $kc "string"}}
 				mKey = unsafe.String(unsafe.SliceData(mk), len(mk))
-				mKey = r.strArena.PutString(mKey)  // copy string  // todo: 如果 key 存在转义字符，这时候就会导致重复拷贝
+				mKey = r.strArena.PutString(mKey)  // copy string  // todo: if the key contains escape characters, this causes a redundant copy
 {{- else if eq $kc "bool"}}
 				mKey = unsafe.String(unsafe.SliceData(mk), len(mk)) == "true"
 {{- else if eq $kc "signed32"}}

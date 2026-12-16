@@ -29,7 +29,7 @@ type Parser struct {
 func (p *Parser) Parse(s string, arena *Arena) (*Value, error) {
 	s = skipWS(s)
 	// p.b = append(p.b[:0], s...) // don't copy
-	//p.c.reset()   // 使用者在使用之前记得 reset
+	//p.c.reset()   // callers must remember to reset before use
 	p.c.arena = arena
 
 	v, tail, err := p.c.parseValue(s, 0)
@@ -58,8 +58,8 @@ func (p *Parser) ParseBytes(b []byte, arena *Arena) (*Value, error) {
 
 type cache struct {
 	vs []Value
-	//arena []byte // todo: 这个对象，最好由 ReadonlyXXX 对象来提供，避免 Parser 重用时产生问题
-	// 另一个办法：每个 ReadonlyXXX 中，嵌入一个 Parser 对象
+	//arena []byte // todo: this object should preferably be provided by the ReadonlyXXX object, to avoid problems when the Parser is reused
+	// Alternative: embed a Parser object in each ReadonlyXXX
 	arena *Arena
 }
 
@@ -278,7 +278,7 @@ func (c *cache) parseObject(s string, depth int) (*Value, string, error) {
 	}
 }
 
-// 资源占用 14.32%
+// resource usage: 14.32%
 func (c *cache) unescapeStringBestEffort(s string) (bool, string) {
 	n := strings.IndexByte(s, '\\')
 	if n < 0 {
@@ -297,7 +297,7 @@ func (c *cache) unescapeStringBestEffort(s string) (bool, string) {
 		b := c.arena[len(c.arena)-len(s):] // It is safe to do, since b is no longer reachable after this line.
 	*/
 	b := c.arena.PutBytes(unsafe.Slice(unsafe.StringData(s), len(s)))
-	// 重大 bug: 当 Parser 对象 Reset() 后，解析后的对象中的 string 被清空。或者：parser 重复使用时，字符串的内容被覆盖。
+	// Critical bug: after the Parser object is Reset(), the strings in the parsed objects are cleared. Or: when the parser is reused, the string contents are overwritten.
 	b = b[:n]
 	s = s[n+1:]
 	for len(s) > 0 {
@@ -327,7 +327,7 @@ func (c *cache) unescapeStringBestEffort(s string) (bool, string) {
 				break
 			}
 			xs := s[:4]
-			x, err := strconv.ParseUint(xs, 16, 16) // 占 7.68%
+			x, err := strconv.ParseUint(xs, 16, 16) // accounts for 7.68%
 			if err != nil {
 				// Invalid escape sequence. Just store it unchanged.
 				b = append(b, "\\u"...)
@@ -346,7 +346,7 @@ func (c *cache) unescapeStringBestEffort(s string) (bool, string) {
 				b = append(b, xs...)
 				break
 			}
-			x1, err := strconv.ParseUint(s[2:6], 16, 16) // 占 7.68%
+			x1, err := strconv.ParseUint(s[2:6], 16, 16) // accounts for 7.68%
 			if err != nil {
 				b = append(b, "\\u"...)
 				b = append(b, xs...)
@@ -372,7 +372,7 @@ func (c *cache) unescapeStringBestEffort(s string) (bool, string) {
 
 // parseRawKey is similar to parseRawString, but is optimized
 // for small-sized keys without escape sequences.
-func parseRawKey(s string) (string, string, error) { // todo: 占比 5.17%，值得优化
+func parseRawKey(s string) (string, string, error) { // todo: accounts for 5.17%, worth optimizing
 	for i := range len(s) {
 		if s[i] == '"' {
 			// Fast path.
@@ -499,8 +499,8 @@ func (o *Object) Visit(f func(key []byte, v *Value) bool, p *Parser, skipUnescap
 		return
 	}
 	if skipUnescapeKeys {
-		// 当上层知道所需要的 key 一定没有特殊字符时，跳过解析 key 的步骤
-		// 6.79% => 3.18%, 优化后，o.unescapeKeys(p) 函数的占比降低了
+		// When the caller knows that the required keys contain no special characters, skip the key unescaping step
+		// 6.79% => 3.18%, the share of the o.unescapeKeys(p) function dropped after this optimization
 		o.keysUnescaped = true
 	} else {
 		o.unescapeKeys(p)

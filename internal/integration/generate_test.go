@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -67,6 +68,14 @@ func TestCapabilityMatrix(t *testing.T) {
 						if err != nil {
 							t.Fatal(err)
 						}
+						if err := filepath.WalkDir(output, func(path string, _ fs.DirEntry, err error) error {
+							if err == nil && filepath.Ext(path) == ".json" {
+								err = fmt.Errorf("unexpected JSON output: %s", path)
+							}
+							return err
+						}); err != nil {
+							t.Fatal(err)
+						}
 						projects := 0
 						for _, name := range result.Written {
 							if strings.HasSuffix(name, ".csproj") || name == "go.mod" {
@@ -112,6 +121,52 @@ func compileGenerated(t *testing.T, language, directory string, withTest, withBe
 	}
 	if withBench {
 		run("dotnet", "build", "Benchmarks/Matrix.Benchmarks.csproj", "--nologo")
+	}
+}
+
+// TestGoRoundtripFixtures runs, not just compiles, the tests generated for fixtures
+// that together cover every field shape.
+func TestGoRoundtripFixtures(t *testing.T) {
+	if os.Getenv("BAOHULU_BUILD_GENERATED") != "1" {
+		t.Skip("set BAOHULU_BUILD_GENERATED=1 to run the generated tests")
+	}
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := templates.Open("builtin:golang")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"AllTypes.proto", "Shapes.proto", "Symmetry.proto"} {
+		t.Run(name, func(t *testing.T) {
+			source, err := os.ReadFile(filepath.Join("testdata", name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(source), "@gen_test_code=on") {
+				source = append([]byte("// @gen_test_code=on\n"), source...)
+			}
+			filename, output := filepath.Join(t.TempDir(), name), t.TempDir()
+			if err := os.WriteFile(filename, source, 0644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := codegen.Generate(codegen.Options{Source: filename, TemplateDir: "builtin:golang", OutputDir: output}, bundle); err != nil {
+				t.Fatal(err)
+			}
+			for _, arguments := range [][]string{
+				{"mod", "edit", "-replace=github.com/ahfuzhang/BaoHuLu=" + root},
+				{"mod", "tidy"},
+				{"test", "./..."},
+			} {
+				process := exec.Command("go", arguments...)
+				process.Dir = output
+				process.Env = append(os.Environ(), "GOWORK=off")
+				if text, err := process.CombinedOutput(); err != nil {
+					t.Fatalf("go %v: %v\n%s", arguments, err, text)
+				}
+			}
+		})
 	}
 }
 

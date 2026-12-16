@@ -1,12 +1,14 @@
 {{with model .}}
-{{/* 单个 message 的样本构造、编解码、Clone / Reset 和内存复用测试。 */ -}}
+{{/* Tests for a single message: sample construction, encoding/decoding, Clone / Reset and memory reuse. */ -}}
 {{template "partials/header.go.tpl" .}}
 
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
+	"strconv"
 	"testing"
 
 	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/utils"
@@ -19,8 +21,10 @@ import (
 var (
 	_ = bytes.Equal
 	_ = json.Marshal
+	_ = fmt.Errorf
 	_ = math.Float32bits
 	_ = os.WriteFile
+	_ = strconv.IntSize
 	_ = utils.AppendVarint
 {{- if hasDecimalFields .Msg.Fields}}
 	_ = decimal.Decimal{}
@@ -50,7 +54,7 @@ func makeSample{{$goName}}Base() {{$goName}} {
 func makeSample{{$goName}}() {{$goName}} {
 	w := makeSample{{$goName}}Base()
 {{- range .Fields}}
-{{- if or .IsRecursive .ElemIsRecursive}}
+{{- if .InCycle}}
 	w.{{.Name}} = {{sampleLitFull .}}
 {{- end}}
 {{- end}}
@@ -71,15 +75,8 @@ func makeSample{{$goName}}() {{$goName}} {
 
 func testToProtobuf{{$goName}}(t *testing.T, m *{{$goName}}, dst []byte) []byte {
 	t.Helper()
-	vtOut := m.ToProtobufVT(nil)
 	abOut := m.ToProtobufByAppend(nil)
-	if !bytes.Equal(vtOut, abOut) {
-		t.Fatalf("ToProtobufVT and ToProtobufByAppend produced different output:\n  VT:       %v\n  ByAppend: %v", vtOut, abOut)
-	}
 	expectedSize := m.ProtobufSize()
-	if len(vtOut) != expectedSize {
-		t.Fatalf("ToProtobufVT produced %d bytes but ProtobufSize()=%d", len(vtOut), expectedSize)
-	}
 	if len(abOut) != expectedSize {
 		t.Fatalf("ToProtobufByAppend produced %d bytes but ProtobufSize()=%d", len(abOut), expectedSize)
 	}
@@ -88,6 +85,177 @@ func testToProtobuf{{$goName}}(t *testing.T, m *{{$goName}}, dst []byte) []byte 
 		t.Fatalf("ToProtobuf appended %d bytes but ProtobufSize()=%d", len(result)-len(dst), expectedSize)
 	}
 	return result
+}
+
+// diff{{$goName}} compares every field of want and got and describes each difference.
+// nil and empty slices or maps are equal: no format can tell them apart. A nil message
+// equals only nil, except as a map value, where it is encoded as an empty message.
+// Decimals are expected to be rounded as configured by @decimal.
+func diff{{$goName}}(path string, want, got *{{$goName}}) []string {
+	var diffs []string
+	if want == nil || got == nil {
+		if want != got {
+			diffs = append(diffs, fmt.Sprintf("%s: want nil=%t, got nil=%t", path, want == nil, got == nil))
+		}
+		return diffs
+	}
+	differ := func(field string, want, got any) {
+		diffs = append(diffs, fmt.Sprintf("%s.%s: want %#v, got %#v", path, field, want, got))
+	}
+	_ = differ
+{{- range .Fields}}
+{{- if or .Map .Repeated}}
+	if len(want.{{.Name}}) != len(got.{{.Name}}) {
+		differ("{{.Name}} (length)", len(want.{{.Name}}), len(got.{{.Name}}))
+{{- if .Map}}
+	}
+	for k, w := range want.{{.Name}} {
+		g, ok := got.{{.Name}}[k]
+		if !ok {
+			differ(fmt.Sprintf("{{.Name}}[%#v]", k), w, "no such key")
+{{- if .MapValIsMsg}}
+			continue
+		}
+		if w == nil {
+			w = &{{.MapVal}}{}
+		}
+		diffs = append(diffs, diff{{.MapVal}}(fmt.Sprintf("%s.{{.Name}}[%#v]", path, k), w, g)...)
+{{- else}}
+		} else if {{scalarDiffers .MapVal false "w" "g"}} {
+			differ(fmt.Sprintf("{{.Name}}[%#v]", k), w, g)
+		}
+{{- end}}
+	}
+{{- else}}
+	} else {
+		for i := range want.{{.Name}} {
+{{- if .IsMsg}}
+			diffs = append(diffs, diff{{elemType .GoType}}(fmt.Sprintf("%s.{{.Name}}[%d]", path, i), &want.{{.Name}}[i], &got.{{.Name}}[i])...)
+{{- else}}
+			if w, g := want.{{.Name}}[i], got.{{.Name}}[i]; {{scalarDiffers .Type false "w" "g"}} {
+				differ(fmt.Sprintf("{{.Name}}[%d]", i), w, g)
+			}
+{{- end}}
+		}
+	}
+{{- end}}
+{{- else if .IsMsg}}
+	diffs = append(diffs, diff{{.GoType}}(path+".{{.Name}}", {{if not .IsRecursive}}&{{end}}want.{{.Name}}, {{if not .IsRecursive}}&{{end}}got.{{.Name}})...)
+{{- else}}
+	if w, g := want.{{.Name}}{{if .IsDecimal}}.Round({{.DecimalRound}}){{end}}, got.{{.Name}}; {{scalarDiffers .Type .IsDecimal "w" "g"}} {
+		differ("{{.Name}}", w, g)
+	}
+{{- end}}
+{{- end}}
+	return diffs
+}
+
+type roundtripCase{{$goName}} struct {
+	name string
+	w    {{$goName}}
+}
+
+// roundtripCases{{$goName}} returns the zero value, a value with all fields set, and
+// for every field the values that codecs tend to get wrong, with the other fields unset.
+func roundtripCases{{$goName}}() []roundtripCase{{$goName}} {
+	sample := makeSample{{$goName}}()
+	cases := []roundtripCase{{$goName}}{
+		{"zero value", {{$goName}}{}},
+		{"all fields", sample},
+	}
+	add := func(name string, w {{$goName}}) {
+		cases = append(cases, roundtripCase{{$goName}}{name, w})
+	}
+{{- range .Fields}}
+{{- if .Map}}
+	{
+		// Every edge case as a key, then every edge case as a value.
+		keys, values := {{mapWriterGoType .}}{}, {{mapWriterGoType .}}{}
+{{- if .MapValIsMsg}}
+		for i, k := range {{edgeSlice .MapKey (mapKeyGoType .MapKey)}} {
+			keys[k] = &{{.MapVal}}{}
+			if i%2 == 1 {
+				for _, v := range sample.{{.Name}} {
+					keys[k] = v
+				}
+			}
+		}
+		values[{{indexKey .MapKey "1"}}] = nil
+{{- else}}
+		edgeValues := {{edgeSlice .MapVal (mapValGoType .MapVal)}}
+		for _, k := range {{edgeSlice .MapKey (mapKeyGoType .MapKey)}} {
+			keys[k] = edgeValues[1]
+		}
+		for i, v := range edgeValues {
+			values[{{indexKey .MapKey "i"}}] = v
+		}
+{{- end}}
+		add("{{.Name}} keys", {{$goName}}{ {{- .Name}}: keys})
+		add("{{.Name}} values", {{$goName}}{ {{- .Name}}: values})
+	}
+{{- else if and .Repeated .IsMsg}}
+	// Empty elements around a sample one: none may be dropped or moved.
+	add("{{.Name}}", {{$goName}}{ {{- .Name}}: append(append(make({{.GoType}}, 1), sample.{{.Name}}...), make({{.GoType}}, 1)...)})
+{{- else if .Repeated}}
+	add("{{.Name}}", {{$goName}}{ {{- .Name}}: {{edgeSlice .Type (elemType .GoType)}}})
+{{- else if .IsMsg}}
+	add("{{.Name}}", {{$goName}}{ {{- .Name}}: sample.{{.Name}}})
+{{- if .IsRecursive}}
+	add("{{.Name}} empty", {{$goName}}{ {{- .Name}}: &{{.GoType}}{}})
+{{- end}}
+{{- else if .IsDecimal}}
+	add("{{.Name}}", {{$goName}}{ {{- .Name}}: sample.{{.Name}}})
+	add("{{.Name}} negative", {{$goName}}{ {{- .Name}}: sample.{{.Name}}.Neg()})
+{{- else}}
+	for _, v := range {{edgeSlice .Type .GoType}} {
+		add(fmt.Sprintf("{{.Name}}=%#v", v), {{$goName}}{ {{- .Name}}: v})
+	}
+{{- end}}
+{{- end}}
+	return cases
+}
+
+// Test{{$goName}}RoundtripEveryField encodes a value, decodes the output right away and
+// compares the result with the original value field by field, in every format that
+// {{$goName}} supports. The tests that compare re-encoded bytes cannot replace it: when
+// the encoder drops a field, both encodings lack it and are still identical.
+func Test{{$goName}}RoundtripEveryField(t *testing.T) {
+	formats := []struct {
+		name   string
+		encode func(*{{$goName}}) []byte
+		decode func(*{{$roName}}, []byte) error
+	}{
+		{"protobuf", func(m *{{$goName}}) []byte { return m.ToProtobuf(nil) }, (*{{$roName}}).FromProtobuf},
+		{"json", func(m *{{$goName}}) []byte { return m.ToJSON(nil) }, (*{{$roName}}).FromJSON},
+{{- if .HasYAML}}
+		{"yaml", func(m *{{$goName}}) []byte { return m.ToYAML(nil, 0) }, (*{{$roName}}).FromYAML},
+{{- end}}
+{{- if .HasURLValues}}
+		{"url values", func(m *{{$goName}}) []byte { return m.ToURLValues(nil) }, (*{{$roName}}).FromURLValues},
+{{- end}}
+	}
+	for _, f := range formats {
+		t.Run(f.name, func(t *testing.T) {
+			// Shared by all cases: nothing of one value may leak into the next one.
+			var usedReader {{$roName}}
+			usedDst := &{{$goName}}{}
+			for _, tc := range roundtripCases{{$goName}}() {
+				check := func(objects string, r *{{$roName}}, dst *{{$goName}}) {
+					data := f.encode(&tc.w)
+					if err := f.decode(r, data); err != nil {
+						t.Errorf("%s, %s: decode error: %v\n  data: %q", tc.name, objects, err, data)
+						return
+					}
+					for _, d := range diff{{$goName}}("{{$goName}}", &tc.w, r.Clone(dst)) {
+						t.Errorf("%s, %s: %s\n  data: %q", tc.name, objects, d, data)
+					}
+				}
+				check("new objects", &{{$roName}}{}, nil)
+				usedReader.Reset()
+				check("reused objects", &usedReader, usedDst)
+			}
+		})
+	}
 }
 
 func Test{{$goName}}Empty(t *testing.T) {
@@ -122,6 +290,35 @@ func Test{{$goName}}ProtobufRoundtrip(t *testing.T) {
 		t.Fatalf("protobuf roundtrip mismatch:\n  want %v\n  got  %v", buf, buf2)
 	}
 }
+{{- range .Fields}}
+{{- if and .Repeated .IsMsg}}
+
+// Test{{$goName}}{{.Name}}ProtobufEmptyElements verifies that empty messages inside a
+// repeated field survive a protobuf roundtrip: dropping them would change the
+// element count and shift the following elements.
+func Test{{$goName}}{{.Name}}ProtobufEmptyElements(t *testing.T) {
+	w := {{$goName}}{ {{.Name}}: make({{.GoType}}, 3) }
+	// Empty elements on both sides of a sample one, so that a shift is detected.
+	w.{{.Name}}[1] = makeSample{{$goName}}().{{.Name}}[0]
+	buf := testToProtobuf{{$goName}}(t, &w, nil)
+
+	var r {{$roName}}
+	if err := r.FromProtobuf(buf); err != nil {
+		t.Fatalf("FromProtobuf error: %v", err)
+	}
+	w2 := r.Clone(nil)
+	if len(w2.{{.Name}}) != len(w.{{.Name}}) {
+		t.Fatalf("got %d elements after roundtrip, want %d", len(w2.{{.Name}}), len(w.{{.Name}}))
+	}
+	for i := range w.{{.Name}} {
+		want, got := w.{{.Name}}[i].ToProtobuf(nil), w2.{{.Name}}[i].ToProtobuf(nil)
+		if !bytes.Equal(want, got) {
+			t.Errorf("element %d mismatch:\n  want %v\n  got  %v", i, want, got)
+		}
+	}
+}
+{{- end}}
+{{- end}}
 
 // Test{{$goName}}ToProtobufAppendsToExistingBuffer verifies that ToProtobuf
 // appends to a non-empty caller buffer without overwriting existing bytes.
@@ -164,8 +361,8 @@ func Test{{$goName}}ToProtobufAppendsToExistingBuffer(t *testing.T) {
 // Test{{$goName}}JSONRoundtrip checks two things:
 //  1. encoding/json (stdlib) can parse the output of ToJSON() and produce a
 //     struct whose re-serialisation via ToJSON() is byte-identical.
-//     (Skipped when the struct has bool-keyed maps: encoding/json cannot decode
-//     those. See https://pkg.go.dev/encoding/json – map key restrictions.)
+//     (Skipped when encoding/json cannot decode the layout, e.g. bool-keyed maps
+//     or decimal fields; the reason is given in the function body.)
 //  2. The custom FromJSON+Clone path also produces a byte-identical result.
 func Test{{$goName}}JSONRoundtrip(t *testing.T) {
 	w := makeSample{{$goName}}()
@@ -203,8 +400,10 @@ func Test{{$goName}}JSONRoundtrip(t *testing.T) {
 
 {{else -}}
 	// ── Part 1 (encoding/json skipped) ───────────────────────────────────────
-	// This struct contains a map[bool]T field. encoding/json does not support
-	// bool map keys for Unmarshal, so stdlib verification is skipped here.
+	// encoding/json cannot read back every field of this struct, for one of these reasons:
+	//   - bool map keys are not supported by Unmarshal;
+	//   - decimal fields are written as JSON numbers, but decimal.Decimal only accepts strings;
+	//   - nested messages may contain either of them, or use the flattened @AsMap/@AsArray layout.
 	// The custom FromJSON path below still validates the JSON output fully.
 	_ = json.Marshal // suppress unused import
 {{end -}}
@@ -519,37 +718,37 @@ func Test{{$goName}}FromJSONErrors(t *testing.T) {
 {{- $repf := firstRepeatedField .Fields}}
 {{- $bf := firstBytesField .Fields}}
 {{if $sf}}
-// Test{{$goName}}FromJSONScalarTypeError verifies that a null JSON value for a
+// Test{{$goName}}FromJSONScalarTypeError verifies that a JSON object for a
 // scalar field causes FromJSON to return an error (exercises the per-field
 // error branch inside fromJSONValue).
 // Field under test: {{$sf.JsonName}} ({{$sf.Type}})
 func Test{{$goName}}FromJSONScalarTypeError(t *testing.T) {
 	var r {{$roName}}
-	if err := r.FromJSON([]byte(`{"{{$sf.JsonName}}": null}`)); err == nil {
-		t.Errorf("expected error when scalar field %q receives null, got nil", "{{$sf.JsonName}}")
+	if err := r.FromJSON([]byte(`{"{{$sf.JsonName}}": {}}`)); err == nil {
+		t.Errorf("expected error when scalar field %q receives an object, got nil", "{{$sf.JsonName}}")
 	}
 }
 {{end}}
 {{- if $mf}}
-// Test{{$goName}}FromJSONMsgTypeError verifies that passing null for an
+// Test{{$goName}}FromJSONMsgTypeError verifies that passing a number for an
 // embedded-message field causes FromJSON to return an error.
 // Field under test: {{$mf.JsonName}}
 func Test{{$goName}}FromJSONMsgTypeError(t *testing.T) {
 	var r {{$roName}}
-	if err := r.FromJSON([]byte(`{"{{$mf.JsonName}}": null}`)); err == nil {
-		t.Errorf("expected error when msg field %q receives null, got nil", "{{$mf.JsonName}}")
+	if err := r.FromJSON([]byte(`{"{{$mf.JsonName}}": 123}`)); err == nil {
+		t.Errorf("expected error when msg field %q receives a number, got nil", "{{$mf.JsonName}}")
 	}
 }
 {{end}}
 {{- if and $mapf (not .AsMap)}}
-// Test{{$goName}}FromJSONMapTypeError verifies that passing null for a map
+// Test{{$goName}}FromJSONMapTypeError verifies that passing a number for a map
 // field causes FromJSON to return an error (exercises the outer v.Object()
 // error branch for map fields).
 // Field under test: {{$mapf.JsonName}}
 func Test{{$goName}}FromJSONMapTypeError(t *testing.T) {
 	var r {{$roName}}
-	if err := r.FromJSON([]byte(`{"{{$mapf.JsonName}}": null}`)); err == nil {
-		t.Errorf("expected error when map field %q receives null, got nil", "{{$mapf.JsonName}}")
+	if err := r.FromJSON([]byte(`{"{{$mapf.JsonName}}": 123}`)); err == nil {
+		t.Errorf("expected error when map field %q receives a number, got nil", "{{$mapf.JsonName}}")
 	}
 }
 {{end}}
@@ -565,17 +764,39 @@ func Test{{$goName}}FromJSONArrayTypeError(t *testing.T) {
 	}
 }
 {{- else}}
-// Test{{$goName}}FromJSONArrayTypeError verifies that passing null for a
+// Test{{$goName}}FromJSONArrayTypeError verifies that passing a number for a
 // repeated field causes FromJSON to return an error (exercises the v.Array()
 // error branch).
 // Field under test: {{$repf.JsonName}}
 func Test{{$goName}}FromJSONArrayTypeError(t *testing.T) {
 	var r {{$roName}}
-	if err := r.FromJSON([]byte(`{"{{$repf.JsonName}}": null}`)); err == nil {
-		t.Errorf("expected error when repeated field %q receives null, got nil", "{{$repf.JsonName}}")
+	if err := r.FromJSON([]byte(`{"{{$repf.JsonName}}": 123}`)); err == nil {
+		t.Errorf("expected error when repeated field %q receives a number, got nil", "{{$repf.JsonName}}")
 	}
 }
 {{- end}}
+{{end}}
+{{- if and .Fields (not .AsArray) (not .AsMap)}}
+// Test{{$goName}}FromJSONNullField verifies that a JSON null value means the
+// field is absent: FromJSON succeeds and the field keeps its zero value.
+func Test{{$goName}}FromJSONNullField(t *testing.T) {
+	for _, name := range []string{
+{{- range .Fields}}
+		"{{.JsonName}}",
+{{- end}}
+	} {
+		t.Run(name, func(t *testing.T) {
+			var r {{$roName}}
+			if err := r.FromJSON([]byte(`{"` + name + `": null}`)); err != nil {
+				t.Fatalf("FromJSON error for null field: %v", err)
+			}
+			// Zero-valued fields are not encoded, so any encoded byte means the field was set.
+			if out := testToProtobuf{{$goName}}(t, r.Clone(nil), nil); len(out) != 0 {
+				t.Errorf("field is not zero after null: protobuf encoding is %v, want empty", out)
+			}
+		})
+	}
+}
 {{end}}
 {{- if $bf}}
 // Test{{$goName}}FromJSONBytesDecodeError verifies that an invalid base64

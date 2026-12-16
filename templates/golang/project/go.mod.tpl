@@ -1,5 +1,5 @@
 {{with model .}}
-{{/* 项目文件使用相同根上下文的 .Project 字段。 */ -}}
+{{/* Project files use the .Project field of the same root context. */ -}}
 {{- $version := .Project.Version -}}
 {{- if or (eq $version "dev") (eq $version "(devel)") -}}
 {{- $version = "v0.0.0-00010101000000-000000000000" -}}

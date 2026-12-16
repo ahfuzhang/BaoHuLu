@@ -1,5 +1,5 @@
 {{with model .}}
-{{/* JSON 编码：包含普通对象、AsMap 和 AsArray 分支。 */ -}}
+{{/* JSON encoding: covers the regular object, AsMap and AsArray branches. */ -}}
 {{template "partials/header.go.tpl" .}}
 
 import (
@@ -98,7 +98,7 @@ func (m *{{$goName}}) ToJSON(dst []byte) []byte {
 		if _v != nil {
 			dst = _v.ToJSON(dst)
 		} else {
-			dst = append(dst, "null"...)
+			dst = append(dst, "{{if $f.MapValMsgIsAsArray}}[]{{else}}{}{{end}}"...) // nil is encoded as an empty message
 		}
 {{- else if or (eq $f.MapVal "int64") (eq $f.MapVal "sint64") (eq $f.MapVal "sfixed64")}}
 		if int64(_v) > 9007199254740991 || int64(_v) < -9007199254740991 {
@@ -275,7 +275,7 @@ func (m *{{$goName}}) ToJSON(dst []byte) []byte {
 				if _v != nil {
 					dst = _v.ToJSON(dst)
 				} else {
-					dst = append(dst, "null"...)
+					dst = append(dst, "{{if $f.MapValMsgIsAsArray}}[]{{else}}{}{{end}}"...) // nil is encoded as an empty message
 				}
 {{- else if or (eq $f.MapVal "int64") (eq $f.MapVal "sint64") (eq $f.MapVal "sfixed64")}}
 				if int64(_v) > 9007199254740991 || int64(_v) < -9007199254740991 {

@@ -1,0 +1,81 @@
+// Covers every field shape that the Go codecs support: the generated tests encode,
+// decode and compare every field. Used by TestGoRoundtripFixtures.
+// @gen_test_code=on
+// @gen_benchmark_code=off
+// @gen_project_file=on
+syntax = "proto3";
+package symmetry;
+option go_package = "example.com/symmetry";
+
+enum Color { COLOR_NONE = 0; COLOR_RED = 1; COLOR_BLUE = 2; }
+// @yaml
+// @UrlValues
+message Leaf { string name = 1; int32 id = 2; Color color = 3; bytes raw = 4; }
+// @yaml
+// @UrlValues
+message Lists {
+  repeated double f64 = 1; repeated float f32 = 2; repeated int32 i32 = 3; repeated int64 i64 = 4;
+  repeated uint32 u32 = 5; repeated uint64 u64 = 6; repeated sint32 s32 = 7; repeated sint64 s64 = 8;
+  repeated fixed32 x32 = 9; repeated fixed64 x64 = 10; repeated sfixed32 sx32 = 11; repeated sfixed64 sx64 = 12;
+  repeated bool flags = 13; repeated string strs = 14; repeated bytes blobs = 15;
+}
+// @UrlValues
+// @yaml
+message Maps {
+  map<string, double> f64 = 1; map<string, float> f32 = 2; map<string, int64> i64 = 3; map<string, uint64> u64 = 4;
+  map<string, uint32> u32 = 5; map<string, sint32> s32 = 6; map<string, sint64> s64 = 7; map<string, fixed32> x32 = 8;
+  map<string, fixed64> x64 = 9; map<string, sfixed32> sx32 = 10; map<string, sfixed64> sx64 = 11; map<string, bool> flags = 12;
+  map<string, string> strs = 13; map<string, bytes> blobs = 14; map<bool, string> by_bool = 15; map<uint64, string> by_u64 = 16;
+  map<sint64, bytes> by_s64 = 17; map<fixed32, Leaf> leaf_x32 = 18; map<string, Color> colors = 19; map<int32, double> by_i32 = 20;
+}
+// @UrlValues
+// @yaml
+message Nest {
+  Leaf leaf = 1; repeated Leaf leaves = 2; map<string, Leaf> by_name = 3; LeafArray arr = 4; LeafMap dict = 5;
+  repeated LeafArray arrs = 6; repeated LeafMap dicts = 7; map<string, LeafArray> arr_by = 8; map<int64, LeafMap> dict_by = 9;
+  repeated StrArray strs = 10; map<string, StrMap> maps = 11; Lists lists = 12;
+}
+// @UrlValues
+// @yaml
+// @AsArray
+message LeafArray { repeated Leaf items = 1; }
+// @UrlValues
+// @yaml
+// @AsMap
+message LeafMap { map<string, Leaf> items = 1; }
+// @UrlValues
+// @yaml
+// @AsArray
+message StrArray { repeated string items = 1; }
+// @UrlValues
+// @yaml
+// @AsMap
+message StrMap { map<string, string> items = 1; }
+// @UrlValues
+// @yaml
+// @AsArray
+message BlobArray { repeated bytes items = 1; }
+// @UrlValues
+// @yaml
+// @AsMap
+message BlobMap { map<int64, bytes> items = 1; }
+// @UrlValues
+// @yaml
+message Tree { string name = 1; Tree parent = 2; repeated Tree kids = 3; map<string, Tree> index = 4; }
+// @UrlValues
+message Query { string q = 1; Leaf leaf = 2; repeated string tags = 3; repeated int64 ids = 4; repeated bytes blobs = 5; double score = 6; bool on = 7; }
+
+// Recursion through containers only, and through a value field plus a container.
+message Ping { int32 id = 1; repeated Pong pongs = 2; }
+message Pong { int32 id = 1; map<int32, Ping> pings = 2; }
+message Outer { string name = 1; Inner inner = 2; }
+message Inner { int32 id = 1; repeated Outer outers = 2; }
+
+// @yaml
+message Price {
+  // @decimal=round:2
+  double value = 1;
+  string currency = 2;
+}
+// @yaml
+message Prices { map<string, Price> by_name = 1; repeated Price list = 2; Price single = 3; }

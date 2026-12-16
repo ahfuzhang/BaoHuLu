@@ -1,5 +1,5 @@
 {{with model .}}
-{{/* Readonly 类型到写类型的深拷贝。 */ -}}
+{{/* Deep copy from the Readonly type to the writable type. */ -}}
 {{template "partials/header.go.tpl" .}}
 
 import (
@@ -21,10 +21,11 @@ func (r *Readonly{{$goName}}) Clone(dst *{{$goName}}) *{{$goName}} {
 		dst = &{{$goName}}{}
 	}
 	if dst.arena == nil {
-		dst.arena = make([]byte, 0, r.rawBufferLen)  // todo: 做一个预估大小的函数
+		dst.arena = make([]byte, 0, r.rawBufferLen)  // todo: add a function to estimate the size
 	}
 {{- range .Fields}}
 {{- if .Map}}
+	clear(dst.{{.Name}}) // dst may be reused: drop the entries of the previous value
 	if len(r.{{.Name}}) > 0 {
 		if dst.{{.Name}} == nil {
 			{{- if mapValIsMsg .MapVal}}
@@ -35,9 +36,12 @@ func (r *Readonly{{$goName}}) Clone(dst *{{$goName}}) *{{$goName}} {
 		}
 		for _rk, _rv := range r.{{.Name}} {
 		{{- if eq .MapKey "string"}}
-			_kloc := len(dst.arena)
-			dst.arena = append(dst.arena, _rk...)
-			_nk := unsafe.String(&dst.arena[_kloc], len(_rk))
+			_nk := ""
+			if len(_rk) > 0 {
+				_kloc := len(dst.arena)
+				dst.arena = append(dst.arena, _rk...)
+				_nk = unsafe.String(&dst.arena[_kloc], len(_rk))
+			}
 			{{- if eq .MapVal "string"}}
 			if len(_rv) > 0 {
 				_vloc := len(dst.arena)
@@ -56,7 +60,7 @@ func (r *Readonly{{$goName}}) Clone(dst *{{$goName}}) *{{$goName}} {
 				dst.{{.Name}}[_nk] = nil
 			}
 			{{- else if mapValIsMsg .MapVal}}
-			_nv := new({{mapValGoType .MapVal}})  // todo: 在 arena 中分配，减少对象
+			_nv := new({{mapValGoType .MapVal}})  // todo: allocate in the arena to reduce the number of objects
 			_rv.Clone(_nv)
 			dst.{{.Name}}[_nk] = _nv
 			{{- else}}
@@ -81,7 +85,7 @@ func (r *Readonly{{$goName}}) Clone(dst *{{$goName}}) *{{$goName}} {
 				dst.{{.Name}}[_rk] = nil
 			}
 			{{- else if mapValIsMsg .MapVal}}
-			_nv := new({{mapValGoType .MapVal}})  // todo: 这里可以使用数组，减少对象的数量
+			_nv := new({{mapValGoType .MapVal}})  // todo: an array could be used here to reduce the number of objects
 			_rv.Clone(_nv)
 			dst.{{.Name}}[_rk] = _nv
 			{{- else}}
@@ -138,6 +142,10 @@ func (r *Readonly{{$goName}}) Clone(dst *{{$goName}}) *{{$goName}} {
 			dst.{{.Name}} = make([]string, len(r.{{.Name}}))
 		}
 		for _i, _s := range r.{{.Name}} {
+			if len(_s) == 0 {
+				dst.{{.Name}}[_i] = ""
+				continue
+			}
 			_loc := len(dst.arena)
 			dst.arena = append(dst.arena, _s...)
 			dst.{{.Name}}[_i] = unsafe.String(&dst.arena[_loc], len(_s))
@@ -202,6 +210,8 @@ func (r *Readonly{{$goName}}) Clone(dst *{{$goName}}) *{{$goName}} {
 {{- if .IsRecursive}}
 	if r._has{{.Name}} && r.{{.Name}} != nil {
 		dst.{{.Name}} = r.{{.Name}}.Clone(dst.{{.Name}})
+	} else {
+		dst.{{.Name}} = nil
 	}
 {{- else}}
 	r.{{.Name}}.Clone(&dst.{{.Name}})

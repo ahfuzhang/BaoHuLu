@@ -1,5 +1,5 @@
-{{define "fn/hasAnyRecursiveField"}}{{- $found := false -}}{{- range $field := index .Args 0 -}}{{- if or $field.IsRecursive $field.ElemIsRecursive -}}{{- $found = true -}}{{- end -}}{{- end -}}{{return $found}}{{end}}
-{{define "fn/skipEncodingJSON"}}{{- $found := false -}}{{- range $field := index .Args 0 -}}{{- if or (and $field.Map (eq $field.MapKey "bool")) $field.IsMsg -}}{{- $found = true -}}{{- end -}}{{- end -}}{{return $found}}{{end}}
+{{define "fn/hasAnyRecursiveField"}}{{- $found := false -}}{{- range $field := index .Args 0 -}}{{- if $field.InCycle -}}{{- $found = true -}}{{- end -}}{{- end -}}{{return $found}}{{end}}
+{{define "fn/skipEncodingJSON"}}{{- $found := false -}}{{- range $field := index .Args 0 -}}{{- if or (and $field.Map (eq $field.MapKey "bool")) $field.IsMsg $field.MapValIsMsg $field.IsDecimal -}}{{- $found = true -}}{{- end -}}{{- end -}}{{return $found}}{{end}}
 {{define "fn/hasMapsOrSlices"}}{{- $found := false -}}{{- range $field := index .Args 0 -}}{{- if or $field.Map $field.Repeated $field.IsMsg -}}{{- $found = true -}}{{- end -}}{{- end -}}{{return $found}}{{end}}
 {{define "fn/hasMapsOrMsgs"}}{{- $found := false -}}{{- range $field := index .Args 0 -}}{{- if or $field.Map $field.IsMsg -}}{{- $found = true -}}{{- end -}}{{- end -}}{{return $found}}{{end}}
 {{define "fn/hasDecimalFields"}}{{- $found := false -}}{{- range $field := index .Args 0 -}}{{- if $field.IsDecimal -}}{{- $found = true -}}{{- end -}}{{- end -}}{{return $found}}{{end}}
@@ -51,7 +51,3 @@
 {{define "fn/yamlCommentExpr"}}{{- $lines := index .Args 0 -}}{{- $index := index .Args 1 -}}{{- if and (lt $index (len $lines)) (gt (index $lines $index) 0) -}}{{printf "_yamlCommentLine%d" (index $lines $index)}}{{- else -}}{{printf "%q" (concat (index .Args 2) "\n")}}{{- end -}}{{end}}
 {{define "fn/yamlInlineCommentExpr"}}{{- $field := index .Args 0 -}}{{- if gt $field.InlineCommentLineNum 0 -}}{{printf "_yamlInlineCommentLine%d" $field.InlineCommentLineNum}}{{- else -}}{{printf "%q" (concat $field.InlineComment "\n")}}{{- end -}}{{end}}
 {{define "fn/hasAnyYamlComments"}}{{- $message := index .Args 0 -}}{{- $has := gt (len $message.CommentLineNums) 0 -}}{{- range $message.Fields -}}{{- if or .CommentLineNums (gt .InlineCommentLineNum 0) -}}{{- $has = true -}}{{- end -}}{{- end -}}{{return $has}}{{end}}
-{{define "fn/writeTagBytes"}}{{- $number := index .Args 0 -}}{{- $wire := index .Args 1 -}}{{- $tag := add (mul $number 8) $wire -}}{{- $name := trimPrefix (wireName $wire) "utils.WireType" -}}
-{{- if lt $tag 128 -}}{{printf "i--\n\t\tdAtA[i] = %d /*field=%d, wireType=%s, (%d<<3)|%d (%d)*/" $tag $number $name $number $wire $tag}}
-{{- else if lt $tag 16384 -}}{{- $low := add (mod $tag 128) 128 -}}{{- $high := div $tag 128 -}}{{printf "i--\n\t\tdAtA[i] = %d /*field=%d, wireType=%s, (%d<<3)|%d=%d, byte[1]=%d>>7 (%d)*/\n\t\ti--\n\t\tdAtA[i] = %d /*byte[0]=%d&0x7f|0x80 (%d)*/" $high $number $name $number $wire $tag $tag $high $low $tag $low}}
-{{- else -}}{{printf "i = utils.EncodeVarint(dAtA, i, %d) /*field=%d, wireType=%s, (%d<<3)|%d (%d)*/" $tag $number $name $number $wire $tag}}{{- end -}}{{end}}

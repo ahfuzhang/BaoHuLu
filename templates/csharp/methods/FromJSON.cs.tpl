@@ -152,7 +152,7 @@ public partial struct Readonly{{$goName}}
                 return global::QiWa.Common.Error.WithLoc(1, "expected property name");
             var _propSpan = reader.ValueSpan;
             if (!reader.Read()) return global::QiWa.Common.Error.WithLoc(1, "unexpected end");
-            // JSON null 视为字段未设置：跳过任意类型字段（标量/消息/map/数组）的 null 值。
+            // JSON null is treated as an unset field: skip null values for fields of any type (scalar/message/map/array).
             if (reader.TokenType == JsonTokenType.Null) { continue; }
 {{- range $i, $f := .Fields}}
             {{if $i}}else {{end}}if (_propSpan.SequenceEqual({{$goName}}Tags.JsonKey{{.Name}}))

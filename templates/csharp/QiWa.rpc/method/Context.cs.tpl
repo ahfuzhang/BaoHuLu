@@ -11,14 +11,14 @@ class {{.MethodName}}Context : ContextBase, QiWa.Common.IResettable
 {
     public Readonly{{.RequestType}} Request;
     public {{.ResponseType}} Response;
-    //todo: 在这里定义业务处理中的局部变量，从而最终做到 0 alloc
+    //todo: define the local variables used by the business logic here, to ultimately achieve 0 alloc
 
     public new void Reset()
     {
         base.Reset();
         Request.Reset();
         Response.Reset();
-        //todo: 局部变量的 reset 写在这里
+        //todo: reset the local variables here
     }
 
     public async ValueTask<Error> Run()

@@ -17,25 +17,26 @@
 | 16 种开关组合 | 两种语言各 8 种组合生成通过；project=on 的组合真实编译，含 test-only / bench-only |
 | 资源来源 | 内置/外部输出逐字节等价；仓库外执行内置 Go、C#、RPC 包成功 |
 | 最低 Go 工具链 | Go 1.23.12 仓库测试及 AllTypes 普通生成模块编译通过；不要求 jsonv2 |
-| D16 模板区块原文 | 45 个区块 SHA-256 与固定基线一致，包含 Go、C#、RPC；测试记录原/新文件范围 |
 | AllTypes Go 独立模块编译 | 通过；普通与 jsonv2 benchmark 文件可编译 |
-| AllTypes Go 全部生成测试 | 229 pass / 11 fail，与旧版失败集合一致 |
+| AllTypes Go 全部生成测试 | 迁移时 229 pass / 11 fail，与旧版失败集合一致；2026-12-16 修正测试模板并新增逐字段往返测试后 337 pass / 0 fail（含子测试） |
 | AllTypes C# 主/测试/benchmark 项目 | 均 build 成功；GrpcGen 项目成功 |
-| AllTypes C# 全部生成测试 | 158 pass / 3 fail，与旧版失败集合一致 |
-| Go 类型与函数 AST | 旧/新全部非测试类型、函数及方法正文一致（不仅是公开签名） |
-| C# 类型成员与方法语法 token | 372 项一致；忽略文件边界、空白、注释和 using 排列 |
+| AllTypes C# 全部生成测试 | 迁移时 158 pass / 3 fail，与旧版失败集合一致；2026-12-16 新增 repeated 空 message 测试后 159 pass / 3 fail，失败集合不变 |
+| Go 类型与函数 AST | 迁移时旧/新全部非测试类型、函数及方法正文一致（不仅是公开签名）；2026-12-16 起有意删除 `ToProtobufVT` / `marshalToSizedBufferVT` 并调整 `ToProtobuf`，且为保证编解码对称修正了多处 codec（protobuf、Clone、YAML、URL Values、JSON，详见 CHANGE_LOG），再次对比会报告这些差异 |
+| C# 类型成员与方法语法 token | 迁移时 372 项一致；忽略文件边界、空白、注释和 using 排列。2026-12-16 起含 repeated message 的 `ProtobufSize` 有意修正，再次对比会报告该差异 |
 | C# 新旧 JSON/Protobuf 双向互验 | AllTypes 有界递归、单条 map entry、scalar/enum/bytes/repeated 向量通过 |
 | Google.Protobuf 独立 oracle | 新编码→官方解析/重编码→新解码通过 |
 | Go/C# 共享 AllTypes 向量 | 双向 JSON/Protobuf、Google.Protobuf 重编码、Clone/Reset 通过；无符号高区间的历史缺陷单列 |
 | 生命周期 | Clone 后 Reset 原 reader 并覆盖原二进制，副本不变；原生成测试继续覆盖其他复用场景 |
-| Shapes 小型 fixture | 前向引用、map/repeated、递归、空类型跳过、decimal；Go 编译与 C# build 通过 |
+| Shapes 小型 fixture | 前向引用、map/repeated、递归、空类型跳过、decimal；Go 编译与 C# build 通过。2026-12-16 修正测试模板后，开启 `@gen_test_code` 的 Go / C# 生成测试也全部通过 |
 | RPC 兼容模板 | 统一引擎可生成；未宣称可编译或通用业务适配已完成 |
 
-互验向量不包含 null map value 和显式空递归 Wrapper：旧实现通过 protobuf 往返会归一化为默认/缺省 message，不能要求它保留对象存在性。这不是此次迁移新增语义。
+互验向量不包含 null map value 和显式空递归 Wrapper：旧实现通过 protobuf 往返会归一化为默认/缺省 message，不能要求它保留对象存在性。这不是此次迁移新增语义。2026-12-16 起 Go 会保留空的递归 message（与 nil 区分），map 中的 nil message 在各格式中统一编码为空 message；C# 仍为旧行为。
 
 ### 保留的历史失败
 
 Go 的 11 个测试是 `TestChildFromJSONScalarTypeError`、`TestAllTypesFromJSONScalarTypeError`、`TestAllTypesFromJSONMsgTypeError`、`TestAllTypesFromJSONMapTypeError`、`TestAllTypesFromJSONArrayTypeError`、`TestValueTypesFromJSONScalarTypeError`、`TestHelloRequestFromJSONMsgTypeError`、`TestHelloResponseFromJSONScalarTypeError`、`TestHelloResponseFromJSONMsgTypeError`、`TestSeriesFromJSONMapTypeError`、`TestSeriesFromJSONArrayTypeError`。这些测试期望 null 报类型错误，而既有实现接受 null。
+
+2026-12-16 已修正：v0.15.0 起 Go 的 `FromJSON` 有意把字段值 null 视为字段缺失并保持零值，C# 行为相同，过期的是测试。`message_test.go.tpl` 的这些用例改用真正的错误类型（标量传 `{}`，message/map/repeated 传 `123`），并新增 `Test<Message>FromJSONNullField` 逐字段验证 null 不报错且保持零值。实现未改动；数组元素和 map value 为 null 仍然报错。
 
 C# 的 3 个测试是 `ArrayTypeTests.FromJSON_InvalidInput_ReturnsError`、`AllTypesTests.YAMLRoundtrip_PreservesAllFields`、`AllTypesTests.YAMLRoundtrip_SpecialStrings_ThirdPartyValidated`。没有删除或跳过这些测试来制造全绿。
 
@@ -58,7 +59,7 @@ Go 对 64 位整数仅在超出 JSON 安全整数区间时加引号，C# 一律�
 | ValueTypes ToProtobuf | 17.43 | 17.87 | +2.52% | 0 / 0 |
 | ValueTypes FromProtobuf | 31.10 | 31.57 | +1.51% | 0 / 0 |
 
-Go 1.27 超过当前 Sonic 的优化支持范围，工具会退回 encoding/json；两边环境一致，以上选择的是 Generated 与 Protobuf 基准，不把 Sonic 性能用作迁移结论。C# BenchmarkDotNet 仅完成构建，不声称已有等价的运行性能统计。
+Go 1.27 超过当前 Sonic 的优化支持范围，工具会退回 encoding/json；两边环境一致，以上选择的是 Generated 与 Protobuf 基准，不把 Sonic 性能用作迁移结论。C# BenchmarkDotNet 迁移时仅完成构建，不声称已有等价的运行性能统计；2026-12-16 修复递归样例栈溢出后，AllTypes.proto 的全部 64 个 benchmark 已用 `--job dry` 实际跑通（只验证可执行，不作为性能数据）。
 
 ## 生成成本（独立于生成代码运行性能）
 
@@ -83,7 +84,7 @@ GOEXPERIMENT=jsonv2 go test ./...
 GOEXPERIMENT=jsonv2 go test -run '^$' -bench 'Benchmark(ToJSON|FromJSON|ToProtobuf|FromProtobuf)_(AllTypes|ValueTypes)(_Generated)?$' -benchmem -benchtime=1s -count=5
 ```
 
-完整生成测试仍会报告上述历史失败。C# 在仓库根运行：
+Go 完整生成测试应全部通过；C# 完整生成测试仍会报告上述 3 个历史失败，在仓库根运行：
 
 ```sh
 dotnet test build/generated/csharp/Tests/AllTypes.Tests.csproj --nologo
@@ -111,6 +112,8 @@ dotnet run --project internal/integration/csharp-contract/Contract.csproj \
   -- --vectors /tmp/hulu-vectors
 (cd internal/integration/go-contract && go run . verify /tmp/hulu-vectors)
 BAOHULU_BUILD_GENERATED=1 go test ./internal/integration -run 'TestCapabilityMatrix|TestBuiltinExternalEquivalence' -v
+# 运行（不只是编译）三个 fixture 生成的 Go 测试；Symmetry.proto 覆盖全部字段形态
+BAOHULU_BUILD_GENERATED=1 go test ./internal/integration -run TestGoRoundtripFixtures -v
 GOTOOLCHAIN=go1.23.12 go test ./cmd/... ./internal/... ./dependencies/... ./templates/...
 ```
 

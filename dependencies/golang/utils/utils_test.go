@@ -774,8 +774,8 @@ var benchmarkInput = "benchmark payload with escape chars:\n newline \t tab \" d
 	"padding to ensure length exceeds one hundred bytes: 0123456789abcdef0123456789abcdef"
 
 // 449.89 MB/s
-// 优化后： 964.47 MB/s
-// v5 版本优化后: 1285.23 MB/s
+// After optimization: 964.47 MB/s
+// After v5 optimization: 1285.23 MB/s
 func BenchmarkEncodeJSONString(b *testing.B) {
 	dst := make([]byte, 0, 256)
 	b.SetBytes(int64(len(benchmarkInput)))
@@ -786,16 +786,16 @@ func BenchmarkEncodeJSONString(b *testing.B) {
 	_ = dst
 }
 
-// BenchmarkDecodeVarint 在同一 Benchmark 内对比 ReadVarint 与 ConsumeVarintV1 的性能。
+// BenchmarkDecodeVarint compares the performance of ReadVarint and ConsumeVarintV1 within a single benchmark.
 //
-// 运行方式：
+// How to run:
 //
 //	go test -bench=BenchmarkDecodeVarint -v -benchmem ./...
 //
 // go test -test.fullpath=true -benchmem -run=^$ -bench ^BenchmarkDecodeVarint$ github.com/ahfuzhang/BaoHuLu/dependencies/golang/utils
-// 每个 case 覆盖一种编码长度（1~10 字节），两个实现紧邻，便于直接比较 ns/op。
+// Each case covers one encoded length (1-10 bytes), and the two implementations run back to back so that ns/op can be compared directly.
 func BenchmarkDecodeVarint(b *testing.B) {
-	// 构造各种编码长度的测试向量：先编码，再在末尾补哨兵字节 0xAA
+	// Build test vectors for the various encoded lengths: encode first, then append the sentinel byte 0xAA
 	cases := []struct {
 		name string
 		v    uint64
@@ -825,7 +825,7 @@ func BenchmarkDecodeVarint(b *testing.B) {
 
 	for _, tc := range cases {
 		encoded := AppendVarint(nil, tc.v)
-		encoded = append(encoded, 0xAA) // 哨兵：确保 rest 切片正确
+		encoded = append(encoded, 0xAA) // sentinel: ensures rest is sliced correctly
 
 		for _, impl := range impls {
 			b.Run(tc.name+"/"+impl.name, func(b *testing.B) {
@@ -845,11 +845,11 @@ func BenchmarkDecodeVarint(b *testing.B) {
 	}
 }
 
-// TestCompareReadVarintVsConsumeVarintV1 使用 testing.Benchmark 对比两种 varint 解码实现的性能，
-// 覆盖 1~10 字节编码长度，输出 ns/op、MB/s 以及 ConsumeVarintV1 相对于 ReadVarint 的差值百分比。
-// 正值（+xx%）表示 ConsumeVarintV1 更快，负值（-xx%）表示更慢。
+// TestCompareReadVarintVsConsumeVarintV1 uses testing.Benchmark to compare the performance of two varint decoding implementations,
+// covering encoded lengths of 1-10 bytes, and prints ns/op, MB/s, and the percentage difference of ConsumeVarintV1 relative to ReadVarint.
+// A positive value (+xx%) means ConsumeVarintV1 is faster; a negative value (-xx%) means it is slower.
 //
-// 运行方式：
+// How to run:
 //
 //	go test -v -run=TestCompareReadVarintVsConsumeVarintV1 ./...
 //
@@ -920,13 +920,13 @@ func TestCompareReadVarintVsConsumeVarintV1(t *testing.T) {
 
 	for _, tc := range cases {
 		encoded := AppendVarint(nil, tc.v)
-		encoded = append(encoded, 0xAA) // 哨兵：确保 rest 切片正确
+		encoded = append(encoded, 0xAA) // sentinel: ensures rest is sliced correctly
 		encoded = append(encoded, "0123456789"...)
 
 		rv := bench(ReadVarint, encoded)
 		cv := bench(ConsumeVarintV1, encoded)
 
-		// 正值 = ConsumeVarintV1 更快（ns 更低），负值 = 更慢
+		// positive = ConsumeVarintV1 is faster (lower ns), negative = slower
 		delta := (rv.mbPerSec - cv.mbPerSec) / rv.mbPerSec * 100
 
 		fmt.Printf(row,

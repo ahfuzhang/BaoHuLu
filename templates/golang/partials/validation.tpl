@@ -14,7 +14,7 @@
 {{- range .Schema.Messages -}}{{- if .Generate -}}{{- $message := . -}}
 {{- validateGoFilename .Name .Location -}}
 {{- range list .Name (concat "Readonly" .Name) -}}{{- if has $symbols . -}}{{fail (printf "%s: duplicate generated symbol %s" $message.Location .)}}{{- end -}}{{- set $symbols . true -}}{{- end -}}
-{{- $fields := dict "Reset" true "Clone" true "ToJSON" true "FromJSON" true "ToProtobuf" true "FromProtobuf" true "ProtobufSize" true "ToProtobufByAppend" true "ToProtobufVT" true "FromProtobufWithArena" true "ToYAML" true "FromYAML" true "ToURLValues" true "FromURLValues" true "arena" true "parser" true "strArena" true "rawBufferLen" true -}}
+{{- $fields := dict "Reset" true "Clone" true "ToJSON" true "FromJSON" true "ToProtobuf" true "FromProtobuf" true "ProtobufSize" true "ToProtobufByAppend" true "FromProtobufWithArena" true "ToYAML" true "FromYAML" true "ToURLValues" true "FromURLValues" true "arena" true "parser" true "strArena" true "rawBufferLen" true -}}
 {{- range .ActiveFields -}}{{- $field := goField . $message -}}{{- $name := $field.Name -}}
 {{- range list $field.JsonName $field.YamlName -}}{{- if matches "[\"\\\\\x00-\x1f\x60]" . -}}{{fail (printf "%s: field alias needs escaping unsupported by the unchanged Go template" $message.Location)}}{{- end -}}{{- end -}}
 {{- range .Annotations -}}{{- if and (eq .Name "tag") (matches "[\x00-\x1f\x60]" .Value) -}}{{fail (printf "%s: unsafe Go struct tag" .Location)}}{{- end -}}{{- end -}}

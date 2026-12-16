@@ -1,5 +1,5 @@
 {{with model .}}
-{{/* 性能对照表；依赖 benchBuild 和 jsonv2 实验。 */ -}}
+{{/* Performance comparison table; depends on benchBuild and the jsonv2 experiment. */ -}}
 //go:build with.compare && goexperiment.jsonv2
 
 {{template "partials/header.go.tpl" .}}

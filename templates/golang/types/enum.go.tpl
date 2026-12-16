@@ -1,5 +1,5 @@
 {{with model .}}
-{{/* 单个 enum：类型声明及全部枚举值。 */ -}}
+{{/* A single enum: type declaration and all enum values. */ -}}
 {{template "partials/header.go.tpl" .}}
 
 {{with .Enum}}

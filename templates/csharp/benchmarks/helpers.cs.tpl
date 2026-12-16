@@ -47,6 +47,7 @@ namespace {{.Namespace}}.Benchmarks;
 //   • String fields   — ≥100 bytes containing \n, \t, \" and \\ escape sequences
 //   • Bytes fields    — UTF-8 encoding of the same string
 //   • Scalar fields   — representative non-zero values
+//   • Recursive fields — expanded one level: a single Build*Base() value
 
 internal static class {{.BaseFileName}}BenchBuild
 {
@@ -59,18 +60,28 @@ internal static class {{.BaseFileName}}BenchBuild
         "padding to exceed one hundred bytes total: 0123456789abcdef0123456789abcdef";
 {{range .Messages}}
 {{- $goName := .GoName}}
-
+{{- $inCycle := hasAnyCycleField .Fields}}
+{{if $inCycle}}
+    /// <summary>
+    /// Creates a <see cref="{{$goName}}"/> like <see cref="Build{{$goName}}"/>, but leaves
+    /// the recursive fields unset so that building samples always terminates.
+    /// </summary>
+    public static {{$goName}} Build{{$goName}}Base()
+{{- else}}
     /// <summary>
     /// Creates a fully-populated <see cref="{{$goName}}"/> with ≥101 map/list entries
     /// and ≥100-byte strings for use in benchmark [GlobalSetup] methods.
     /// </summary>
     public static {{$goName}} Build{{$goName}}()
+{{- end}}
     {
         var w = new {{$goName}}();
 {{range .Fields}}
 {{- if .IsMap}}
 {{- if eq .MapKeyCS "bool"}}
         // Skip bool-keyed maps in benchmarks: JSON object keys must be strings.
+{{- else if .ElemIsRecursive}}
+        // Skip: recursive map value; populated by Build{{$goName}}.
 {{- else}}
         {
             var dict = new {{.EffWriterType}}();
@@ -78,6 +89,8 @@ internal static class {{.BaseFileName}}BenchBuild
             w.{{.Name}} = dict;
         }
 {{- end}}
+{{- else if .ElemIsRecursive}}
+        // Skip: recursive repeated element; populated by Build{{$goName}}.
 {{- else if .IsRepeated}}
         {
             var lst = new {{.WriterType}}();
@@ -86,9 +99,9 @@ internal static class {{.BaseFileName}}BenchBuild
         }
 {{- else if .IsMsg}}
 {{- if .UseDirectWrapper}}
-        w.{{.Name}} = new {{.EffWriterType}} { Value = Build{{.WriterType}}() };
+        // Skip: recursive field; populated by Build{{$goName}}.
 {{- else}}
-        w.{{.Name}} = Build{{.WriterType}}();
+        w.{{.Name}} = Build{{.WriterType}}{{if .InCycle}}Base{{end}}();
 {{- end}}
 {{- else if .IsString}}
         w.{{.Name}} = LargeString;
@@ -99,6 +112,32 @@ internal static class {{.BaseFileName}}BenchBuild
 {{- end}}
 {{end}}        return w;
     }
+{{- if $inCycle}}
+
+    /// <summary>
+    /// Creates a fully-populated <see cref="{{$goName}}"/> with ≥101 map/list entries
+    /// and ≥100-byte strings for use in benchmark [GlobalSetup] methods.
+    /// Recursive fields are expanded one level.
+    /// </summary>
+    public static {{$goName}} Build{{$goName}}()
+    {
+        var w = Build{{$goName}}Base();
+{{- range .Fields}}
+{{- if and .IsMap .ElemIsRecursive}}
+{{- if ne .MapKeyCS "bool"}}
+        w.{{.Name}} = new {{.EffWriterType}} { { {{if eq .MapKeyCS "string"}}"0"{{else}}0{{end}}, new {{.WrapMapValCS}} { Value = Build{{.MapValCS}}Base() } } };
+{{- end}}
+{{- else if .ElemIsRecursive}}
+        w.{{.Name}} = new {{.WriterType}} { Build{{.ElemTypeCS}}Base() };
+{{- else if .UseDirectWrapper}}
+        w.{{.Name}} = new {{.EffWriterType}} { Value = Build{{.WriterType}}Base() };
+{{- else if .InCycle}}
+        w.{{.Name}} = Build{{.WriterType}}();
+{{- end}}
+{{- end}}
+        return w;
+    }
+{{- end}}
 {{end}}
 }
 

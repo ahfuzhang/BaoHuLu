@@ -432,6 +432,43 @@ public class {{$goName}}Tests
     }
 {{- end}}
 {{end}}{{end}}
+{{- range .Fields}}{{if and .IsRepeated .ElemIsMsg}}
+
+    // Verifies that empty messages inside repeated field {{.Name}} survive a protobuf
+    // roundtrip: dropping them would change the element count and shift the following
+    // elements, and leaving them out of ProtobufSize would corrupt the length prefix
+    // written by a parent message.
+    [Fact]
+    public void RepeatedField_{{.Name}}_EmptyElements_Roundtrip()
+    {
+        static byte[] Encode({{.ElemTypeCS}} m)
+        {
+            var b = new RentedBuffer(64);
+            Assert.False(m.ToProtobuf(ref b).Err());
+            var bytes = b.AsSpan().ToArray();
+            b.Dispose();
+            return bytes;
+        }
+
+        // Empty elements on both sides of a sample one, so that a shift is detected.
+        var w = new {{$goName}} { {{.Name}} = {{csSampleLit .}} };
+        w.{{.Name}}.Insert(0, new {{.ElemTypeCS}}());
+        w.{{.Name}}.Add(new {{.ElemTypeCS}}());
+        int sz = w.ProtobufSize();
+        var buf = new RentedBuffer(sz + 4);
+        Assert.False(w.ToProtobuf(ref buf).Err());
+        Assert.Equal(sz, buf.Length);
+
+        var r = new {{$roName}}();
+        Assert.False(r.FromProtobuf(buf.AsSpan()).Err());
+        var w2 = new {{$goName}}();
+        r.Clone(ref w2);
+        Assert.Equal(w.{{.Name}}.Count, w2.{{.Name}}.Count);
+        for (int i = 0; i < w.{{.Name}}.Count; i++)
+            Assert.Equal(Encode(w.{{.Name}}[i]), Encode(w2.{{.Name}}[i]));
+        buf.Dispose();
+    }
+{{end}}{{end}}
 {{- range .Fields}}{{if .UseDirectWrapper}}
 
     // Verifies that recursive field {{.Name}} with a non-null inner value survives
@@ -439,7 +476,8 @@ public class {{$goName}}Tests
     [Fact]
     public void RecursiveField_{{.Name}}_PopulatedValue_Roundtrip()
     {
-        var inner = MakeValueTypeOnly{{$goName}}();
+        var inner = MakeSample{{$goName}}();
+        Assert.NotEqual(0, inner.ProtobufSize());
         var w = new {{$goName}} { {{.Name}} = new {{.EffWriterType}} { Value = inner } };
 
         // Protobuf roundtrip

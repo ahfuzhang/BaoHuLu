@@ -1,5 +1,5 @@
 {{with model .}}
-{{/* 写类型和 Readonly 类型的 Reset 放在同一个文件。 */ -}}
+{{/* Reset for both the writable and Readonly types lives in this one file. */ -}}
 {{template "partials/header.go.tpl" .}}
 
 {{if hasDecimalFields .Msg.Fields}}
@@ -36,9 +36,6 @@ func (m *{{$goName}}) Reset() {
 	be sure to use the `Clone()` method to copy them before calling `Reset()`.
 
 	Reference to string and bytes types is safe, as these types are copied during decoding.
-
-	误用风险：调用 Reset() 后，引用 map 的 value 部分的对象指针，以及引用数组类型中的成员，其内部的数据可能被设置为 \0。如果希望长期有效，一定要在 Reset() 之前使用 Clone() 方法进行复制。
-	引用字符串类型以及 bytes 类型是安全的，这些类型会在 decode 时进行复制。
 	*/
 }
 

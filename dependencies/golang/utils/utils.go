@@ -47,7 +47,7 @@ const (
 // AppendVarint encodes v as a protobuf varint and appends it to b.
 // VarintSize computes the byte count via a single LZCNT/BSR instruction (no comparisons).
 // The switch dispatches on that integer value, which the compiler lowers to a jump table.
-// todo: 这个函数的性能仍然有优化空间  => 使用 *[10]byte 来优化
+// todo: there is still room to optimize the performance of this function => use *[10]byte
 func AppendVarint(b []byte, v uint64) []byte {
 	// fast path
 	if v < 0x80 {
@@ -60,7 +60,7 @@ func AppendVarint(b []byte, v uint64) []byte {
 	}
 	n := (bits.Len64(v|1) + 6) / 7
 	/*
-		// 未发现明显的效果
+		// no noticeable improvement observed
 		if cap(b)-len(b) >= n {
 			// enought space
 			b = b[:len(b)+n]
@@ -602,7 +602,7 @@ func ReadFixed64(b []byte) (uint64, []byte, error) {
 	if len(b) < 8 {
 		return 0, b, fmt.Errorf("EOF reading fixed64")
 	}
-	// todo: 直接使用位运算会不会更快?
+	// todo: would using bitwise operations directly be faster?
 	return binary.LittleEndian.Uint64(b), b[8:], nil
 }
 
@@ -629,7 +629,7 @@ func ReadDouble(b []byte) (float64, []byte, error) {
 // ReadString returns a string backed by the same memory as b (zero-copy).
 func ReadString(b []byte) (string, []byte, error) {
 	data, rest, err := ConsumeBytes(b)
-	if err != nil { // todo: 内部的判断都可以去掉
+	if err != nil { // todo: all of the inner checks can be removed
 		return "", b, err
 	}
 	if len(data) == 0 {
@@ -919,9 +919,9 @@ var escapeTable [256 / 8]byte = func() [256 / 8]byte {
 }()
 
 func ConsumeVarint(b []byte) (uint64, []byte, int64) {
-	// todo: 加速 1-2 字节的解码性能
+	// todo: speed up decoding of 1-2 byte varints
 	/*
-		// 看起来是负优化
+		// this appears to be a pessimization
 		if b[0] < 0x80 {
 			// fast path
 			return uint64(b[0]), b[1:], 0
@@ -948,7 +948,7 @@ func ConsumeVarint(b []byte) (uint64, []byte, int64) {
 
 func ConsumeVarintV1(b []byte) (v uint64, rest []byte, err error) {
 	/*
-		// 看起来是负优化
+		// this appears to be a pessimization
 		if b[0] < 0x80 {
 			// fast path
 			return uint64(b[0]), b[1:], 0

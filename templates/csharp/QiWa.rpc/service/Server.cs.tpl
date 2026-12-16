@@ -35,7 +35,7 @@ public class {{.ServiceName}}Counters : QiWa.Metrics.MetricsBase, QiWa.Common.IR
     }
 }
 
-public class {{.ServiceName}}  // 这里是 service 的名字
+public class {{.ServiceName}}  // this is the service name
 {
 {{- range .Methods}}
     internal static readonly DefaultObjectPool<{{.MethodName}}Context> {{.MethodName}}ContextPool = new DefaultObjectPool<{{.MethodName}}Context>(
@@ -73,7 +73,7 @@ public class {{.ServiceName}}  // 这里是 service 的名字
         Error err = ContextBase.Validate(context);
         if (err.Err())
         {
-            // 打日志
+            // write log
             ThreadLocalLogger.Current.Warn(
                 Field.String("path"u8, context.Request.Path.Value ?? ""),
                 Field.String("method"u8, context.Request.Method),
@@ -85,11 +85,11 @@ public class {{.ServiceName}}  // 这里是 service 的名字
                 Field.Int64("error_code"u8, err.Code),
                 Field.String("message"u8, err.Message)
             );
-            // metrics 上报
+            // report metrics
             Interlocked.Increment(ref ContextBase.Counters.HttpBadRequestTotal);
             return;
         }
-        // 判断请求路径
+        // check the request path
         byte[]? responseBytes;
         switch (context.Request.Path)
         {
@@ -104,12 +104,12 @@ public class {{.ServiceName}}  // 这里是 service 的名字
                     using var _ = new QiWa.Helper.ScopeGuard(() =>
                     {
                         {{.MethodName}}ContextPool.Return(ctx);
-                        //todo: 上报处理时间
+                        //todo: report the processing time
                     });
                     err = ctx.InitFromHttp(context);
                     if (err.Err())
                     {
-                        // 打日志
+                        // write log
                         ThreadLocalLogger.Current.Warn(
                             Field.String("path"u8, context.Request.Path.Value ?? ""),
                             Field.String("method"u8, context.Request.Method),
@@ -121,7 +121,7 @@ public class {{.ServiceName}}  // 这里是 service 的名字
                             Field.Int64("error_code"u8, err.Code),
                             Field.String("message"u8, err.Message)
                         );
-                        // 数据上报
+                        // report metrics
                         Interlocked.Increment(ref ContextBase.Counters.InitErrorsTotal);
                         return;
                     }
@@ -129,81 +129,81 @@ public class {{.ServiceName}}  // 这里是 service 的名字
                     err = await ctx.ReadRequest().ConfigureAwait(true);
                     if (err.Err())
                     {
-                        // 打日志
+                        // write log
                         ctx.L!.Warn(
                             Field.Int64("error_code"u8, err.Code),
                             Field.String("message"u8, err.Message)
                         );
-                        // 数据上报
+                        // report metrics
                         Interlocked.Increment(ref ContextBase.Counters.InitErrorsTotal);
                         return;
                     }
-                    // 解压缩
+                    // decompress
                     byte[]? reqRequest;
                     (reqRequest, err) = ctx.Decompress();
                     if (err.Err())
                     {
-                        // 打日志
+                        // write log
                         ctx.L!.Warn(
                             Field.Int64("error_code"u8, err.Code),
                             Field.String("message"u8, err.Message)
                         );
-                        // 数据上报
+                        // report metrics
                         Interlocked.Increment(ref ContextBase.Counters.InitErrorsTotal);
                         return;
                     }                    
-                    // 解码
+                    // decode
                     err = ctx.Decode<Readonly{{.RequestType}}>(reqRequest!, ref ctx.Request);
                     if (err.Err())
                     {
-                        // 打日志
+                        // write log
                         ctx.L!.Warn(
                             Field.Int64("error_code"u8, err.Code),
                             Field.String("message"u8, err.Message)
                         );
-                        // 数据上报
+                        // report metrics
                         Interlocked.Increment(ref Counters.{{.MethodName}}DecodeErrorsTotal);
                         return;
                     }
-                    // 调用业务
+                    // call the business logic
                     try
                     {
-                        // 加上计时
+                        // add timing
                         err = await ctx.Run().ConfigureAwait(true);
                     }
                     catch (Exception ex)
                     {
-                        // 打日志
+                        // write log
                         ctx.L!.Warn(
                             Field.Int64("error_code"u8, 65535),
                             Field.String("message"u8, ex.Message)
                         );
-                        // 数据上报
+                        // report metrics
                         Interlocked.Increment(ref Counters.{{.MethodName}}ExceptionsTotal);
                         context.Response.StatusCode = 500;
                         return;
                     }
                     if (err.Err())
                     {
-                        // 打日志
+                        // write log
                         ctx.L!.Warn(
                             Field.Int64("error_code"u8, err.Code),
                             Field.String("message"u8, err.Message)
                         );
-                        // 数据上报
+                        // report metrics
                         Interlocked.Increment(ref Counters.{{.MethodName}}LogicErrorsTotal);
                         return;
                     }
-                    // 响应
+                    // response
                     (responseBytes, err) = ctx.Encode<{{.ResponseType}}>(ref ctx.Response);
                     if (err.Err())
                     {
-                        // 打日志
+                        // write log
                         ctx.L!.Warn(
                             Field.Int64("error_code"u8, err.Code),
                             Field.String("message"u8, err.Message)
                         );
-                        // 数据上报
+                        // report metrics
                         Interlocked.Increment(ref ContextBase.Counters.EncodeErrorsTotal);
                         return;
                     }
@@ -211,18 +211,18 @@ public class {{.ServiceName}}  // 这里是 service 的名字
                 break;
 {{- end}}
             default:
-                // 多个 service 如何处理?
+                // how to handle multiple services?
                 context.Response.StatusCode = 404;
-                // 打日志  => 避免因为扫描路径而产生大量日志。此处避免输出太多日志
-                // 数据上报  => 可以考虑使用 thread local
+                // write log  => path scanning could generate a huge number of logs, so avoid logging too much here
+                // report metrics  => consider using thread local
                 Interlocked.Increment(ref ContextBase.Counters.HttpNotFoundErrorsTotal);
                 return;
         }
-        // 输出
+        // output
         context.Response.StatusCode = 200;
         try
         {
-            // ??? 网络发送的时间，是否需要记录
+            // ??? should the network send time be recorded
             await context.Response.Body.WriteAsync(responseBytes, context.RequestAborted).ConfigureAwait(false);
         }
         catch (OperationCanceledException ex)
@@ -242,7 +242,7 @@ public class {{.ServiceName}}  // 这里是 service 的名字
             Interlocked.Increment(ref ContextBase.Counters.SendErrorsTotal);
             return;
         }
-        // todo: 拦截器调用
+        // todo: call interceptors
     }
 }
 {{end}}

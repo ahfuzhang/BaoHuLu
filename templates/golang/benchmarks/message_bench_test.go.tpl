@@ -1,5 +1,5 @@
 {{with model .}}
-{{/* 普通 JSON / Protobuf benchmark，使用同包 benchBuild 辅助函数。 */ -}}
+{{/* Regular JSON / Protobuf benchmarks, using the benchBuild helpers from the same package. */ -}}
 {{template "partials/header.go.tpl" .}}
 
 import (

@@ -1,5 +1,5 @@
 {{with model .}}
-{{/* YAML 解码。YAML key 常量引用同包 ToYAML 文件中的定义。 */ -}}
+{{/* YAML decoding. The YAML key constants are defined in the ToYAML file of the same package. */ -}}
 {{template "partials/header.go.tpl" .}}
 
 import (
@@ -96,6 +96,21 @@ func (r *Readonly{{$goName}}) FromYAML(src []byte) error {
 	}
 	_ = _stripInlineComment
 
+	// _keyEnd returns the position of the ':' that ends the mapping key at the start
+	// of v, or -1. A ':' inside a quoted key does not count.
+	_keyEnd := func(v []byte) int {
+		_qe := 0
+		if len(v) > 0 && (v[0] == '"' || v[0] == '\'') {
+			_qe = len(_stripInlineComment(v))
+		}
+		_cp := bytes.IndexByte(v[_qe:], ':')
+		if _cp < 0 {
+			return -1
+		}
+		return _qe + _cp
+	}
+	_ = _keyEnd
+
 	_lines := bytes.SplitAfter(src, []byte("\n"))
 
 	// Detect base indentation from the first non-empty line.
@@ -147,9 +162,10 @@ func (r *Readonly{{$goName}}) FromYAML(src []byte) error {
 			if len(_st) == 0 || !bytes.HasPrefix(_st, []byte("-")) {
 				continue
 			}
+			// The item consists of the following lines that are indented deeper than its dash.
+			_dashIndent := len(_sl) - len(bytes.TrimLeft(_sl, " "))
 			var _itemBytes []byte
 			_j2 := _j + 1
-			_itemBase := -1
 			for _j2 < len(_lines) {
 				_ssl := bytes.TrimRight(_lines[_j2], "\r\n")
 				if len(bytes.TrimSpace(_ssl)) == 0 {
@@ -157,12 +173,7 @@ func (r *Readonly{{$goName}}) FromYAML(src []byte) error {
 					_j2++
 					continue
 				}
-				_sst := bytes.TrimLeft(_ssl, " ")
-				_ssi := len(_ssl) - len(_sst)
-				if _itemBase < 0 && _ssi > _baseIndent+2 {
-					_itemBase = _ssi
-				}
-				if _itemBase < 0 || _ssi >= _itemBase {
+				if len(_ssl)-len(bytes.TrimLeft(_ssl, " ")) > _dashIndent {
 					_itemBytes = append(_itemBytes, _lines[_j2]...)
 					_j2++
 				} else {
@@ -184,6 +195,11 @@ func (r *Readonly{{$goName}}) FromYAML(src []byte) error {
 		for _, _sl := range _lines {
 			_ss := bytes.TrimRight(_sl, "\r\n")
 			_st := bytes.TrimSpace(_ss)
+{{- if eq $fa.Type "string" "bytes"}}
+			if len(_st) == 1 && _st[0] == '-' {
+				_st = []byte("- ") // empty item; its trailing space was trimmed
+			}
+{{- end}}
 			if len(_st) == 0 || !bytes.HasPrefix(_st, []byte("- ")) {
 				continue
 			}
@@ -264,7 +280,7 @@ func (r *Readonly{{$goName}}) FromYAML(src []byte) error {
 		if len(_trimmed) > 0 && _trimmed[0] == '#' {
 			continue
 		}
-		_colonPos := bytes.IndexByte(_trimmed, ':')
+		_colonPos := _keyEnd(_trimmed)
 		if _colonPos < 0 {
 			continue
 		}
@@ -403,7 +419,7 @@ func (r *Readonly{{$goName}}) FromYAML(src []byte) error {
 						if len(_sl)-len(_st) != _subBase {
 							continue
 						}
-						_cp := bytes.IndexByte(_st, ':')
+						_cp := _keyEnd(_st)
 						if _cp < 0 {
 							continue
 						}
@@ -472,7 +488,7 @@ func (r *Readonly{{$goName}}) FromYAML(src []byte) error {
 						if len(_ss)-len(_st) != _subBase {
 							continue
 						}
-						_cp := bytes.IndexByte(_st, ':')
+						_cp := _keyEnd(_st)
 						if _cp < 0 {
 							continue
 						}
@@ -570,10 +586,10 @@ func (r *Readonly{{$goName}}) FromYAML(src []byte) error {
 					if len(_st) == 0 || !bytes.HasPrefix(_st, []byte("-")) {
 						continue
 					}
-					// Collect the indented block belonging to this list item.
+					// The item consists of the following lines that are indented deeper than its dash.
+					_dashIndent := len(_sl) - len(bytes.TrimLeft(_sl, " "))
 					var _itemBytes []byte
 					_j2 := _j + 1
-					_itemBase := -1
 					for _j2 < len(_subLines) {
 						_ssl := bytes.TrimRight(_subLines[_j2], "\r\n")
 						if len(bytes.TrimSpace(_ssl)) == 0 {
@@ -581,12 +597,7 @@ func (r *Readonly{{$goName}}) FromYAML(src []byte) error {
 							_j2++
 							continue
 						}
-						_sst := bytes.TrimLeft(_ssl, " ")
-						_ssi := len(_ssl) - len(_sst)
-						if _itemBase < 0 && _ssi > _baseIndent+2 {
-							_itemBase = _ssi
-						}
-						if _itemBase < 0 || _ssi >= _itemBase {
+						if len(_ssl)-len(bytes.TrimLeft(_ssl, " ")) > _dashIndent {
 							_itemBytes = append(_itemBytes, _subLines[_j2]...)
 							_j2++
 						} else {
@@ -606,6 +617,11 @@ func (r *Readonly{{$goName}}) FromYAML(src []byte) error {
 				for _, _sl := range _subLines {
 					_ss := bytes.TrimRight(_sl, "\r\n")
 					_st := bytes.TrimSpace(_ss)
+{{- if eq .Type "string" "bytes"}}
+					if len(_st) == 1 && _st[0] == '-' {
+						_st = []byte("- ") // empty item; its trailing space was trimmed
+					}
+{{- end}}
 					if len(_st) == 0 || !bytes.HasPrefix(_st, []byte("- ")) {
 						continue
 					}

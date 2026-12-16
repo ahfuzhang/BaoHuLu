@@ -41,7 +41,8 @@
 {{- if $isMsg -}}{{- $reader = concat "Readonly" $type -}}{{- end -}}
 {{- $mapKey := "" -}}{{- $mapVal := "" -}}{{- $mapMsg := false -}}{{- $asArray := false -}}
 {{- if $field.Type.Message -}}{{- $asArray = $field.Type.Message.AsArray -}}{{- end -}}
-{{- $elemRecursive := and (or $field.Map $field.Repeated) $isMsg (reachable .Analysis.Dependencies $field.Type.SymbolID $message.ID) -}}
+{{- $inCycle := and $isMsg (reachable .Analysis.Dependencies $field.Type.SymbolID $message.ID) -}}
+{{- $elemRecursive := and (or $field.Map $field.Repeated) $inCycle -}}
 {{- if $field.Map -}}
 {{- $mapKey = $field.MapKey.RawName -}}{{- $mapVal = $type -}}{{- $mapMsg = $isMsg -}}
 {{- $goType = printf "map[%s]%s" (mapKeyGoType $mapKey) $goType -}}
@@ -53,7 +54,7 @@
 {{- if $yaml -}}{{- $tag = printf "%s yaml:%q" $tag $yaml -}}{{- end -}}
 {{- $tag = printf "%c%s%s%c" 96 $tag $tags 96 -}}
 {{- $inline := "" -}}{{- if $field.InlineComments -}}{{- $inline = index $field.InlineComments 0 -}}{{- end -}}
-{{- return (dict "Name" $name "Number" $field.Number "JsonName" $json "YamlName" $yaml "Type" $type "GoType" $goType "ReaderType" $reader "Map" $field.Map "Repeated" $field.Repeated "MapKey" $mapKey "MapVal" $mapVal "IsMsg" $isMsg "IsEnum" $isEnum "IsRecursive" $field.Recursive "ElemIsRecursive" $elemRecursive "MapValIsMsg" $mapMsg "MapValMsgIsAsArray" (and $mapMsg $asArray) "MsgIsAsArray" (and $isMsg $asArray) "IsDecimal" (gt $field.DecimalRound 0) "DecimalRound" $field.DecimalRound "IsRawBuf" false "WireType" (wireName $field.WireType) "StructTag" $tag "Comment" $field.Comments "CommentLineNums" $field.CommentLines "InlineComment" $inline "InlineCommentLineNum" $field.InlineCommentLine) -}}
+{{- return (dict "Name" $name "Number" $field.Number "JsonName" $json "YamlName" $yaml "Type" $type "GoType" $goType "ReaderType" $reader "Map" $field.Map "Repeated" $field.Repeated "MapKey" $mapKey "MapVal" $mapVal "IsMsg" $isMsg "IsEnum" $isEnum "IsRecursive" $field.Recursive "ElemIsRecursive" $elemRecursive "InCycle" $inCycle "MapValIsMsg" $mapMsg "MapValMsgIsAsArray" (and $mapMsg $asArray) "MsgIsAsArray" (and $isMsg $asArray) "IsDecimal" (gt $field.DecimalRound 0) "DecimalRound" $field.DecimalRound "IsRawBuf" false "WireType" (wireName $field.WireType) "StructTag" $tag "Comment" $field.Comments "CommentLineNums" $field.CommentLines "InlineComment" $inline "InlineCommentLineNum" $field.InlineCommentLine) -}}
 {{end}}
 
 {{define "fn/goDimensions"}}
@@ -85,7 +86,7 @@
 {{- $writerLayout := layout $fields -}}{{- set $writerLayouts .Name $writerLayout -}}
 {{- $raw := dict "Name" "rawBufferLen" "Number" 0 "Type" "int64" "GoType" "int" "ReaderType" "int" "IsMsg" false "IsEnum" false "Map" false "Repeated" false "IsRawBuf" true -}}
 {{- goDimensions $raw $readerLayouts -}}{{- $readerLayout := layout (append $readerFields $raw) -}}{{- set $readerLayouts .Name $readerLayout -}}
-{{- set $messages .ID (dict "Name" .Name "GoName" .Name "Comment" .Comments "CommentLineNums" .CommentLines "Fields" $writerLayout.Fields "ReverseFields" (reverse $writerLayout.Fields) "ReaderFields" $readerLayout.Fields "AsMap" .AsMap "AsArray" .AsArray "Yaml" .YAML "UrlValues" .URLValues) -}}
+{{- set $messages .ID (dict "Name" .Name "GoName" .Name "Comment" .Comments "CommentLineNums" .CommentLines "Fields" $writerLayout.Fields "ReverseFields" (reverse $writerLayout.Fields) "ReaderFields" $readerLayout.Fields "AsMap" .AsMap "AsArray" .AsArray "Yaml" .YAML "UrlValues" .URLValues "HasYAML" (index $.Analysis.YAML .ID) "HasURLValues" (index $.Analysis.URLValues .ID)) -}}
 {{- end -}}{{- end -}}
 {{- $module := or (index .File.Options "go_package") .File.Package "generated" -}}
 {{- $package := $module -}}{{- $parts := split $module "/" -}}{{- $package = index $parts (sub (len $parts) 1) -}}

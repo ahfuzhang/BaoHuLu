@@ -152,73 +152,68 @@ func TestCapabilityAndOutputConflicts(t *testing.T) {
 	}
 }
 
-func TestWriteProtectionAndPrune(t *testing.T) {
+func TestWriteOverwritesGeneratedAndPreservesProjectFiles(t *testing.T) {
 	root := t.TempDir()
+	header := "// " + generatedMarker + "\n"
 	outputs := []Output{
-		{Path: "A.txt", Template: "body.txt.tpl", Content: []byte("old")},
+		{Path: "A.txt", Content: []byte(header + "old")},
 		{Path: "project.txt", CreateOnly: true, Content: []byte("project")},
 	}
-	if _, err := Write(root, "unit", outputs); err != nil {
+	if _, err := Write(root, outputs); err != nil {
 		t.Fatal(err)
 	}
-	manifestBefore, err := os.ReadFile(filepath.Join(root, manifestName))
+	entries, err := os.ReadDir(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "A.txt"), []byte("manual"), 0644); err != nil {
+	var names []string
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	if !reflect.DeepEqual(names, []string{"A.txt", "project.txt"}) {
+		t.Fatalf("unexpected files in output root: %v", names)
+	}
+	if err := os.WriteFile(filepath.Join(root, "project.txt"), []byte("manual"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	outputs[0].Content = []byte("new")
-	if _, err := Write(root, "unit", outputs); err == nil {
-		t.Fatal("overwrote modified file")
-	}
-	manifestAfter, err := os.ReadFile(filepath.Join(root, manifestName))
+	outputs[0].Content = []byte(header + "new")
+	result, err := Write(root, outputs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(manifestBefore) != string(manifestAfter) {
-		t.Fatal("failed write changed manifest")
+	if !reflect.DeepEqual(result.Written, []string{"A.txt"}) || !reflect.DeepEqual(result.Preserved, []string{"project.txt"}) {
+		t.Fatalf("second write: %+v", result)
 	}
-	if _, err := Write(root, "unit", nil); err == nil {
-		t.Fatal("pruned modified file")
-	}
-	if err := os.WriteFile(filepath.Join(root, "A.txt"), []byte("old"), 0644); err != nil {
-		t.Fatal(err)
-	}
-	result, err := Write(root, "unit", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(result.Removed) != 1 || result.Removed[0] != "A.txt" {
-		t.Fatalf("prune: %+v", result)
-	}
-	if _, err := os.Stat(filepath.Join(root, "project.txt")); err != nil {
-		t.Fatal("project was pruned")
+	for name, want := range map[string]string{"A.txt": header + "new", "project.txt": "manual"} {
+		if contents, err := os.ReadFile(filepath.Join(root, name)); err != nil || string(contents) != want {
+			t.Fatalf("%s: %q, %v", name, contents, err)
+		}
 	}
 }
 
-func TestWriteRejectsUnownedAndSymlinkPaths(t *testing.T) {
+func TestWriteRejectsHandwrittenAndSymlinkPaths(t *testing.T) {
 	root, outside := t.TempDir(), t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "manual.txt"), []byte("keep"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Write(root, "unit", []Output{{Path: "manual.txt", Content: []byte("replace")}}); err == nil {
-		t.Fatal("overwrote unowned file")
+	generated := []byte("// " + generatedMarker + "\n")
+	if _, err := Write(root, []Output{{Path: "A.txt", Content: generated}, {Path: "manual.txt", Content: generated}}); err == nil {
+		t.Fatal("overwrote handwritten file")
+	}
+	if contents, err := os.ReadFile(filepath.Join(root, "manual.txt")); err != nil || string(contents) != "keep" {
+		t.Fatalf("handwritten file changed: %q, %v", contents, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "A.txt")); !os.IsNotExist(err) {
+		t.Fatalf("refused write left partial output: %v", err)
 	}
 	if err := os.Symlink(outside, filepath.Join(root, "escape")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Write(root, "unit", []Output{{Path: "escape/file.txt", Content: []byte("escape")}}); err == nil {
+	if _, err := Write(root, []Output{{Path: "escape/file.txt", Content: []byte("escape")}}); err == nil {
 		t.Fatal("followed symlink")
 	}
-	if _, err := Write(root, "unit", []Output{{Path: "../escape.txt"}}); err == nil {
+	if _, err := Write(root, []Output{{Path: "../escape.txt"}}); err == nil {
 		t.Fatal("accepted traversal")
-	}
-	if _, err := Write(root, "first", []Output{{Path: "owned.txt", Content: []byte("first")}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Write(root, "second", []Output{{Path: "owned.txt", Content: []byte("second")}}); err == nil {
-		t.Fatal("overwrote another unit")
 	}
 }
 
@@ -278,14 +273,14 @@ project:
 		t.Fatal(err)
 	}
 	root := t.TempDir()
-	if _, err := Write(root, "all-types", outputs); err != nil {
+	if _, err := Write(root, outputs); err != nil {
 		t.Fatal(err)
 	}
 	contents, err := os.ReadFile(filepath.Join(root, "AllTypes.txt"))
 	if err != nil || !strings.HasPrefix(string(contents), "demo.AllTypes:") {
 		t.Fatalf("AllTypes output: %s, %v", contents, err)
 	}
-	result, err := Write(root, "all-types", outputs)
+	result, err := Write(root, outputs)
 	if err != nil || len(result.Written) != 0 {
 		t.Fatalf("second run: %+v, %v", result, err)
 	}
@@ -303,7 +298,7 @@ func TestWriteRecoversInterruptedRunBeforeGenerating(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	_, err = Write(root, "unit", []Output{{Path: "B.txt", Content: []byte("new")}})
+	_, err = Write(root, []Output{{Path: "B.txt", Content: []byte("new")}})
 	if err == nil || !strings.Contains(err.Error(), "recovered interrupted generation") {
 		t.Fatalf("missing recovery diagnostic: %v", err)
 	}
@@ -311,34 +306,9 @@ func TestWriteRecoversInterruptedRunBeforeGenerating(t *testing.T) {
 	if err != nil || string(restored) != "old" {
 		t.Fatalf("restore: %s, %v", restored, err)
 	}
-	for _, name := range []string{"B.txt", manifestName, transactionName, lockName} {
+	for _, name := range []string{"B.txt", transactionName, lockName} {
 		if _, err := os.Stat(filepath.Join(root, name)); !os.IsNotExist(err) {
 			t.Fatalf("unexpected output %s: %v", name, err)
 		}
-	}
-}
-
-func TestWritePreservesMetadataAndIsDeterministic(t *testing.T) {
-	root := t.TempDir()
-	metadata := UnitMetadata{GeneratorVersion: "test", SourceHash: "source", TemplateHash: "template"}
-	outputs := []Output{{Path: "A.txt", Content: []byte("stable")}}
-	if _, err := Write(root, "unit", outputs, metadata); err != nil {
-		t.Fatal(err)
-	}
-	before, err := os.ReadFile(filepath.Join(root, manifestName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var manifest Manifest
-	if err := json.Unmarshal(before, &manifest); err != nil || manifest.Units["unit"].Metadata != metadata {
-		t.Fatalf("metadata lost: %+v, %v", manifest, err)
-	}
-	result, err := Write(root, "unit", outputs, metadata)
-	if err != nil || len(result.Written) != 0 || len(result.Removed) != 0 {
-		t.Fatalf("unstable write: %+v, %v", result, err)
-	}
-	after, err := os.ReadFile(filepath.Join(root, manifestName))
-	if err != nil || string(before) != string(after) {
-		t.Fatalf("unstable manifest: %v", err)
 	}
 }

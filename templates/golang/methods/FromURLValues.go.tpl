@@ -1,5 +1,5 @@
 {{with model .}}
-{{/* URLValues 解码。 */ -}}
+{{/* URLValues decoding. */ -}}
 {{template "partials/header.go.tpl" .}}
 
 import (

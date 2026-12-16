@@ -123,9 +123,9 @@ public partial struct {{$goName}}
 {{- else if .ElemIsMsg}}
             foreach (var _mv{{.Name}} in {{.Name}})
             {
+                // Empty elements are encoded too: the element count and positions are part of the data.
                 int _subSize{{.Name}} = _mv{{.Name}}.ProtobufSize();
-                if (_subSize{{.Name}} > 0)
-                    _size += {{tagSize .Number 2}} /* TagSize({{$goName}}Tags.Tag{{.Name}}, LenDelim=2) */ + ((64 - BitOperations.LeadingZeroCount((ulong)(_subSize{{.Name}}) | 1UL) + 6) / 7 + (_subSize{{.Name}}));
+                _size += {{tagSize .Number 2}} /* TagSize({{$goName}}Tags.Tag{{.Name}}, LenDelim=2) */ + ((64 - BitOperations.LeadingZeroCount((ulong)(_subSize{{.Name}}) | 1UL) + 6) / 7 + (_subSize{{.Name}}));
             }
 {{- else}}
             foreach (var _ev{{.Name}} in {{.Name}})

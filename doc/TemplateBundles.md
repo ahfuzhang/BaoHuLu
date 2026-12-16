@@ -42,7 +42,7 @@ rpc: method/context.txt.tpl
 
 enum 仅运行 enum 模板；未废弃且有有效字段的 message 才运行 message/codec 模板。YAML 传播到所有本地 message 引用；URL Values 不传播 map 值。空类型不生成，被其他字段/RPC 引用时诊断而不是输出缺失类型。
 
-输出排序确定，跨平台大小写冲突、Windows 保留名、路径逃逸、文件/目录冲突在写入前报错。模板只渲染空白时不输出，该任务之前拥有的同名 managed 文件进入 prune。
+输出排序确定，跨平台大小写冲突、Windows 保留名、路径逃逸、文件/目录冲突在写入前报错。模板只渲染空白时不输出，之前生成的同名文件不会自动删除。
 
 ## RenderContext
 

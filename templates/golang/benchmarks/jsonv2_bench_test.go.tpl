@@ -1,5 +1,5 @@
 {{with model .}}
-{{/* 仅在 jsonv2 实验启用时编译的两个 benchmark。 */ -}}
+{{/* Two benchmarks compiled only when the jsonv2 experiment is enabled. */ -}}
 //go:build goexperiment.jsonv2
 
 {{template "partials/header.go.tpl" .}}

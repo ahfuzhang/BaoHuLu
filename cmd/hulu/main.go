@@ -119,7 +119,7 @@ func run(arguments []string, stdout, stderr io.Writer) error {
 	for _, warning := range result.Warnings {
 		fmt.Fprintln(stderr, "warning:", warning)
 	}
-	fmt.Fprintf(stdout, "generated %s (%d written, %d removed)\n", options.OutputDir, len(result.Written), len(result.Removed))
+	fmt.Fprintf(stdout, "generated %s (%d written)\n", options.OutputDir, len(result.Written))
 	return nil
 }
 

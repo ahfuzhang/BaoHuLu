@@ -230,7 +230,7 @@ See: [doc/Performance](./doc/Performance_cn.md)
 ## How to use, 命令行说明
 
 * 安装
-  - `go install github.com/ahfuzhang/BaoHuLu/cmd/hulu@v0.14.2`
+  - `go install github.com/ahfuzhang/BaoHuLu/cmd/hulu@latest`
 
 ## 统一生成命令
 

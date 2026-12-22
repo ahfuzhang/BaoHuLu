@@ -228,7 +228,7 @@ See: [doc/Performance](./doc/Performance.md)
 ## How to Use (Command Line)
 
 * Installation
-  - `go install github.com/ahfuzhang/BaoHuLu/cmd/hulu@v0.14.2`
+  - `go install github.com/ahfuzhang/BaoHuLu/cmd/hulu@latest`
 
 ## Unified Generation Command
 

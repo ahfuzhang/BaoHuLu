@@ -1,0 +1,25 @@
+# command: go test ./google_protobuf -run ^$ -bench . -benchmem -benchtime 1s -count 3
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/google_protobuf
+cpu: Apple M5 Ultra
+BenchmarkAllTypes_ProtobufEncode-36           	    3757	    317128 ns/op	 254.91 MB/s	  130898 B/op	   16364 allocs/op
+BenchmarkAllTypes_ProtobufEncode-36           	    3758	    319200 ns/op	 253.25 MB/s	  130898 B/op	   16364 allocs/op
+BenchmarkAllTypes_ProtobufEncode-36           	    3830	    317677 ns/op	 254.47 MB/s	  130899 B/op	   16364 allocs/op
+BenchmarkValueTypes_ProtobufEncode-36         	15410670	        77.18 ns/op	 764.41 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-36         	15617229	        76.85 ns/op	 767.73 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-36         	15782118	        76.64 ns/op	 769.86 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufDecode-36           	    2524	    461277 ns/op	 175.25 MB/s	  378115 B/op	   11900 allocs/op
+BenchmarkAllTypes_ProtobufDecode-36           	    2539	    461511 ns/op	 175.16 MB/s	  378115 B/op	   11900 allocs/op
+BenchmarkAllTypes_ProtobufDecode-36           	    2622	    463356 ns/op	 174.46 MB/s	  378117 B/op	   11900 allocs/op
+BenchmarkValueTypes_ProtobufDecode-36         	16549098	        70.40 ns/op	 838.13 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufDecode-36         	17104189	        70.03 ns/op	 842.54 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufDecode-36         	17013322	        69.75 ns/op	 845.88 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-36      	    3619	    327304 ns/op	 246.98 MB/s	  212819 B/op	   16365 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-36      	    3618	    327663 ns/op	 246.71 MB/s	  212818 B/op	   16365 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-36      	    3663	    328452 ns/op	 246.12 MB/s	  212819 B/op	   16365 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-36    	13607852	        87.48 ns/op	 674.44 MB/s	      64 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-36    	13847571	        87.35 ns/op	 675.45 MB/s	      64 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-36    	13813180	        87.39 ns/op	 675.13 MB/s	      64 B/op	       1 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/google_protobuf	23.867s

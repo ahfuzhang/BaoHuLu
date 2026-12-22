@@ -1,0 +1,49 @@
+# command: go test ./baohulu -run ^$ -bench . -benchmem -benchtime 1s -count 3
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/baohulu
+cpu: Apple M5 Ultra
+BenchmarkAllTypes_JSONEncode-36                	   14241	     84138 ns/op	1524.08 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONEncode-36                	   14250	     84872 ns/op	1510.91 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONEncode-36                	   14298	     82550 ns/op	1553.41 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONEncode-36              	13050943	        90.72 ns/op	2557.22 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONEncode-36              	13192708	        90.25 ns/op	2570.56 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONEncode-36              	12903583	        90.39 ns/op	2566.57 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONDecode-36                	    5322	    222913 ns/op	 575.26 MB/s	  182064 B/op	      62 allocs/op
+BenchmarkAllTypes_JSONDecode-36                	    5322	    222970 ns/op	 575.12 MB/s	  182065 B/op	      62 allocs/op
+BenchmarkAllTypes_JSONDecode-36                	    5284	    223400 ns/op	 574.01 MB/s	  182071 B/op	      62 allocs/op
+BenchmarkValueTypes_JSONDecode-36              	 4637905	       257.3 ns/op	 901.54 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-36              	 4685470	       256.0 ns/op	 906.12 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-36              	 4603614	       255.5 ns/op	 907.99 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncode-36            	   18732	     63924 ns/op	1264.62 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncode-36            	   18754	     64018 ns/op	1262.75 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncode-36            	   18475	     65237 ns/op	1239.16 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-36          	68805859	        17.53 ns/op	3365.72 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-36          	69101702	        17.45 ns/op	3380.15 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-36          	68929368	        17.46 ns/op	3379.22 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufDecode-36            	   13518	     88021 ns/op	 918.41 MB/s	  133648 B/op	      62 allocs/op
+BenchmarkAllTypes_ProtobufDecode-36            	   13698	     87442 ns/op	 924.49 MB/s	  133648 B/op	      62 allocs/op
+BenchmarkAllTypes_ProtobufDecode-36            	   13699	     87612 ns/op	 922.70 MB/s	  133647 B/op	      62 allocs/op
+BenchmarkValueTypes_ProtobufDecode-36          	35393184	        33.18 ns/op	1778.32 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufDecode-36          	34723686	        33.05 ns/op	1784.95 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufDecode-36          	36308210	        32.97 ns/op	1789.47 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONEncodeAlloc-36           	    5653	    226913 ns/op	 565.12 MB/s	 1005448 B/op	      27 allocs/op
+BenchmarkAllTypes_JSONEncodeAlloc-36           	    5312	    228363 ns/op	 561.53 MB/s	 1005448 B/op	      27 allocs/op
+BenchmarkAllTypes_JSONEncodeAlloc-36           	    5281	    229484 ns/op	 558.79 MB/s	 1005448 B/op	      27 allocs/op
+BenchmarkValueTypes_JSONEncodeAlloc-36         	 6680311	       177.0 ns/op	1310.63 MB/s	     504 B/op	       6 allocs/op
+BenchmarkValueTypes_JSONEncodeAlloc-36         	 6938095	       173.1 ns/op	1339.96 MB/s	     504 B/op	       6 allocs/op
+BenchmarkValueTypes_JSONEncodeAlloc-36         	 6930378	       172.4 ns/op	1345.60 MB/s	     504 B/op	       6 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-36       	   10000	    118201 ns/op	 683.91 MB/s	  408318 B/op	      24 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-36       	   10000	    126938 ns/op	 636.84 MB/s	  408318 B/op	      24 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-36       	    9692	    120593 ns/op	 670.34 MB/s	  408318 B/op	      24 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-36     	43235647	        27.93 ns/op	2112.32 MB/s	      64 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-36     	42422313	        27.83 ns/op	2119.94 MB/s	      64 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-36     	43906923	        27.85 ns/op	2118.18 MB/s	      64 B/op	       1 allocs/op
+BenchmarkAllTypes_ProtobufEncodeVT-36          	   15424	     77905 ns/op	1037.66 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncodeVT-36          	   15457	     77489 ns/op	1043.23 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncodeVT-36          	   15483	     76365 ns/op	1058.59 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAppend-36    	57675786	        20.87 ns/op	2826.68 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAppend-36    	57360576	        20.91 ns/op	2822.28 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAppend-36    	54940966	        20.96 ns/op	2815.31 MB/s	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/baohulu	62.520s

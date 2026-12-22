@@ -1,0 +1,19 @@
+# command: go test ./sonic -run ^$ -bench . -benchmem -benchtime 1s -count 3
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/sonic
+cpu: Apple M5 Ultra
+BenchmarkAllTypes_JSONEncode-36      	    4728	    212751 ns/op	 602.74 MB/s	  140822 B/op	      46 allocs/op
+BenchmarkAllTypes_JSONEncode-36      	    5641	    212879 ns/op	 602.38 MB/s	  144423 B/op	      46 allocs/op
+BenchmarkAllTypes_JSONEncode-36      	    5720	    212074 ns/op	 604.67 MB/s	  148971 B/op	      46 allocs/op
+BenchmarkValueTypes_JSONEncode-36    	 4228989	       284.3 ns/op	 816.02 MB/s	     263 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-36    	 4227380	       284.2 ns/op	 816.36 MB/s	     264 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-36    	 4292290	       286.5 ns/op	 809.70 MB/s	     262 B/op	       2 allocs/op
+BenchmarkAllTypes_JSONDecode-36      	    5404	    218497 ns/op	 586.89 MB/s	  338469 B/op	    1105 allocs/op
+BenchmarkAllTypes_JSONDecode-36      	    5433	    217298 ns/op	 590.13 MB/s	  328608 B/op	    1105 allocs/op
+BenchmarkAllTypes_JSONDecode-36      	    5324	    222960 ns/op	 575.14 MB/s	  332685 B/op	    1105 allocs/op
+BenchmarkValueTypes_JSONDecode-36    	 3103564	       384.9 ns/op	 602.72 MB/s	     423 B/op	       3 allocs/op
+BenchmarkValueTypes_JSONDecode-36    	 3131320	       386.6 ns/op	 600.09 MB/s	     432 B/op	       3 allocs/op
+BenchmarkValueTypes_JSONDecode-36    	 3076423	       386.8 ns/op	 599.82 MB/s	     425 B/op	       3 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/sonic	16.470s

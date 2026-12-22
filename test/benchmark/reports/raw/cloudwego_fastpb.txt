@@ -1,0 +1,25 @@
+# command: go test ./cloudwego_fastpb -run ^$ -bench . -benchmem -benchtime 1s -count 3
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/cloudwego_fastpb
+cpu: Apple M5 Ultra
+BenchmarkAllTypes_ProtobufEncode-36           	   10659	    111918 ns/op	 722.31 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncode-36           	   10000	    112118 ns/op	 721.02 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncode-36           	   10000	    113020 ns/op	 715.26 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-36         	32299849	        37.65 ns/op	1567.07 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-36         	32283519	        37.65 ns/op	1567.11 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-36         	32344250	        37.88 ns/op	1557.48 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufDecode-36           	    5413	    206056 ns/op	 392.32 MB/s	  290500 B/op	    2524 allocs/op
+BenchmarkAllTypes_ProtobufDecode-36           	    5818	    206157 ns/op	 392.12 MB/s	  290498 B/op	    2524 allocs/op
+BenchmarkAllTypes_ProtobufDecode-36           	    5822	    206904 ns/op	 390.71 MB/s	  290499 B/op	    2524 allocs/op
+BenchmarkValueTypes_ProtobufDecode-36         	21391406	        57.60 ns/op	1024.25 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufDecode-36         	20749726	        57.62 ns/op	1023.99 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufDecode-36         	21065088	        57.29 ns/op	1029.90 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-36      	    9802	    118940 ns/op	 679.66 MB/s	   81921 B/op	       1 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-36      	   10000	    119372 ns/op	 677.20 MB/s	   81920 B/op	       1 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-36      	   10000	    118869 ns/op	 680.07 MB/s	   81920 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-36    	25554048	        46.02 ns/op	1282.13 MB/s	      64 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-36    	26200515	        45.96 ns/op	1283.68 MB/s	      64 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-36    	26074580	        46.24 ns/op	1275.88 MB/s	      64 B/op	       1 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/cloudwego_fastpb	23.007s

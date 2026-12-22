@@ -1,5 +1,5 @@
 {{define "fn/sampleScalarFallback"}}{{- if index .Args 0 -}}{{printf "%s(1)" (index .Args 0)}}{{- else -}}1{{- end -}}{{end}}
-{{define "fn/benchSliceFallback"}}{{- $field := index .Args 0 -}}{{- if $field.IsMsg -}}{{printf "for i := 0; i < 101; i++ { s[i] = benchBuild%s() }" (elemType $field.GoType)}}{{- else -}}for i := 0; i < 101; i++ { s[i] = 1 }{{- end -}}{{end}}
+{{define "fn/benchSliceFallback"}}{{- $field := index .Args 0 -}}{{- if $field.IsMsg -}}{{printf "for i := 0; i < 101; i++ {\n\t\t\ts[i] = benchBuild%s()\n\t\t}" (elemType $field.GoType)}}{{- else -}}{{"for i := 0; i < 101; i++ {\n\t\t\ts[i] = 1\n\t\t}"}}{{- end -}}{{end}}
 {{define "fn/mapKeyZeroLit"}}{{- $field := index .Args 0 -}}{{- if eq $field.MapKey "string" -}}""{{- else if eq $field.MapKey "bool" -}}false{{- else -}}{{mapKeyGoType $field.MapKey}}(0){{- end -}}{{end}}
 {{define "fn/msgValMapGoType"}}{{- $field := index .Args 0 -}}map[{{mapKeyGoType $field.MapKey}}]*{{$field.MapVal}}{{end}}
 {{define "fn/mapWriterGoType"}}{{- $field := index .Args 0 -}}{{- if $field.MapValIsMsg -}}{{msgValMapGoType $field}}{{- else -}}{{$field.GoType}}{{- end -}}{{end}}
@@ -26,18 +26,18 @@
 {{define "fn/benchMapFill"}}
 {{- $field := index .Args 0 -}}{{- $type := mapKeyGoType $field.MapKey -}}
 {{- if $field.MapValIsMsg -}}
-{{- if eq $field.MapKey "string" -}}{{printf "for i := 0; i < 101; i++ { v := benchBuild%s(); m[strconv.Itoa(i)] = &v }" $field.MapVal}}
-{{- else if eq $field.MapKey "bool" -}}{{printf "{ v1 := benchBuild%s(); m[false] = &v1; v2 := benchBuild%s(); m[true] = &v2 }" $field.MapVal $field.MapVal}}
-{{- else -}}{{printf "for i := %s(0); i < 101; i++ { v := benchBuild%s(); m[i] = &v }" $type $field.MapVal}}{{- end -}}
+{{- if eq $field.MapKey "string" -}}{{printf "for i := 0; i < 101; i++ {\n\t\t\tv := benchBuild%s()\n\t\t\tm[strconv.Itoa(i)] = &v\n\t\t}" $field.MapVal}}
+{{- else if eq $field.MapKey "bool" -}}{{printf "v1 := benchBuild%s()\n\t\tm[false] = &v1\n\t\tv2 := benchBuild%s()\n\t\tm[true] = &v2" $field.MapVal $field.MapVal}}
+{{- else -}}{{printf "for i := %s(0); i < 101; i++ {\n\t\t\tv := benchBuild%s()\n\t\t\tm[i] = &v\n\t\t}" $type $field.MapVal}}{{- end -}}
 {{- else -}}{{- $literal := benchScalarMapValLit $field.MapVal -}}
-{{- if eq $field.MapKey "string" -}}{{printf "for i := 0; i < 101; i++ { m[strconv.Itoa(i)] = %s }" $literal}}
+{{- if eq $field.MapKey "string" -}}{{printf "for i := 0; i < 101; i++ {\n\t\t\tm[strconv.Itoa(i)] = %s\n\t\t}" $literal}}
 {{- else if eq $field.MapKey "bool" -}}{{printf "m[false] = %s\n\t\tm[true] = %s" $literal $literal}}
-{{- else -}}{{printf "for i := %s(0); i < 101; i++ { m[i] = %s }" $type $literal}}{{- end -}}{{- end -}}
+{{- else -}}{{printf "for i := %s(0); i < 101; i++ {\n\t\t\tm[i] = %s\n\t\t}" $type $literal}}{{- end -}}{{- end -}}
 {{end}}
 {{define "fn/benchMapFillRecursive"}}
 {{- $field := index .Args 0 -}}{{- $key := printf "%s(0)" (mapKeyGoType $field.MapKey) -}}
 {{- if eq $field.MapKey "string" -}}{{- $key = "strconv.Itoa(0)" -}}{{- else if eq $field.MapKey "bool" -}}{{- $key = "0" -}}{{- end -}}
-{{printf "{ v := benchBuild%sBase(); m[%s] = &v }" $field.MapVal $key}}
+{{printf "v := benchBuild%sBase()\n\t\tm[%s] = &v" $field.MapVal $key}}
 {{end}}
 {{define "fn/benchSliceFillRecursive"}}{{printf "s[0] = benchBuild%sBase()" (elemType (index .Args 0).GoType)}}{{end}}
 {{define "fn/boundaryLits"}}

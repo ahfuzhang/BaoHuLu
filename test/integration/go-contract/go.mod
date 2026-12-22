@@ -1,4 +1,4 @@
-module github.com/ahfuzhang/BaoHuLu/internal/integration/go-contract
+module github.com/ahfuzhang/BaoHuLu/test/integration/go-contract
 
 go 1.23
 

@@ -1,3 +1,19 @@
+* 2026-12-22（未发布）：protobuf 解码安全加固。输入按“可能被恶意构造”处理；防护全部在生成代码中，Go 的 `utils.go` 和 C# 的 `QiWa.Common.ProtobufUtils` 不变。
+  - golang:
+    - 安全: 只有 tag、没有值的截断数据（如 `[]byte{0x18}`）会让 utils 的读函数访问空切片而 panic；现在返回 `io.ErrUnexpectedEOF`。该检查与 ConsumeTag 的错误判断合并为一个分支，热路径不增加判断。
+    - 安全: 嵌套 message 深度上限为 100；此前约 3.6 MB 的 `Next{Next{...}}` 会触发无法 recover 的 `fatal error: stack overflow`，整个进程退出。
+    - 安全: 取消固定预分配（slice 64 个、map 64 项、map 值数组 16 个），改为按紧邻的真实元素个数分配。此前构造的输入可把内存放大约 800~1200 倍（1 MB 输入分配约 1 GB），现在最大约 170 倍，由 message 结构体本身的大小决定，与官方实现同一量级。
+    - 安全/bug fix: map entry 的 key/value 按“字段号 + wire type”一起匹配，wire type 不符时按未知字段跳过；repeated 标量支持非 packed 编码（此前非 packed 的 `[3,4]` 被静默解成 `[144,4]`），其他 wire type 报错；packed 定长字段的长度必须是元素大小的整数倍；拒绝字段号 0 和大于 2^29-1 的字段号。
+    - 性能: 解码耗时与此前持平（±2.5% 噪声内；Series 因探测嵌套集合的元素个数约 +2%），AllTypes 每次解码的内存分配减少约 15%（66 → 62 次分配）。
+  - csharp:
+    - 安全: 未知 LEN 字段的长度构造为 2^32-7 时，`ProtobufUtils.SkipField` 内部的 `(int)len` 为负数，读位置回退到 tag 之前，7 个字节即可让解码死循环；现在由生成代码自行用 ulong 校验长度后跳过。
+    - 安全: 所有长度先用 ulong 校验再切片；此前超长会抛 ArgumentOutOfRangeException，长度 `2^32+n` 会被截断成 n 后静默通过。
+    - 安全: 嵌套 message 深度上限为 100，并用 `RuntimeHelpers.TryEnsureSufficientExecutionStack()` 兜底剩余栈空间（Debug 构建或 1 MB 栈的线程上不到 100 层也可能溢出）；此前深度嵌套会触发无法 catch 的 StackOverflowException。
+    - 安全/bug fix: 每个字段检查 wire type；超过 uint32 的 tag 直接拒绝（此前字段号 2^32+14 会被截断成 14 号字段）；map entry 中任何读取失败都返回错误（此前静默使用默认值）；packed 字段只在自身范围内解码；repeated 枚举支持 packed 编码（proto3 默认编码，此前报错）；decimal 字段遇到 NaN、Infinity 或超出范围的值时返回错误，不再抛 OverflowException；拒绝字段号 0。
+    - 性能: 错误出口合并为方法末尾的一处，AllTypes 解码方法的栈帧从 3.3 KB 降到 1.4 KB，解码速度提升约 18%。注意：错误信息里的行号统一为该出口的行号，具体原因看错误文本。
+  - 生成的测试: 新增“只有 tag 没有值”、嵌套深度上限、恶意长度与超宽 tag（C#）、repeated 非 packed 编码（Go）的回归测试；它们在加固前的代码上失败。
+  - 遗留: Go 的 `utils.ReadVarint` 接受第 10 个字节大于 1 的溢出 varint（protobuf-go 会拒绝），按要求未修改 utils。字段为大 message 的 map/repeated 本身约有 100~170 倍的内存放大，调用方仍应限制请求体大小。`QiWa.Common.ProtobufUtils.SkipField` 的 `(int)len` 溢出已在 QiWa.Common 0.2.5 中修复；生成代码继续使用自己的 `SkipUnknownField`，以兼容 0.2.5 之前的 QiWa.Common。
+
 * 2026-10-12（未发布，架构迁移中）：
   - 统一为 `hulu -src -template.dir -out`，生成前自动 check；测试/benchmark/项目改为 proto 文件级开关。
   - 中立 Schema、Service/RPC 引用、通用模板包引擎与受保护输出；Go/C# 规则迁入根目录模板。

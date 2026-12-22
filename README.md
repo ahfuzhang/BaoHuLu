@@ -261,7 +261,7 @@ syntax = "proto3";
 生成器不删除旧产物：删除 message 或关闭开关后，请手工清理对应文件。
 
 - `make test`：核心、解析、运行库和模板集成测试。
-- `make gen`：使用 `internal/integration/testdata/AllTypes.proto` 生成两种语言的完整测试与 benchmark。
+- `make gen`：使用 `test/integration/testdata/AllTypes.proto` 生成两种语言的完整测试与 benchmark。
 - `make generated-build`：编译这些独立 Go/.NET 项目，不执行已知存在历史失败的全部生成测试。
 - [模板协议与架构](doc/TemplateBundles.md)
 - [迁移及恢复指南](doc/Migration.md)

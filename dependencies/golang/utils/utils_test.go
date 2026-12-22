@@ -554,6 +554,32 @@ func TestConsumeTag_Overflow(t *testing.T) {
 	}
 }
 
+// TestConsumeTag_ErrorReturnsEmptyRest 锁定生成代码依赖的约定：ConsumeTag 出错时返回的 rest 一定为空。
+// FromProtobuf.go.tpl 在每个 tag 之后只用一个 `if len(in) == 0` 分支，同时处理“tag 后没有值”和 ConsumeTag 的错误；
+// 如果这里改成出错时返回非空 rest，生成代码会忽略该错误。
+func TestConsumeTag_ErrorReturnsEmptyRest(t *testing.T) {
+	overflow := make([]byte, 12) // 11 个续位字节 + 1 个尾随字节：varint 超过 10 字节
+	for i := 0; i < 11; i++ {
+		overflow[i] = 0x80
+	}
+	cases := map[string][]byte{
+		"overflow":   overflow,
+		"eof 3B":     {0x80, 0x80, 0x80},
+		"eof 2B":     {0x80, 0x80},
+		"eof 1B":     {0x80},
+		"10B no end": {0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80},
+	}
+	for name, b := range cases {
+		_, _, rest, err := ConsumeTag(b)
+		if err == nil {
+			t.Fatalf("%s: expected error", name)
+		}
+		if len(rest) != 0 {
+			t.Fatalf("%s: rest must be empty on error, got %d bytes", name, len(rest))
+		}
+	}
+}
+
 func TestConsumeBytes_Overflow(t *testing.T) {
 	b := make([]byte, 11)
 	for i := range b {

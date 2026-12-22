@@ -1,4 +1,4 @@
-{{with model .}}
+{{with model . -}}
 {{/* YAML decoding. The YAML key constants are defined in the ToYAML file of the same package. */ -}}
 {{template "partials/header.go.tpl" .}}
 
@@ -9,6 +9,7 @@ import (
 	"math"
 	"strconv"
 {{- if hasDecimalFields .Msg.Fields}}
+
 	"github.com/govalues/decimal"
 {{- end}}
 )
@@ -24,7 +25,6 @@ var (
 	_ = decimal.Decimal{}
 {{- end}}
 )
-
 {{with .Msg}}
 {{- $goName := .GoName}}
 {{- $hasYamlNames := hasYamlFields .Fields}}
@@ -780,5 +780,5 @@ func (r *Readonly{{$goName}}) FromYAML(src []byte) error {
 {{- end}}
 	return nil
 }
-{{end}}
-{{end}}
+{{end -}}
+{{end -}}

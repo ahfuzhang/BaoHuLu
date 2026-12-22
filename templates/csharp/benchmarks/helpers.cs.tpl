@@ -285,14 +285,14 @@ public sealed class ThroughputColumn : IColumn
 
     private readonly Dictionary<Type, long> _cache = new();
 
-    public string        Id                  => nameof(ThroughputColumn);
-    public string        ColumnName          => "MB/s";
-    public bool          AlwaysShow          => true;
-    public ColumnCategory Category           => ColumnCategory.Custom;
-    public int           PriorityInCategory  => 1;
-    public bool          IsNumeric           => true;
-    public UnitType      UnitType            => UnitType.Dimensionless;
-    public string        Legend              => "Throughput: DataSizeBytes / Mean (MB/s)";
+    public string Id => nameof(ThroughputColumn);
+    public string ColumnName => "MB/s";
+    public bool AlwaysShow => true;
+    public ColumnCategory Category => ColumnCategory.Custom;
+    public int PriorityInCategory => 1;
+    public bool IsNumeric => true;
+    public UnitType UnitType => UnitType.Dimensionless;
+    public string Legend => "Throughput: DataSizeBytes / Mean (MB/s)";
 
     public bool IsDefault(Summary s, BenchmarkCase b) => false;
     public bool IsAvailable(Summary s) => true;

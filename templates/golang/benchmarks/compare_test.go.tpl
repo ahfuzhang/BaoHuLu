@@ -1,4 +1,4 @@
-{{with model .}}
+{{with model . -}}
 {{/* Performance comparison table; depends on benchBuild and the jsonv2 experiment. */ -}}
 //go:build with.compare && goexperiment.jsonv2
 
@@ -28,7 +28,6 @@ var (
 	_ = time.Second
 	_ = sonic.Marshal
 )
-
 {{with .Msg}}
 {{- $goName := .GoName}}
 {{- $roName := printf "Readonly%s" $goName}}
@@ -127,8 +126,8 @@ func Test_{{$goName}}_with_compare(t *testing.T) {
 	var (
 		mJEncBHL, mJEncStd, mJEncJV2, mJEncSonic metrics
 		mJDecBHL, mJDecStd, mJDecJV2, mJDecSonic metrics
-		mPbEncReg                       metrics
-		mPbDecReg                       metrics
+		mPbEncReg                                metrics
+		mPbDecReg                                metrics
 	)
 
 	fmt.Println()
@@ -263,7 +262,7 @@ skipJSONDecode:
 	fmt.Println("---")
 	fmt.Println()
 
-	if os.Getenv("no_json_decode") == "" || os.Getenv("no_json_encode") == ""{
+	if os.Getenv("no_json_decode") == "" || os.Getenv("no_json_encode") == "" {
 		fmt.Println("### JSON Performance")
 		fmt.Println()
 		fmt.Println("| Operation | BaoHuLu | encoding/json | encoding/json/v2 | bytedance/sonic |")
@@ -293,5 +292,5 @@ skipJSONDecode:
 
 	fmt.Println()
 }
-{{end}}
-{{end}}
+{{end -}}
+{{end -}}

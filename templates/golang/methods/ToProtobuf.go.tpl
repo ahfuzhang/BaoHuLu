@@ -1,4 +1,4 @@
-{{with model .}}
+{{with model . -}}
 {{/* Protobuf encoding: size calculation, append / VT encoding and their helpers. */ -}}
 {{template "partials/header.go.tpl" .}}
 
@@ -17,7 +17,6 @@ var (
 	_ = unsafe.Pointer(nil)
 	_ = utils.AppendVarint
 )
-
 {{with .Msg}}
 {{- $goName := .GoName}}
 func (m *{{$goName}}) ProtobufSize() int {
@@ -29,7 +28,7 @@ func (m *{{$goName}}) ProtobufSize() int {
 		{{- if eq .MapKey "string"}}
 		{
 			kn := len(k)
-			entrySize += {{tagSize 1 2}} /* TagSize(1, LenDelim=2) */ + (bits.Len64((uint64(kn))|1) + 6) / 7 + kn
+			entrySize += {{tagSize 1 2}} /* TagSize(1, LenDelim=2) */ + (bits.Len64((uint64(kn))|1)+6)/7 + kn
 		}
 		{{- else if eq .MapKey "bool"}}
 		{
@@ -37,7 +36,7 @@ func (m *{{$goName}}) ProtobufSize() int {
 			if k {
 				bk = 1
 			}
-			entrySize += {{tagSize 1 0}} /* TagSize(1, Varint=0) */ + (bits.Len64((bk)|1) + 6) / 7
+			entrySize += {{tagSize 1 0}} /* TagSize(1, Varint=0) */ + (bits.Len64((bk)|1)+6)/7
 		}
 		{{- else if eq .MapKey "fixed32"}}
 		_ = k
@@ -52,21 +51,21 @@ func (m *{{$goName}}) ProtobufSize() int {
 		_ = k
 		entrySize += {{tagSize 1 1}} /* TagSize(1, 64bit=1) */ + 8
 		{{- else if eq .MapKey "sint32"}}
-		entrySize += {{tagSize 1 0}} /* TagSize(1, Varint=0) */ + (bits.Len64((uint64((uint32(k)<<1)^uint32(k>>31)))|1) + 6) / 7
+		entrySize += {{tagSize 1 0}} /* TagSize(1, Varint=0) */ + (bits.Len64((uint64((uint32(k)<<1)^uint32(k>>31)))|1)+6)/7
 		{{- else if eq .MapKey "sint64"}}
-		entrySize += {{tagSize 1 0}} /* TagSize(1, Varint=0) */ + (bits.Len64(((uint64(k)<<1)^uint64(k>>63))|1) + 6) / 7
+		entrySize += {{tagSize 1 0}} /* TagSize(1, Varint=0) */ + (bits.Len64(((uint64(k)<<1)^uint64(k>>63))|1)+6)/7
 		{{- else}}
-		entrySize += {{tagSize 1 (protoWireTypeInt .MapKey)}} /* TagSize(1, {{protoWireType .MapKey}}) */ + (bits.Len64((uint64(k))|1) + 6) / 7
+		entrySize += {{tagSize 1 (protoWireTypeInt .MapKey)}} /* TagSize(1, {{protoWireType .MapKey}}) */ + (bits.Len64((uint64(k))|1)+6)/7
 		{{- end}}
 		{{- if eq .MapVal "string"}}
 		{
 			vn := len(v)
-			entrySize += {{tagSize 2 2}} /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(vn))|1) + 6) / 7 + vn
+			entrySize += {{tagSize 2 2}} /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(vn))|1)+6)/7 + vn
 		}
 		{{- else if eq .MapVal "bytes"}}
 		{
 			vn := len(v)
-			entrySize += {{tagSize 2 2}} /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(vn))|1) + 6) / 7 + vn
+			entrySize += {{tagSize 2 2}} /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(vn))|1)+6)/7 + vn
 		}
 		{{- else if mapValIsMsg .MapVal}}
 		{
@@ -74,7 +73,7 @@ func (m *{{$goName}}) ProtobufSize() int {
 			if v != nil {
 				sub = v.ProtobufSize()
 			}
-			entrySize += {{tagSize 2 2}} /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(sub))|1) + 6) / 7 + sub
+			entrySize += {{tagSize 2 2}} /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(sub))|1)+6)/7 + sub
 		}
 		{{- else if eq .MapVal "double"}}
 		_ = v
@@ -95,16 +94,16 @@ func (m *{{$goName}}) ProtobufSize() int {
 		_ = v
 		entrySize += {{tagSize 2 1}} /* TagSize(2, 64bit=1) */ + 8
 		{{- else if eq .MapVal "sint32"}}
-		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + (bits.Len64((uint64((uint32(v)<<1)^uint32(v>>31)))|1) + 6) / 7
+		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + (bits.Len64((uint64((uint32(v)<<1)^uint32(v>>31)))|1)+6)/7
 		{{- else if eq .MapVal "sint64"}}
-		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + (bits.Len64(((uint64(v)<<1)^uint64(v>>63))|1) + 6) / 7
+		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + (bits.Len64(((uint64(v)<<1)^uint64(v>>63))|1)+6)/7
 		{{- else if eq .MapVal "bool"}}
 		_ = v
 		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + 1
 		{{- else}}
-		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1) + 6) / 7
+		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
 		{{- end}}
-		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(entrySize))|1) + 6) / 7 + entrySize
+		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(entrySize))|1)+6)/7 + entrySize
 	}
 {{- else if .Repeated}}
 {{- if isPackable .Type}}
@@ -112,44 +111,51 @@ func (m *{{$goName}}) ProtobufSize() int {
 		packed := 0
 		for _, v := range m.{{.Name}} {
 			{{- if eq .Type "sint32"}}
-			packed += (bits.Len64((uint64((uint32(v) << 1) ^ uint32(v>>31)))|1) + 6) / 7
+			packed += (bits.Len64((uint64((uint32(v)<<1)^uint32(v>>31)))|1) + 6) / 7
 			{{- else if eq .Type "sint64"}}
-			packed += (bits.Len64(((uint64(v) << 1) ^ uint64(v>>63))|1) + 6) / 7
+			packed += (bits.Len64(((uint64(v)<<1)^uint64(v>>63))|1) + 6) / 7
 			{{- else if eq .Type "fixed32"}}
-			_ = v; packed += 4
+			_ = v
+			packed += 4
 			{{- else if eq .Type "fixed64"}}
-			_ = v; packed += 8
+			_ = v
+			packed += 8
 			{{- else if eq .Type "sfixed32"}}
-			_ = v; packed += 4
+			_ = v
+			packed += 4
 			{{- else if eq .Type "sfixed64"}}
-			_ = v; packed += 8
+			_ = v
+			packed += 8
 			{{- else if eq .Type "float"}}
-			_ = v; packed += 4
+			_ = v
+			packed += 4
 			{{- else if eq .Type "double"}}
-			_ = v; packed += 8
+			_ = v
+			packed += 8
 			{{- else if eq .Type "bool"}}
-			_ = v; packed += 1
+			_ = v
+			packed += 1
 			{{- else}}
 			packed += (bits.Len64((uint64(v))|1) + 6) / 7
 			{{- end}}
 		}
-		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(packed))|1) + 6) / 7 + packed
+		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(packed))|1)+6)/7 + packed
 	}
 {{- else if eq .Type "string"}}
 	for _, v := range m.{{.Name}} {
 		n := len(v)
-		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(n))|1) + 6) / 7 + n
+		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(n))|1)+6)/7 + n
 	}
 {{- else if eq .Type "bytes"}}
 	for _, v := range m.{{.Name}} {
 		n := len(v)
-		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(n))|1) + 6) / 7 + n
+		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(n))|1)+6)/7 + n
 	}
 {{- else}}
 	for i := range m.{{.Name}} {
 		// Empty elements are encoded too: the element count and positions are part of the data.
 		sub := m.{{.Name}}[i].ProtobufSize()
-		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(sub))|1) + 6) / 7 + sub
+		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(sub))|1)+6)/7 + sub
 	}
 {{- end}}
 {{- else if .IsMsg}}
@@ -157,13 +163,13 @@ func (m *{{$goName}}) ProtobufSize() int {
 	if m.{{.Name}} != nil {
 		// An empty message is encoded too: it is distinct from nil.
 		sub := m.{{.Name}}.ProtobufSize()
-		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(sub))|1) + 6) / 7 + sub
+		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(sub))|1)+6)/7 + sub
 	}
 {{- else}}
 	{
 		sub := m.{{.Name}}.ProtobufSize()
 		if sub > 0 {
-			size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(sub))|1) + 6) / 7 + sub
+			size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(sub))|1)+6)/7 + sub
 		}
 	}
 {{- end}}
@@ -197,11 +203,11 @@ func (m *{{$goName}}) ProtobufSize() int {
 	}
 {{- else if eq .Type "sint32"}}
 	if m.{{.Name}} != 0 {
-		size += {{tagSize .Number 0}} /* TagSize({{$goName}}{{.Name}}Tag, Varint=0) */ + (bits.Len64((uint64((uint32(m.{{.Name}})<<1)^uint32(m.{{.Name}}>>31)))|1) + 6) / 7
+		size += {{tagSize .Number 0}} /* TagSize({{$goName}}{{.Name}}Tag, Varint=0) */ + (bits.Len64((uint64((uint32(m.{{.Name}})<<1)^uint32(m.{{.Name}}>>31)))|1)+6)/7
 	}
 {{- else if eq .Type "sint64"}}
 	if m.{{.Name}} != 0 {
-		size += {{tagSize .Number 0}} /* TagSize({{$goName}}{{.Name}}Tag, Varint=0) */ + (bits.Len64(((uint64(m.{{.Name}})<<1)^uint64(m.{{.Name}}>>63))|1) + 6) / 7
+		size += {{tagSize .Number 0}} /* TagSize({{$goName}}{{.Name}}Tag, Varint=0) */ + (bits.Len64(((uint64(m.{{.Name}})<<1)^uint64(m.{{.Name}}>>63))|1)+6)/7
 	}
 {{- else if eq .Type "bool"}}
 	if m.{{.Name}} {
@@ -210,16 +216,16 @@ func (m *{{$goName}}) ProtobufSize() int {
 {{- else if eq .Type "string"}}
 	if m.{{.Name}} != "" {
 		n := len(m.{{.Name}})
-		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(n))|1) + 6) / 7 + n
+		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(n))|1)+6)/7 + n
 	}
 {{- else if eq .Type "bytes"}}
 	if len(m.{{.Name}}) > 0 {
 		n := len(m.{{.Name}})
-		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(n))|1) + 6) / 7 + n
+		size += {{tagSize .Number 2}} /* TagSize({{$goName}}{{.Name}}Tag, LenDelim=2) */ + (bits.Len64((uint64(n))|1)+6)/7 + n
 	}
 {{- else}}
 	if m.{{.Name}} != 0 {
-		size += {{tagSize .Number 0}} /* TagSize({{$goName}}{{.Name}}Tag, Varint=0) */ + (bits.Len64((uint64(m.{{.Name}}))|1) + 6) / 7
+		size += {{tagSize .Number 0}} /* TagSize({{$goName}}{{.Name}}Tag, Varint=0) */ + (bits.Len64((uint64(m.{{.Name}}))|1)+6)/7
 	}
 {{- end}}
 {{- end}}
@@ -234,7 +240,7 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 		{{- if eq .MapKey "string"}}
 		{
 			kn := len(k)
-			entrySize += {{tagSize 1 2}} /* TagSize(1, LenDelim=2) */ + (bits.Len64((uint64(kn))|1) + 6) / 7 + kn
+			entrySize += {{tagSize 1 2}} /* TagSize(1, LenDelim=2) */ + (bits.Len64((uint64(kn))|1)+6)/7 + kn
 		}
 		{{- else if eq .MapKey "bool"}}
 		{
@@ -242,7 +248,7 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 			if k {
 				bk = 1
 			}
-			entrySize += {{tagSize 1 0}} /* TagSize(1, Varint=0) */ + (bits.Len64((bk)|1) + 6) / 7
+			entrySize += {{tagSize 1 0}} /* TagSize(1, Varint=0) */ + (bits.Len64((bk)|1)+6)/7
 		}
 		{{- else if eq .MapKey "fixed32"}}
 		entrySize += {{tagSize 1 5}} /* TagSize(1, 32bit=5) */ + 4
@@ -253,28 +259,28 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 		{{- else if eq .MapKey "sfixed64"}}
 		entrySize += {{tagSize 1 1}} /* TagSize(1, 64bit=1) */ + 8
 		{{- else if eq .MapKey "sint32"}}
-		entrySize += {{tagSize 1 0}} /* TagSize(1, Varint=0) */ + (bits.Len64((uint64((uint32(k)<<1)^uint32(k>>31)))|1) + 6) / 7
+		entrySize += {{tagSize 1 0}} /* TagSize(1, Varint=0) */ + (bits.Len64((uint64((uint32(k)<<1)^uint32(k>>31)))|1)+6)/7
 		{{- else if eq .MapKey "sint64"}}
-		entrySize += {{tagSize 1 0}} /* TagSize(1, Varint=0) */ + (bits.Len64(((uint64(k)<<1)^uint64(k>>63))|1) + 6) / 7
+		entrySize += {{tagSize 1 0}} /* TagSize(1, Varint=0) */ + (bits.Len64(((uint64(k)<<1)^uint64(k>>63))|1)+6)/7
 		{{- else}}
-		entrySize += {{tagSize 1 (protoWireTypeInt .MapKey)}} /* TagSize(1, {{protoWireType .MapKey}}) */ + (bits.Len64((uint64(k))|1) + 6) / 7
+		entrySize += {{tagSize 1 (protoWireTypeInt .MapKey)}} /* TagSize(1, {{protoWireType .MapKey}}) */ + (bits.Len64((uint64(k))|1)+6)/7
 		{{- end}}
 		{{- if eq .MapVal "string"}}
 		{
 			vn := len(v)
-			entrySize += {{tagSize 2 2}} /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(vn))|1) + 6) / 7 + vn
+			entrySize += {{tagSize 2 2}} /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(vn))|1)+6)/7 + vn
 		}
 		{{- else if eq .MapVal "bytes"}}
 		{
 			vn := len(v)
-			entrySize += {{tagSize 2 2}} /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(vn))|1) + 6) / 7 + vn
+			entrySize += {{tagSize 2 2}} /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(vn))|1)+6)/7 + vn
 		}
 		{{- else if (mapValIsMsg .MapVal)}}
 		var valMsgSize int
 		if v != nil {
 			valMsgSize = v.ProtobufSize()
 		}
-		entrySize += {{tagSize 2 2}} /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(valMsgSize))|1) + 6) / 7 + valMsgSize
+		entrySize += {{tagSize 2 2}} /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(valMsgSize))|1)+6)/7 + valMsgSize
 		{{- else if eq .MapVal "double"}}
 		entrySize += {{tagSize 2 1}} /* TagSize(2, 64bit=1) */ + 8
 		{{- else if eq .MapVal "float"}}
@@ -288,13 +294,13 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 		{{- else if eq .MapVal "sfixed64"}}
 		entrySize += {{tagSize 2 1}} /* TagSize(2, 64bit=1) */ + 8
 		{{- else if eq .MapVal "sint32"}}
-		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + (bits.Len64((uint64((uint32(v)<<1)^uint32(v>>31)))|1) + 6) / 7
+		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + (bits.Len64((uint64((uint32(v)<<1)^uint32(v>>31)))|1)+6)/7
 		{{- else if eq .MapVal "sint64"}}
-		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + (bits.Len64(((uint64(v)<<1)^uint64(v>>63))|1) + 6) / 7
+		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + (bits.Len64(((uint64(v)<<1)^uint64(v>>63))|1)+6)/7
 		{{- else if eq .MapVal "bool"}}
 		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + 1
 		{{- else}}
-		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1) + 6) / 7
+		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
 		{{- end}}
 		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireTypeLenDelim)
 		in = utils.AppendVarint(in, uint64(entrySize))
@@ -370,23 +376,30 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 		packedSize := 0
 		for _, v := range m.{{.Name}} {
 			{{- if eq .Type "sint32"}}
-			packedSize += (bits.Len64((uint64((uint32(v) << 1) ^ uint32(v>>31)))|1) + 6) / 7
+			packedSize += (bits.Len64((uint64((uint32(v)<<1)^uint32(v>>31)))|1) + 6) / 7
 			{{- else if eq .Type "sint64"}}
-			packedSize += (bits.Len64(((uint64(v) << 1) ^ uint64(v>>63))|1) + 6) / 7
+			packedSize += (bits.Len64(((uint64(v)<<1)^uint64(v>>63))|1) + 6) / 7
 			{{- else if eq .Type "fixed32"}}
-			_ = v; packedSize += 4
+			_ = v
+			packedSize += 4
 			{{- else if eq .Type "fixed64"}}
-			_ = v; packedSize += 8
+			_ = v
+			packedSize += 8
 			{{- else if eq .Type "sfixed32"}}
-			_ = v; packedSize += 4
+			_ = v
+			packedSize += 4
 			{{- else if eq .Type "sfixed64"}}
-			_ = v; packedSize += 8
+			_ = v
+			packedSize += 8
 			{{- else if eq .Type "float"}}
-			_ = v; packedSize += 4
+			_ = v
+			packedSize += 4
 			{{- else if eq .Type "double"}}
-			_ = v; packedSize += 8
+			_ = v
+			packedSize += 8
 			{{- else if eq .Type "bool"}}
-			_ = v; packedSize += 1
+			_ = v
+			packedSize += 1
 			{{- else}}
 			packedSize += (bits.Len64((uint64(v))|1) + 6) / 7
 			{{- end}}
@@ -632,7 +645,11 @@ func (m *{{$goName}}) marshalToSizedBufferVT(dAtA []byte) int {
 		dAtA[i] = 16 /*(2<<3)|0=16, field=2, wireType=Varint*/
 		{{- else if eq .MapVal "bool"}}
 		i--
-		if v { dAtA[i] = 1 } else { dAtA[i] = 0 }
+		if v {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
 		i--
 		dAtA[i] = 16 /*(2<<3)|0=16, field=2, wireType=Varint*/
 		{{- else}}
@@ -648,7 +665,11 @@ func (m *{{$goName}}) marshalToSizedBufferVT(dAtA []byte) int {
 		dAtA[i] = 10 /*(1<<3)|2=10, field=1, wireType=LenDelim*/
 		{{- else if eq .MapKey "bool"}}
 		i--
-		if k { dAtA[i] = 1 } else { dAtA[i] = 0 }
+		if k {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
 		i--
 		dAtA[i] = 8 /*(1<<3)|0=8, field=1, wireType=Varint*/
 		{{- else if eq .MapKey "fixed32"}}
@@ -718,19 +739,26 @@ func (m *{{$goName}}) marshalToSizedBufferVT(dAtA []byte) int {
 			{{- else if eq .Type "sint64"}}
 			pksize += ((bits.Len64((uint64(v)<<1)^uint64(v>>63)|1) + 6) / 7)
 			{{- else if eq .Type "fixed32"}}
-			_ = v; pksize += 4
+			_ = v
+			pksize += 4
 			{{- else if eq .Type "fixed64"}}
-			_ = v; pksize += 8
+			_ = v
+			pksize += 8
 			{{- else if eq .Type "sfixed32"}}
-			_ = v; pksize += 4
+			_ = v
+			pksize += 4
 			{{- else if eq .Type "sfixed64"}}
-			_ = v; pksize += 8
+			_ = v
+			pksize += 8
 			{{- else if eq .Type "float"}}
-			_ = v; pksize += 4
+			_ = v
+			pksize += 4
 			{{- else if eq .Type "double"}}
-			_ = v; pksize += 8
+			_ = v
+			pksize += 8
 			{{- else if eq .Type "bool"}}
-			_ = v; pksize += 1
+			_ = v
+			pksize += 1
 			{{- else}}
 			pksize += ((bits.Len64(uint64(v)|1) + 6) / 7)
 			{{- end}}
@@ -739,13 +767,23 @@ func (m *{{$goName}}) marshalToSizedBufferVT(dAtA []byte) int {
 		j := i
 		for _, v := range m.{{.Name}} {
 			{{- if eq .Type "sint32"}}
-			uv := uint64((uint32(v)<<1)^uint32(v>>31))
-			for uv >= 0x80 { dAtA[j] = byte(uv)|0x80; uv >>= 7; j++ }
-			dAtA[j] = byte(uv); j++
+			uv := uint64((uint32(v) << 1) ^ uint32(v>>31))
+			for uv >= 0x80 {
+				dAtA[j] = byte(uv) | 0x80
+				uv >>= 7
+				j++
+			}
+			dAtA[j] = byte(uv)
+			j++
 			{{- else if eq .Type "sint64"}}
-			uv := (uint64(v)<<1)^uint64(v>>63)
-			for uv >= 0x80 { dAtA[j] = byte(uv)|0x80; uv >>= 7; j++ }
-			dAtA[j] = byte(uv); j++
+			uv := (uint64(v) << 1) ^ uint64(v>>63)
+			for uv >= 0x80 {
+				dAtA[j] = byte(uv) | 0x80
+				uv >>= 7
+				j++
+			}
+			dAtA[j] = byte(uv)
+			j++
 			{{- else if eq .Type "fixed32"}}
 			dAtA[j+3] = uint8(uint32(v) >> 24)
 			dAtA[j+2] = uint8(uint32(v) >> 16)
@@ -797,11 +835,21 @@ func (m *{{$goName}}) marshalToSizedBufferVT(dAtA []byte) int {
 			dAtA[j+0] = uint8(_dv)
 			j += 8
 			{{- else if eq .Type "bool"}}
-			if v { dAtA[j] = 1 } else { dAtA[j] = 0 }; j++
+			if v {
+				dAtA[j] = 1
+			} else {
+				dAtA[j] = 0
+			}
+			j++
 			{{- else}}
 			uv := uint64(v)
-			for uv >= 0x80 { dAtA[j] = byte(uv)|0x80; uv >>= 7; j++ }
-			dAtA[j] = byte(uv); j++
+			for uv >= 0x80 {
+				dAtA[j] = byte(uv) | 0x80
+				uv >>= 7
+				j++
+			}
+			dAtA[j] = byte(uv)
+			j++
 			{{- end}}
 		}
 		i = utils.EncodeVarint(dAtA, i, uint64(pksize))
@@ -845,7 +893,7 @@ func (m *{{$goName}}) marshalToSizedBufferVT(dAtA []byte) int {
 		if size > 0 {
 			i -= size
 			i = utils.EncodeVarint(dAtA, i, uint64(size))
-			{{writeTagBytes .Number 2}}
+			{{writeTagBytes .Number 2 "\t\t\t"}}
 		}
 	}
 {{- end}}
@@ -945,7 +993,11 @@ func (m *{{$goName}}) marshalToSizedBufferVT(dAtA []byte) int {
 {{- else if eq .Type "bool"}}
 	if m.{{.Name}} {
 		i--
-		if m.{{.Name}} { dAtA[i] = 1 } else { dAtA[i] = 0 }
+		if m.{{.Name}} {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
 		{{writeTagBytes .Number 0}}
 	}
 {{- else if eq .Type "string"}}
@@ -999,5 +1051,5 @@ func (m *{{$goName}}) ToProtobuf(dst []byte) []byte {
 	return m.ToProtobufVT(dst)
 {{- end}}
 }
-{{end}}
-{{end}}
+{{end -}}
+{{end -}}

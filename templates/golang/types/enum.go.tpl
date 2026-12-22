@@ -1,7 +1,6 @@
-{{with model .}}
+{{with model . -}}
 {{/* A single enum: type declaration and all enum values. */ -}}
 {{template "partials/header.go.tpl" .}}
-
 {{with .Enum}}
 type {{.Name}} int32
 {{$enumName := .Name}}
@@ -11,5 +10,5 @@ const (
 	{{padRight (enumValueGoName .Name) $enumMaxLen}} {{$enumName}} = {{.Number}}
 {{- end}}
 )
-{{end}}
-{{end}}
+{{end -}}
+{{end -}}

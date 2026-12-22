@@ -5,6 +5,21 @@ import (
 	"strings"
 )
 
+// WellKnownTypesUnsupported explains why google.protobuf types are rejected:
+// their JSON mappings (RFC3339 Timestamp, "1.5s" Duration, unwrapped wrappers,
+// Any with @type, Struct as a free-form object) are not implemented.
+const WellKnownTypesUnsupported = "google.protobuf well-known types (Timestamp, Duration, Any, Struct, Value, ListValue, Empty, FieldMask, wrappers, ...) are not supported"
+
+// IsWellKnownImport reports whether an import path points at a google/protobuf definition file.
+func IsWellKnownImport(path string) bool {
+	return strings.HasPrefix(path, "google/protobuf/")
+}
+
+// IsWellKnownType reports whether an unresolved type reference names a google.protobuf type.
+func IsWellKnownType(reference *TypeRef) bool {
+	return reference.Kind == ExternalKind && strings.HasPrefix(reference.SymbolID, "google.protobuf.")
+}
+
 func (document *Schema) Resolve() error {
 	resolve := func(raw, scope string) *TypeRef {
 		if IsScalar(raw) {
@@ -38,6 +53,9 @@ func (document *Schema) Resolve() error {
 			if field.Map {
 				field.MapKey = resolve(field.MapKey.RawName, message.FullName)
 			}
+			if IsWellKnownType(field.Type) {
+				return fmt.Errorf("%s: field %s uses %s: %s", field.Location, field.Name, field.Type.RawName, WellKnownTypesUnsupported)
+			}
 			if field.Deprecated || message.Deprecated {
 				continue
 			}
@@ -65,6 +83,9 @@ func (document *Schema) Resolve() error {
 			method.Request = resolve(method.Request.RawName, document.File.Package)
 			method.Response = resolve(method.Response.RawName, document.File.Package)
 			for _, reference := range []*TypeRef{method.Request, method.Response} {
+				if IsWellKnownType(reference) {
+					return fmt.Errorf("%s: RPC %s uses %s: %s", method.Location, method.Name, reference.RawName, WellKnownTypesUnsupported)
+				}
 				if reference.Kind == ScalarKind || reference.Kind == EnumKind {
 					return fmt.Errorf("%s: RPC %s requires message types, got %s", method.Location, method.Name, reference.RawName)
 				}

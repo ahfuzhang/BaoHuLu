@@ -1,4 +1,4 @@
-{{with model .}}
+{{with model . -}}
 {{/* JSON decoding: FromJSON, fromJSONValue and fromJSONArray. */ -}}
 {{template "partials/header.go.tpl" .}}
 
@@ -25,7 +25,6 @@ var (
 	_ = decimal.Decimal{}
 {{- end}}
 )
-
 {{with .Msg}}
 {{- $goName := .GoName}}
 {{- if .AsMap}}
@@ -58,7 +57,7 @@ func (r *Readonly{{$goName}}) fromJSONValue(obj *fastjson.Object, parser *fastjs
 {{- $kc := jsonMapKeyClass $f.MapKey}}
 {{- if eq $kc "string"}}
 		mKey = unsafe.String(unsafe.SliceData(mk), len(mk))
-		mKey = r.strArena.PutString(mKey)  // copy string
+		mKey = r.strArena.PutString(mKey) // copy string
 {{- else if eq $kc "bool"}}
 		mKey = unsafe.String(unsafe.SliceData(mk), len(mk)) == "true"
 {{- else if eq $kc "signed32"}}
@@ -120,7 +119,7 @@ func (r *Readonly{{$goName}}) fromJSONValue(obj *fastjson.Object, parser *fastjs
 		var mVal {{mapValGoType $f.MapVal}}
 {{- $vc := jsonScalarClass $f.MapVal}}
 {{- if eq $vc "string"}}
-		_s, _ev := mv.UnescapeString(parser)  // unescape and clone
+		_s, _ev := mv.UnescapeString(parser) // unescape and clone
 		if _ev != nil {
 			visitErr = _ev
 			return
@@ -282,7 +281,7 @@ func (r *Readonly{{$goName}}) fromJSONArray(arr []*fastjson.Value, parser *fastj
 {{- $sc := jsonScalarClass $f.Type}}
 	for _, _item := range arr {
 {{- if eq $sc "string"}}
-		_s, _ei := _item.UnescapeString(parser)  // Unescape and clone
+		_s, _ei := _item.UnescapeString(parser) // Unescape and clone
 		if _ei != nil {
 			return _ei
 		}
@@ -433,7 +432,7 @@ func (r *Readonly{{$goName}}) fromJSONValue(obj *fastjson.Object, parser *fastjs
 {{- $kc := jsonMapKeyClass .MapKey}}
 {{- if eq $kc "string"}}
 				mKey = unsafe.String(unsafe.SliceData(mk), len(mk))
-				mKey = r.strArena.PutString(mKey)  // copy string  // todo: if the key contains escape characters, this causes a redundant copy
+				mKey = r.strArena.PutString(mKey) // copy string  // todo: if the key contains escape characters, this causes a redundant copy
 {{- else if eq $kc "bool"}}
 				mKey = unsafe.String(unsafe.SliceData(mk), len(mk)) == "true"
 {{- else if eq $kc "signed32"}}
@@ -495,7 +494,7 @@ func (r *Readonly{{$goName}}) fromJSONValue(obj *fastjson.Object, parser *fastjs
 				var mVal {{mapValGoType .MapVal}}
 {{- $vc := jsonScalarClass .MapVal}}
 {{- if eq $vc "string"}}
-				_s, _ev := mv.UnescapeString(parser)  // unescape and clone
+				_s, _ev := mv.UnescapeString(parser) // unescape and clone
 				if _ev != nil {
 					visitErr = _ev
 					return
@@ -660,7 +659,7 @@ func (r *Readonly{{$goName}}) fromJSONValue(obj *fastjson.Object, parser *fastjs
 {{- $sc := jsonScalarClass .Type}}
 			for _, _item := range _arr {
 {{- if eq $sc "string"}}
-				_s, _ei := _item.UnescapeString(parser)  // unescape and clone
+				_s, _ei := _item.UnescapeString(parser) // unescape and clone
 				if _ei != nil {
 					visitErr = _ei
 					return
@@ -821,7 +820,7 @@ func (r *Readonly{{$goName}}) fromJSONValue(obj *fastjson.Object, parser *fastjs
 				visitErr = _e{{.Name}}
 				return
 			}
-			r.{{.Name}} = decimal.MustNew(int64(math.Round(_fv{{.Name}} * math.Pow10({{.DecimalRound}}))), {{.DecimalRound}})
+			r.{{.Name}} = decimal.MustNew(int64(math.Round(_fv{{.Name}}*math.Pow10({{.DecimalRound}}))), {{.DecimalRound}})
 {{- else}}
 {{- $sc := jsonScalarClass .Type}}
 {{- if eq $sc "string"}}
@@ -951,7 +950,7 @@ func (r *Readonly{{$goName}}) fromJSONValue(obj *fastjson.Object, parser *fastjs
 		}
 		isContinue = true
 		return
-	}, parser, true/*skip unescape keys, because all key must by proto field name*/)
+	}, parser, true /*skip unescape keys, because all key must by proto field name*/)
 	return visitErr
 }
 {{- end}}
@@ -982,5 +981,5 @@ func (r *Readonly{{$goName}}) FromJSON(src []byte) error {
 	return r.fromJSONValue(obj, parser, r.strArena)
 {{- end}}
 }
-{{end}}
-{{end}}
+{{end -}}
+{{end -}}

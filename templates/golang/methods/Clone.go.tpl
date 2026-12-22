@@ -1,4 +1,4 @@
-{{with model .}}
+{{with model . -}}
 {{/* Deep copy from the Readonly type to the writable type. */ -}}
 {{template "partials/header.go.tpl" .}}
 
@@ -10,7 +10,6 @@ import (
 var (
 	_ = unsafe.Pointer(nil)
 )
-
 {{with .Msg}}
 {{- $goName := .GoName}}
 func (r *Readonly{{$goName}}) Clone(dst *{{$goName}}) *{{$goName}} {
@@ -21,7 +20,7 @@ func (r *Readonly{{$goName}}) Clone(dst *{{$goName}}) *{{$goName}} {
 		dst = &{{$goName}}{}
 	}
 	if dst.arena == nil {
-		dst.arena = make([]byte, 0, r.rawBufferLen)  // todo: add a function to estimate the size
+		dst.arena = make([]byte, 0, r.rawBufferLen) // todo: add a function to estimate the size
 	}
 {{- range .Fields}}
 {{- if .Map}}
@@ -60,7 +59,7 @@ func (r *Readonly{{$goName}}) Clone(dst *{{$goName}}) *{{$goName}} {
 				dst.{{.Name}}[_nk] = nil
 			}
 			{{- else if mapValIsMsg .MapVal}}
-			_nv := new({{mapValGoType .MapVal}})  // todo: allocate in the arena to reduce the number of objects
+			_nv := new({{mapValGoType .MapVal}}) // todo: allocate in the arena to reduce the number of objects
 			_rv.Clone(_nv)
 			dst.{{.Name}}[_nk] = _nv
 			{{- else}}
@@ -85,7 +84,7 @@ func (r *Readonly{{$goName}}) Clone(dst *{{$goName}}) *{{$goName}} {
 				dst.{{.Name}}[_rk] = nil
 			}
 			{{- else if mapValIsMsg .MapVal}}
-			_nv := new({{mapValGoType .MapVal}})  // todo: an array could be used here to reduce the number of objects
+			_nv := new({{mapValGoType .MapVal}}) // todo: an array could be used here to reduce the number of objects
 			_rv.Clone(_nv)
 			dst.{{.Name}}[_rk] = _nv
 			{{- else}}
@@ -239,5 +238,5 @@ func (r *Readonly{{$goName}}) Clone(dst *{{$goName}}) *{{$goName}} {
 {{- end}}
 	return dst
 }
-{{end}}
-{{end}}
+{{end -}}
+{{end -}}

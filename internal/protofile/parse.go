@@ -62,6 +62,9 @@ func Parse(reader io.Reader, filename string) (*schema.Schema, error) {
 			}
 			file.OptionValues[declaration.Name] = span
 		case *proto.Import:
+			if schema.IsWellKnownImport(declaration.Filename) {
+				return nil, fmt.Errorf("%s:%d: import %q: %s", filename, declaration.Position.Line, declaration.Filename, schema.WellKnownTypesUnsupported)
+			}
 			file.Imports = append(file.Imports, declaration.Filename)
 			document.Warnings = append(document.Warnings, fmt.Sprintf("%s:%d: import %q is not resolved; external types must be supplied separately", filename, declaration.Position.Line, declaration.Filename))
 		}
@@ -171,6 +174,9 @@ func (collector *schemaCollector) collect(elements []proto.Visitee, scope string
 			if declaration.IsExtend {
 				return fmt.Errorf("%s: extend is not supported", location)
 			}
+			if parent, ok := declaration.Parent.(*proto.Message); ok {
+				return fmt.Errorf("%s: nested message %s inside %s is not supported; define it at file level", location, declaration.Name, parent.Name)
+			}
 			message := &schema.Message{Name: declaration.Name, FullName: fullName(scope, declaration.Name), Location: location}
 			message.ID = message.FullName
 			if err := collector.declare(message.ID, location); err != nil {
@@ -202,7 +208,10 @@ func (collector *schemaCollector) collect(elements []proto.Visitee, scope string
 				return err
 			}
 		case *proto.Enum:
-			enum := &schema.Enum{Name: declaration.Name, FullName: fullName(scope, declaration.Name), Location: collector.location(declaration.Position)}
+			if parent, ok := declaration.Parent.(*proto.Message); ok {
+				return fmt.Errorf("%s: nested enum %s inside %s is not supported; define it at file level", collector.location(declaration.Position), declaration.Name, parent.Name)
+			}
+			enum :=&schema.Enum{Name: declaration.Name, FullName: fullName(scope, declaration.Name), Location: collector.location(declaration.Position)}
 			enum.ID = enum.FullName
 			if err := collector.declare(enum.ID, enum.Location); err != nil {
 				return err

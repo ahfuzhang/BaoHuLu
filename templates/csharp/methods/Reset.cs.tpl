@@ -4,8 +4,6 @@
 {{- $goName := .GoName}}
 public partial struct Readonly{{$goName}}
 {
-    // ── Reset ─────────────────────────────────────────────────────────────────
-
     public void Reset()
     {
 {{- range .Fields}}
@@ -34,8 +32,6 @@ public partial struct Readonly{{$goName}}
 {{- $goName := .GoName}}
 public partial struct {{$goName}}
 {
-    // ── Reset ─────────────────────────────────────────────────────────────────
-
     public void Reset()
     {
 {{- range .Fields}}

@@ -47,8 +47,16 @@ public partial struct Readonly{{$goName}}
                 int _qi = 1;
                 while (_qi < _v.Length)
                 {
-                    if (_v[_qi] == (byte)'\\') { _qi += 2; continue; }
-                    if (_v[_qi] == (byte)'"') { _qi++; break; }
+                    if (_v[_qi] == (byte)'\\')
+                    {
+                        _qi += 2;
+                        continue;
+                    }
+                    if (_v[_qi] == (byte)'"')
+                    {
+                        _qi++;
+                        break;
+                    }
                     _qi++;
                 }
                 return _v.Slice(0, _qi);
@@ -58,7 +66,11 @@ public partial struct Readonly{{$goName}}
                 int _qi = 1;
                 while (_qi < _v.Length)
                 {
-                    if (_v[_qi] == (byte)'\'') { _qi++; break; }
+                    if (_v[_qi] == (byte)'\'')
+                    {
+                        _qi++;
+                        break;
+                    }
                     _qi++;
                 }
                 return _v.Slice(0, _qi);
@@ -185,11 +197,11 @@ public partial struct Readonly{{$goName}}
                         _ui++;
                         switch (v[_ui])
                         {
-                            case (byte)'"':  _buf[_n++] = (byte)'"';  break;
+                            case (byte)'"': _buf[_n++] = (byte)'"'; break;
                             case (byte)'\\': _buf[_n++] = (byte)'\\'; break;
-                            case (byte)'n':  _buf[_n++] = (byte)'\n'; break;
-                            case (byte)'r':  _buf[_n++] = (byte)'\r'; break;
-                            case (byte)'t':  _buf[_n++] = (byte)'\t'; break;
+                            case (byte)'n': _buf[_n++] = (byte)'\n'; break;
+                            case (byte)'r': _buf[_n++] = (byte)'\r'; break;
+                            case (byte)'t': _buf[_n++] = (byte)'\t'; break;
                             default:
                                 _buf[_n++] = (byte)'\\';
                                 _buf[_n++] = v[_ui];
@@ -326,8 +338,8 @@ public partial struct Readonly{{$goName}}
                 var _sEnds = new List<int>();
                 _splitLines(_sub, _sStarts, _sEnds);
                 int _sbase = _firstNonEmptyIndent(_sub, _sStarts, _sEnds);
-                    if (_sbase >= 0)
-                    {
+                if (_sbase >= 0)
+                {
 {{- if .MapValIsMsg}}
                     var _dict{{.Name}} = new {{.EffReadonlyType}}();
                     for (int _mj = 0; _mj < _sStarts.Count; _mj++)

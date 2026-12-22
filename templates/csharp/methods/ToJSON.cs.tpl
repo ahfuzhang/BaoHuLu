@@ -4,8 +4,6 @@
 {{- $goName := .GoName}}
 public partial struct {{$goName}}
 {
-    // ── ToJSON ───────────────────────────────────────────────────────────────
-
     public readonly void ToJSON(ref RentedBuffer buf)
     {
 {{- if .AsArray}}

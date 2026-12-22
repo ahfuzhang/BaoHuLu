@@ -9,7 +9,7 @@ import (
 )
 
 func TestParseAllTypes(t *testing.T) {
-	input, err := os.Open("../integration/testdata/AllTypes.proto")
+	input, err := os.Open("../../test/integration/testdata/AllTypes.proto")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,6 +113,21 @@ func TestInvalidSchemaRejected(t *testing.T) {
 		"message A { map<double, int32> values = 1; }",
 		"message A { optional int32 first = 1; }",
 		"message A { oneof value { string first = 1; } }",
+		"import \"google/protobuf/timestamp.proto\";\nmessage A { int32 id = 1; }",
+		"import \"google/protobuf/wrappers.proto\";\nmessage A { int32 id = 1; }",
+		"message A { google.protobuf.Timestamp at = 1; }",
+		"message A { .google.protobuf.Duration took = 1; }",
+		"message A { repeated google.protobuf.Any items = 1; }",
+		"message A { map<string, google.protobuf.Value> values = 1; }",
+		"message A { google.protobuf.Int32Value count = 1; }",
+		"message A {\n// @deprecated\ngoogle.protobuf.FieldMask mask = 1;\n}",
+		"message B { google.protobuf.Struct data = 1; } message A { B b = 1; }",
+		"message A { message B { int32 id = 1; } B b = 1; }",
+		"message A { enum E { E_NONE = 0; } E e = 1; }",
+		"message A { int32 id = 1; message B { message C { int32 id = 1; } } }",
+		"message A { int32 id = 1; message B { int32 id = 1; } }",
+		"message A { int32 id = 1; } service S { rpc Call(google.protobuf.Empty) returns (A); }",
+		"message A { int32 id = 1; } service S { rpc Call(A) returns (google.protobuf.ListValue); }",
 		"message A {} message A {}",
 		"enum A { FIRST = 1; }",
 		"service A { rpc Call(stream Req) returns (Resp); }",
@@ -128,23 +143,22 @@ func TestInvalidSchemaRejected(t *testing.T) {
 	}
 }
 
-func TestNestedResolutionAndEmptyMessage(t *testing.T) {
+func TestResolutionAndEmptyMessage(t *testing.T) {
 	document, err := Parse(strings.NewReader(`syntax = "proto3";
 package demo;
 message Leaf { int32 global = 1; }
 message Root {
-  message Leaf { int32 local = 1; }
   Leaf child = 1;
   .demo.Leaf global = 2;
 }
 message Empty {}
-`), "nested.proto")
+`), "resolution.proto")
 	if err != nil {
 		t.Fatal(err)
 	}
 	root := document.MessagesByName["demo.Root"]
-	if root.Fields[0].Type.Message.FullName != "demo.Root.Leaf" || root.Fields[1].Type.Message.FullName != "demo.Leaf" {
-		t.Fatal("incorrect lexical resolution")
+	if root.Fields[0].Type.Message.FullName != "demo.Leaf" || root.Fields[1].Type.Message.FullName != "demo.Leaf" {
+		t.Fatal("incorrect resolution")
 	}
 	if document.MessagesByName["demo.Empty"].Generate() {
 		t.Fatal("empty message must not generate code")

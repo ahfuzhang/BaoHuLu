@@ -6,7 +6,7 @@
 
 实施前工作区 HEAD 为 `5ddaa30`。旧工具单独构建，旧/新产物分别放入临时独立目录，不复用仓库 build/。使用 macOS arm64 / Apple M5、Go 1.27.0、.NET SDK 10.0.101；项目目标沿用 go 1.23 / net10.0。跨机器和 linux/amd64 未在本轮测量。
 
-原仓库只有 Demo.proto，其中包含 AllTypes、ValueTypes、map/repeated/递归/枚举/大 tag/AsMap/AsArray/YAML/URL。`internal/integration/testdata/AllTypes.proto` 是它的固定副本，文件头新增三个生成开关；比较源码注释常量时旧工具也使用同一副本，避免行号差异。
+原仓库只有 Demo.proto，其中包含 AllTypes、ValueTypes、map/repeated/递归/枚举/大 tag/AsMap/AsArray/YAML/URL。`test/integration/testdata/AllTypes.proto` 是它的固定副本，文件头新增三个生成开关；比较源码注释常量时旧工具也使用同一副本，避免行号差异。
 
 ## 已执行结果
 
@@ -93,10 +93,10 @@ dotnet build build/generated/csharp/Benchmarks/AllTypes.Benchmarks.csproj --nolo
 
 原基线工具/产物保存在本机 `/tmp/baohulu-migration.x42EWD/`（临时文件非永久依赖）。需要长期重现时从固定旧提交在独立目录构建，不回退当前工作区。
 
-Go AST 对比：设置 `BAOHULU_BASELINE_GO` 与 `BAOHULU_MIGRATED_GO`，运行 `go test ./internal/integration -run TestGoBaselineDeclarations -v`。C# 互验：
+Go AST 对比：设置 `BAOHULU_BASELINE_GO` 与 `BAOHULU_MIGRATED_GO`，运行 `go test ./test/integration -run TestGoBaselineDeclarations -v`。C# 互验：
 
 ```sh
-dotnet run --project internal/integration/csharp-contract/Contract.csproj \
+dotnet run --project test/integration/csharp-contract/Contract.csproj \
   -p:GeneratedDir=/absolute/new-csharp -p:BaselineDir=/absolute/old-csharp \
   -- /absolute/old-csharp-from-AllTypes-fixture /absolute/new-csharp
 ```
@@ -106,14 +106,14 @@ runner 需要新 AllTypes.dll、旧 Demo.dll、同版 QiWa.Common 和新 benchma
 共享向量（先运行 `make generated-build`，以下在仓库根执行）：
 
 ```sh
-(cd internal/integration/go-contract && go run . write /tmp/hulu-vectors)
-dotnet run --project internal/integration/csharp-contract/Contract.csproj \
+(cd test/integration/go-contract && go run . write /tmp/hulu-vectors)
+dotnet run --project test/integration/csharp-contract/Contract.csproj \
   -p:GeneratedDir="$PWD/build/generated/csharp" -p:BaselineDir=/absolute/old-csharp \
   -- --vectors /tmp/hulu-vectors
-(cd internal/integration/go-contract && go run . verify /tmp/hulu-vectors)
-BAOHULU_BUILD_GENERATED=1 go test ./internal/integration -run 'TestCapabilityMatrix|TestBuiltinExternalEquivalence' -v
+(cd test/integration/go-contract && go run . verify /tmp/hulu-vectors)
+BAOHULU_BUILD_GENERATED=1 go test ./test/integration -run 'TestCapabilityMatrix|TestBuiltinExternalEquivalence' -v
 # 运行（不只是编译）三个 fixture 生成的 Go 测试；Symmetry.proto 覆盖全部字段形态
-BAOHULU_BUILD_GENERATED=1 go test ./internal/integration -run TestGoRoundtripFixtures -v
+BAOHULU_BUILD_GENERATED=1 go test ./test/integration -run TestGoRoundtripFixtures -v
 GOTOOLCHAIN=go1.23.12 go test ./cmd/... ./internal/... ./dependencies/... ./templates/...
 ```
 

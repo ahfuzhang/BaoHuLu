@@ -1,4 +1,4 @@
-{{with model .}}
+{{with model . -}}
 {{/* Builds benchmark samples for a single message; shared by the regular, jsonv2 and compare benchmarks. */ -}}
 {{template "partials/header.go.tpl" .}}
 
@@ -19,7 +19,6 @@ var (
 	_ = decimal.Decimal{}
 {{- end}}
 )
-
 {{with .Msg}}
 {{- $goName := .GoName}}
 {{if hasAnyRecursiveField .Fields -}}
@@ -80,7 +79,10 @@ func benchBuild{{$goName}}() {{$goName}} {
 	w := benchBuild{{$goName}}Base()
 {{- range .Fields}}
 {{- if and .IsMsg .IsRecursive}}
-	{ v := benchBuild{{.GoType}}Base(); w.{{.Name}} = &v }
+	{
+		v := benchBuild{{.GoType}}Base()
+		w.{{.Name}} = &v
+	}
 {{- else if and .IsMsg .InCycle (not .Repeated)}}
 	w.{{.Name}} = benchBuild{{.GoType}}()
 {{- else if and .Map .ElemIsRecursive (ne .MapKey "bool")}}
@@ -138,5 +140,5 @@ func benchBuild{{$goName}}() {{$goName}} {
 	return w
 }
 {{- end}}
-{{end}}
-{{end}}
+{{end -}}
+{{end -}}

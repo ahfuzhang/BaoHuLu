@@ -1,4 +1,4 @@
-{{with model .}}
+{{with model . -}}
 {{/* Tests for a single message: sample construction, encoding/decoding, Clone / Reset and memory reuse. */ -}}
 {{template "partials/header.go.tpl" .}}
 
@@ -30,7 +30,6 @@ var (
 	_ = decimal.Decimal{}
 {{- end}}
 )
-
 {{with .Msg}}
 {{- $goName := .GoName}}
 {{- $roName := printf "Readonly%s" $goName}}
@@ -42,8 +41,9 @@ var (
 // for recursive sub-member fields without causing infinite recursion.
 func makeSample{{$goName}}Base() {{$goName}} {
 	return {{$goName}}{
+{{- $keyW := add (maxFieldNameLen .Fields) 1}}
 {{- range .Fields}}
-		{{.Name}}: {{sampleLit .}},
+		{{padRight (printf "%s:" .Name) $keyW}} {{sampleLit .}},
 {{- end}}
 	}
 }
@@ -66,8 +66,9 @@ func makeSample{{$goName}}() {{$goName}} {
 // serialisation order.
 func makeSample{{$goName}}() {{$goName}} {
 	return {{$goName}}{
+{{- $keyW := add (maxFieldNameLen .Fields) 1}}
 {{- range .Fields}}
-		{{.Name}}: {{sampleLit .}},
+		{{padRight (printf "%s:" .Name) $keyW}} {{sampleLit .}},
 {{- end}}
 	}
 }
@@ -306,7 +307,7 @@ func Test{{$goName}}ProtobufRoundtrip(t *testing.T) {
 // repeated field survive a protobuf roundtrip: dropping them would change the
 // element count and shift the following elements.
 func Test{{$goName}}{{.Name}}ProtobufEmptyElements(t *testing.T) {
-	w := {{$goName}}{ {{.Name}}: make({{.GoType}}, 3) }
+	w := {{$goName}}{ {{- .Name}}: make({{.GoType}}, 3)}
 	// Empty elements on both sides of a sample one, so that a shift is detected.
 	w.{{.Name}}[1] = makeSample{{$goName}}().{{.Name}}[0]
 	buf := testToProtobuf{{$goName}}(t, &w, nil)
@@ -376,22 +377,21 @@ func Test{{$goName}}ToProtobufAppendsToExistingBuffer(t *testing.T) {
 func Test{{$goName}}JSONRoundtrip(t *testing.T) {
 	w := makeSample{{$goName}}()
 	j := w.ToJSON(nil)
-
-{{if .AsMap -}}
+{{if .AsMap}}
 	// ── Part 1 (encoding/json skipped for @AsMap) ────────────────────────────
 	// For @AsMap messages, ToJSON produces a flat JSON object directly encoding
 	// the map (not wrapped under a field-name key). encoding/json.Unmarshal into
 	// the writer struct cannot recover the map this way, so stdlib verification
 	// is skipped. The custom FromJSON path below validates the JSON output fully.
 	_ = json.Marshal // suppress unused import
-{{else if .AsArray -}}
+{{- else if .AsArray}}
 	// ── Part 1 (encoding/json skipped for @AsArray) ──────────────────────────
 	// For @AsArray messages, ToJSON produces a flat JSON array directly encoding
 	// the repeated field (not wrapped under a field-name key). encoding/json.Unmarshal
 	// into the writer struct cannot recover the repeated field this way, so stdlib
 	// verification is skipped. The custom FromJSON path below validates the JSON output fully.
 	_ = json.Marshal // suppress unused import
-{{else if not (skipEncodingJSON .Fields) -}}
+{{- else if not (skipEncodingJSON .Fields)}}
 	// ── Part 1: verify with encoding/json ────────────────────────────────────
 	// Sample values are within JavaScript's safe-integer range, so
 	// encoding/json can decode all numeric fields without precision loss.
@@ -406,8 +406,7 @@ func Test{{$goName}}JSONRoundtrip(t *testing.T) {
 	if !bytes.Equal(j, jDecoded) {
 		t.Fatalf("encoding/json decoded struct differs from original:\n  original: %s\n  decoded:  %s", j, jDecoded)
 	}
-
-{{else -}}
+{{- else}}
 	// ── Part 1 (encoding/json skipped) ───────────────────────────────────────
 	// encoding/json cannot read back every field of this struct, for one of these reasons:
 	//   - bool map keys are not supported by Unmarshal;
@@ -415,7 +414,8 @@ func Test{{$goName}}JSONRoundtrip(t *testing.T) {
 	//   - nested messages may contain either of them, or use the flattened @AsMap/@AsArray layout.
 	// The custom FromJSON path below still validates the JSON output fully.
 	_ = json.Marshal // suppress unused import
-{{end -}}
+{{- end}}
+
 	// ── Part 2: verify with our custom FromJSON + Clone ───────────────────────
 	var r {{$roName}}
 	if err := r.FromJSON(j); err != nil {
@@ -462,7 +462,9 @@ func Test{{$goName}}ToJSONAppendsToExistingBuffer(t *testing.T) {
 		})
 	}
 }
-{{if hasLargeIntFields .Fields}}
+{{- if hasLargeIntFields .Fields}}
+{{- $liW := add (maxFieldNameLen (largeIntFields .Fields)) 1}}
+
 // Test{{$goName}}JSONLargeIntegers verifies that int64/uint64 values exceeding
 // JavaScript's Number.MAX_SAFE_INTEGER (2^53 − 1 = 9007199254740991) are
 // serialised as quoted strings by ToJSON() and correctly recovered by FromJSON().
@@ -470,9 +472,9 @@ func Test{{$goName}}ToJSONAppendsToExistingBuffer(t *testing.T) {
 // fields, so this test uses only the custom FromJSON path.
 func Test{{$goName}}JSONLargeIntegers(t *testing.T) {
 	w := {{$goName}}{
-{{range largeIntFields .Fields -}}
-		{{.Name}}: {{largeIntLit .}},
-{{end -}}
+{{- range largeIntFields .Fields}}
+		{{padRight (printf "%s:" .Name) $liW}} {{largeIntLit .}},
+{{- end}}
 	}
 	j := w.ToJSON(nil)
 
@@ -481,21 +483,23 @@ func Test{{$goName}}JSONLargeIntegers(t *testing.T) {
 	if err := r.FromJSON(j); err != nil {
 		t.Fatalf("FromJSON error: %v\nJSON: %s", err, j)
 	}
-{{range largeIntFields .Fields}}
+{{- range largeIntFields .Fields}}
 	if r.{{.Name}} != w.{{.Name}} {
 		t.Errorf("{{.Name}}: got %v, want %v", r.{{.Name}}, w.{{.Name}})
 	}
-{{end}}
+{{- end}}
+
 	// Clone must also preserve large values.
 	w2 := r.Clone(nil)
-{{range largeIntFields .Fields}}
+{{- range largeIntFields .Fields}}
 	if w2.{{.Name}} != w.{{.Name}} {
 		t.Errorf("Clone {{.Name}}: got %v, want %v", w2.{{.Name}}, w.{{.Name}})
 	}
-{{end}}
+{{- end}}
 }
-{{end}}
-{{if hasNumericBoundaryFields .Fields}}
+{{- end}}
+{{- if hasNumericBoundaryFields .Fields}}
+
 // Test{{$goName}}NumericBoundary verifies that boundary values for numeric
 // fields (int32/sint32/sfixed32 min/max, uint32/fixed32 max, int64 min/max,
 // uint64 max, float32 ±max/smallest, float64 ±max/smallest) survive a full
@@ -506,7 +510,7 @@ func Test{{$goName}}NumericBoundary(t *testing.T) {
 		w    {{$goName}}
 	}{
 {{- range numericBoundaryCases .Fields}}
-		{name: "{{.Label}}", w: {{$goName}}{ {{.FieldName}}: {{.Lit}} }},
+		{name: "{{.Label}}", w: {{$goName}}{ {{- .FieldName}}: {{.Lit}}}},
 {{- end}}
 	}
 	for _, tc := range cases {
@@ -525,8 +529,10 @@ func Test{{$goName}}NumericBoundary(t *testing.T) {
 		})
 	}
 }
-{{end}}
-{{if hasFloatFields .Fields}}
+{{- end}}
+{{- if hasFloatFields .Fields}}
+{{- $fiW := add (maxFieldNameLen (floatFields .Fields)) 1}}
+
 // Test{{$goName}}FloatIntegerEquivalent verifies that float/double fields whose
 // value is exactly representable as an integer (e.g. 4.0, 10.0) survive both a
 // protobuf roundtrip and a JSON roundtrip without corruption.
@@ -534,9 +540,9 @@ func Test{{$goName}}NumericBoundary(t *testing.T) {
 // custom parsers must accept both forms.
 func Test{{$goName}}FloatIntegerEquivalent(t *testing.T) {
 	w := {{$goName}}{
-{{range floatFields .Fields -}}
-		{{.Name}}: {{floatIntLit .}},
-{{end -}}
+{{- range floatFields .Fields}}
+		{{padRight (printf "%s:" .Name) $fiW}} {{floatIntLit .}},
+{{- end}}
 	}
 
 	// ── Protobuf roundtrip ────────────────────────────────────────────────────
@@ -558,18 +564,19 @@ func Test{{$goName}}FloatIntegerEquivalent(t *testing.T) {
 		t.Fatalf("FromJSON error: %v\nJSON: %s", err, j)
 	}
 	w3 := r2.Clone(nil)
-{{range floatFields .Fields}}
+{{- range floatFields .Fields}}
 	if w3.{{.Name}} != w.{{.Name}} {
 		t.Errorf("JSON roundtrip {{.Name}}: got %v, want %v", w3.{{.Name}}, w.{{.Name}})
 	}
-{{end -}}
+{{- end}}
 }
-{{end}}
-{{if hasDecimalFields .Fields}}
+{{- end}}
+{{- if hasDecimalFields .Fields}}
+
 // Test{{$goName}}DecimalPrecision verifies that decimal fields preserve their
 // configured rounding precision through both protobuf and JSON roundtrips.
 func Test{{$goName}}DecimalPrecision(t *testing.T) {
-{{range decimalFields .Fields}}
+{{- range decimalFields .Fields}}
 	t.Run("{{.Name}}", func(t *testing.T) {
 		// A value with more digits than the rounding scale; the extra digits must be dropped.
 		input := decimal.MustParse("1.123456789")
@@ -602,11 +609,12 @@ func Test{{$goName}}DecimalPrecision(t *testing.T) {
 			t.Errorf("JSON roundtrip: {{.Name}} became zero")
 		}
 	})
-{{end}}
+{{- end}}
 }
-{{end}}
+{{- end}}
 {{- $strf := firstStringScalarField .Fields}}
-{{if $strf}}
+{{- if $strf}}
+
 // Test{{$goName}}StringEscapes verifies that strings containing special escape
 // characters (\n newline, \t tab, \" double-quote, \\ backslash) survive both
 // a protobuf roundtrip and a JSON roundtrip without mangling.
@@ -640,7 +648,8 @@ func Test{{$goName}}StringEscapes(t *testing.T) {
 		t.Errorf("JSON roundtrip: got %q, want %q", w3.{{$strf.Name}}, escStr)
 	}
 }
-{{end}}
+{{- end}}
+
 func Test{{$goName}}Reset(t *testing.T) {
 	w := makeSample{{$goName}}()
 	w.Reset()
@@ -706,6 +715,108 @@ func Test{{$goName}}FromProtobufSkipError(t *testing.T) {
 	}
 }
 
+// Test{{$goName}}FromProtobufTruncatedAfterTag：[安全加固] 每个字段只有 tag、没有值。
+// 加固前 utils 的读函数会访问空切片的 b[0] 而 panic；现在必须返回错误。
+func Test{{$goName}}FromProtobufTruncatedAfterTag(t *testing.T) {
+	cases := []struct {
+		name string
+		in   []byte
+	}{
+		{"unknown field 100 LEN", []byte{0xa2, 0x06}},
+{{- range .Fields}}
+{{- $wt := 2}}{{if not (or .Map .Repeated .IsMsg)}}{{$wt = protoWireTypeInt .Type}}{{end}}
+		{"{{.Name}}", []byte{ {{- range $i, $b := tagBytes .Number $wt}}{{if $i}}, {{end}}{{printf "0x%02x" $b}}{{end -}} }},
+{{- end}}
+	}
+	for _, c := range cases {
+		var r {{$roName}}
+		if err := r.FromProtobuf(c.in); err == nil {
+			t.Errorf("%s: expected error for tag without value (% x), got nil", c.name, c.in)
+		}
+	}
+}
+{{- $rf := dict}}
+{{- range .Fields}}{{if and .IsMsg .IsRecursive (not .Repeated) (not $rf)}}{{$rf = .}}{{end}}{{end}}
+{{- if $rf}}
+
+// Test{{$goName}}FromProtobufMaxDepth：[安全加固] 嵌套深度上限为 {{pbMaxDepth}}。
+// 加固前约 3.6 MB 的 {{$rf.Name}}{ {{- $rf.Name}}{...}} 会让 goroutine 栈超过 1 GB，触发无法 recover 的 fatal error。
+func Test{{$goName}}FromProtobufMaxDepth(t *testing.T) {
+	nest := func(depth int) []byte { // 由内向外先算好每层长度，O(n) 构造
+		tag := utils.AppendTag(nil, {{$goName}}{{$rf.Name}}Tag, utils.WireTypeLenDelim)
+		lens := make([]uint64, depth+1)
+		for i := 1; i <= depth; i++ {
+			lens[i] = uint64(len(tag)) + uint64(len(utils.AppendVarint(nil, lens[i-1]))) + lens[i-1]
+		}
+		b := make([]byte, 0, lens[depth])
+		for i := depth; i >= 1; i-- {
+			b = append(b, tag...)
+			b = utils.AppendVarint(b, lens[i-1])
+		}
+		return b
+	}
+	var ok {{$roName}}
+	if err := ok.FromProtobuf(nest({{pbMaxDepth}})); err != nil {
+		t.Fatalf("depth {{pbMaxDepth}} should decode, got %v", err)
+	}
+	for _, depth := range []int{ {{- pbMaxDepth}} + 1, 100000} {
+		var r {{$roName}}
+		if err := r.FromProtobuf(nest(depth)); err == nil {
+			t.Fatalf("depth %d: expected max nesting depth error, got nil", depth)
+		}
+	}
+}
+{{- end}}
+{{- $rp := dict}}
+{{- range .Fields}}{{if and .Repeated (isPackable .Type) (not $rp)}}{{$rp = .}}{{end}}{{end}}
+{{- if $rp}}
+{{- $rwt := protoWireTypeInt $rp.Type}}
+
+// Test{{$goName}}FromProtobufUnpackedRepeated：[安全加固] repeated 标量的非 packed 编码（每个元素一个 tag）
+// 也是合法编码。加固前不检查 wire type，非 packed 的 [3,4] 会被静默解成 [144,4]。
+func Test{{$goName}}FromProtobufUnpackedRepeated(t *testing.T) {
+	want := {{$rp.GoType}}{ {{- sampleScalar $rp.Type (elemType $rp.GoType)}}, {{sampleScalar $rp.Type (elemType $rp.GoType)}}}
+	w := {{$goName}}{ {{- $rp.Name}}: want}
+	packed := w.ToProtobuf(nil)
+	_, _, rest, err := utils.ConsumeTag(packed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, _, err := utils.ConsumeBytes(rest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in []byte
+	for len(payload) > 0 {
+{{- if eq $rwt 5}}
+		n := 4
+{{- else if eq $rwt 1}}
+		n := 8
+{{- else}}
+		n := 1
+		for payload[n-1] >= 0x80 {
+			n++
+		}
+{{- end}}
+		in = utils.AppendTag(in, {{$goName}}{{$rp.Name}}Tag, {{protoWireType $rp.Type}})
+		in = append(in, payload[:n]...)
+		payload = payload[n:]
+	}
+	var r {{$roName}}
+	if err := r.FromProtobuf(in); err != nil {
+		t.Fatalf("unpacked encoding: %v", err)
+	}
+	if len(r.{{$rp.Name}}) != len(want) {
+		t.Fatalf("unpacked encoding: got %v, want %v", r.{{$rp.Name}}, want)
+	}
+	for i := range want {
+		if r.{{$rp.Name}}[i] != want[i] {
+			t.Fatalf("unpacked encoding: got %v, want %v", r.{{$rp.Name}}, want)
+		}
+	}
+}
+{{- end}}
+
 func Test{{$goName}}FromJSONErrors(t *testing.T) {
 	var r {{$roName}}
 	if err := r.FromJSON([]byte("not-json")); err == nil {
@@ -726,7 +837,8 @@ func Test{{$goName}}FromJSONErrors(t *testing.T) {
 {{- $mapf := firstMapField .Fields}}
 {{- $repf := firstRepeatedField .Fields}}
 {{- $bf := firstBytesField .Fields}}
-{{if $sf}}
+{{- if $sf}}
+
 // Test{{$goName}}FromJSONScalarTypeError verifies that a JSON object for a
 // scalar field causes FromJSON to return an error (exercises the per-field
 // error branch inside fromJSONValue).
@@ -737,8 +849,9 @@ func Test{{$goName}}FromJSONScalarTypeError(t *testing.T) {
 		t.Errorf("expected error when scalar field %q receives an object, got nil", "{{$sf.JsonName}}")
 	}
 }
-{{end}}
+{{- end}}
 {{- if $mf}}
+
 // Test{{$goName}}FromJSONMsgTypeError verifies that passing a number for an
 // embedded-message field causes FromJSON to return an error.
 // Field under test: {{$mf.JsonName}}
@@ -748,8 +861,9 @@ func Test{{$goName}}FromJSONMsgTypeError(t *testing.T) {
 		t.Errorf("expected error when msg field %q receives a number, got nil", "{{$mf.JsonName}}")
 	}
 }
-{{end}}
+{{- end}}
 {{- if and $mapf (not .AsMap)}}
+
 // Test{{$goName}}FromJSONMapTypeError verifies that passing a number for a map
 // field causes FromJSON to return an error (exercises the outer v.Object()
 // error branch for map fields).
@@ -760,9 +874,10 @@ func Test{{$goName}}FromJSONMapTypeError(t *testing.T) {
 		t.Errorf("expected error when map field %q receives a number, got nil", "{{$mapf.JsonName}}")
 	}
 }
-{{end}}
+{{- end}}
 {{- if $repf}}
 {{- if .AsArray}}
+
 // Test{{$goName}}FromJSONArrayTypeError verifies that a null element inside the
 // @AsArray JSON array causes FromJSON to return an error (exercises the
 // per-element parse error branch inside fromJSONArray).
@@ -773,6 +888,7 @@ func Test{{$goName}}FromJSONArrayTypeError(t *testing.T) {
 	}
 }
 {{- else}}
+
 // Test{{$goName}}FromJSONArrayTypeError verifies that passing a number for a
 // repeated field causes FromJSON to return an error (exercises the v.Array()
 // error branch).
@@ -784,8 +900,9 @@ func Test{{$goName}}FromJSONArrayTypeError(t *testing.T) {
 	}
 }
 {{- end}}
-{{end}}
+{{- end}}
 {{- if and .Fields (not .AsArray) (not .AsMap)}}
+
 // Test{{$goName}}FromJSONNullField verifies that a JSON null value means the
 // field is absent: FromJSON succeeds and the field keeps its zero value.
 func Test{{$goName}}FromJSONNullField(t *testing.T) {
@@ -806,8 +923,9 @@ func Test{{$goName}}FromJSONNullField(t *testing.T) {
 		})
 	}
 }
-{{end}}
+{{- end}}
 {{- if $bf}}
+
 // Test{{$goName}}FromJSONBytesDecodeError verifies that an invalid base64
 // string for a bytes field causes FromJSON to return an error (exercises the
 // base64 decode error path).
@@ -819,9 +937,10 @@ func Test{{$goName}}FromJSONBytesDecodeError(t *testing.T) {
 		t.Errorf("expected error for invalid base64 in field %q, got nil", "{{$bf.JsonName}}")
 	}
 }
-{{end}}
+{{- end}}
 {{- $skm := firstStringKeyMapField .Fields}}
 {{- if $skm}}
+
 // Test{{$goName}}FromJSONMapValueTypeError verifies that a null map value
 // causes FromJSON to return an error (exercises the inner value-parse error
 // branch for string-keyed maps).
@@ -839,9 +958,10 @@ func Test{{$goName}}FromJSONMapValueTypeError(t *testing.T) {
 	}
 {{- end}}
 }
-{{end}}
+{{- end}}
 {{- $nkm := firstNumericKeyMapField .Fields}}
 {{- if $nkm}}
+
 // Test{{$goName}}FromJSONMapKeyTypeError verifies that a non-numeric map key
 // string causes FromJSON to return an error (exercises the strconv.Parse*
 // error branch for numeric-keyed maps).
@@ -859,15 +979,16 @@ func Test{{$goName}}FromJSONMapKeyTypeError(t *testing.T) {
 	}
 {{- end}}
 }
-{{end}}
+{{- end}}
 {{- $mvmf := firstMsgValMapField .Fields}}
-{{if $mvmf}}
+{{- if $mvmf}}
+
 // Test{{$goName}}MapNilMsgValue verifies that ToProtobuf and ToJSON do not panic
 // when a map field whose value type is a message pointer contains a nil entry.
 // Field under test: {{$mvmf.JsonName}} ({{msgValMapGoType $mvmf}})
 func Test{{$goName}}MapNilMsgValue(t *testing.T) {
 	w := {{$goName}}{}
-	w.{{$mvmf.Name}} = {{msgValMapGoType $mvmf}}{ {{mapKeyZeroLit $mvmf}}: nil }
+	w.{{$mvmf.Name}} = {{msgValMapGoType $mvmf}}{ {{- mapKeyZeroLit $mvmf}}: nil}
 
 	// ToProtobuf must not panic when a map value pointer is nil.
 	_ = testToProtobuf{{$goName}}(t, &w, nil)
@@ -875,7 +996,7 @@ func Test{{$goName}}MapNilMsgValue(t *testing.T) {
 	// ToJSON must not panic when a map value pointer is nil.
 	_ = w.ToJSON(nil)
 }
-{{end}}
+{{- end}}
 
 func Test{{$goName}}CloneNilDst(t *testing.T) {
 	w := makeSample{{$goName}}()
@@ -911,7 +1032,8 @@ func Test{{$goName}}CloneExistingDst(t *testing.T) {
 		t.Fatalf("Clone(existing) roundtrip mismatch")
 	}
 }
-{{if hasMapsOrSlices .Fields}}
+{{- if hasMapsOrSlices .Fields}}
+
 // Test{{$goName}}CloneReuseDst clones the same source into an already-populated
 // destination.  On the second call dst's internal maps/slices are non-nil, so
 // Clone must call clear() instead of allocating fresh containers.
@@ -940,12 +1062,13 @@ func Test{{$goName}}CloneReuseDst(t *testing.T) {
 		t.Fatalf("Clone(reuse dst) roundtrip mismatch:\n  want %v\n  got  %v", buf, buf3)
 	}
 }
-{{end}}
+{{- end}}
 {{- $ssf := scalarStringFields .Fields}}
 {{- $sbf := scalarBytesFields .Fields}}
 {{- $rsf := repeatedStringFields .Fields}}
 {{- $rbf := repeatedBytesFields .Fields}}
-{{if or $ssf $sbf $rsf $rbf}}
+{{- if or $ssf $sbf $rsf $rbf}}
+
 // Test{{$goName}}JSONMemoryStomping verifies that string/bytes fields decoded by
 // FromJSON do not alias the input buffer or the internal parser arena.
 // Direct references (not deep copies) to all reference-type fields are saved,
@@ -964,18 +1087,19 @@ func Test{{$goName}}JSONMemoryStomping(t *testing.T) {
 
 	// Hold direct references to reference-type fields (NOT deep copies).
 	// These may alias the input buffer j or the parser's internal arena.
-{{range $ssf}}
+{{- range $ssf}}
 	strRef{{.Name}} := r.{{.Name}}
-{{end}}
-{{range $sbf}}
+{{- end}}
+{{- range $sbf}}
 	bytRef{{.Name}} := r.{{.Name}}
-{{end}}
-{{range $rsf}}
+{{- end}}
+{{- range $rsf}}
 	slStrRef{{.Name}} := r.{{.Name}}
-{{end}}
-{{range $rbf}}
+{{- end}}
+{{- range $rbf}}
 	slBytRef{{.Name}} := r.{{.Name}}
-{{end}}
+{{- end}}
+
 	// Zero the input buffer: any field aliasing j via unsafe.String/Slice will
 	// immediately expose corrupt content through the reference variables above.
 	clear(j)
@@ -988,17 +1112,17 @@ func Test{{$goName}}JSONMemoryStomping(t *testing.T) {
 	}
 
 	// All saved references must still equal the expected values.
-{{range $ssf}}
+{{- range $ssf}}
 	if strRef{{.Name}} != expected.{{.Name}} {
 		t.Errorf("JSON memory stomping: {{.Name}} corrupted after buffer clear + re-decode:\n  got  %q\n  want %q", strRef{{.Name}}, expected.{{.Name}})
 	}
-{{end}}
-{{range $sbf}}
+{{- end}}
+{{- range $sbf}}
 	if !bytes.Equal(bytRef{{.Name}}, expected.{{.Name}}) {
 		t.Errorf("JSON memory stomping: {{.Name}} corrupted after buffer clear + re-decode:\n  got  %q\n  want %q", bytRef{{.Name}}, expected.{{.Name}})
 	}
-{{end}}
-{{range $rsf}}
+{{- end}}
+{{- range $rsf}}
 	if len(slStrRef{{.Name}}) != len(expected.{{.Name}}) {
 		t.Errorf("JSON memory stomping: {{.Name}} length changed: got %d, want %d", len(slStrRef{{.Name}}), len(expected.{{.Name}}))
 	} else {
@@ -1008,8 +1132,8 @@ func Test{{$goName}}JSONMemoryStomping(t *testing.T) {
 			}
 		}
 	}
-{{end}}
-{{range $rbf}}
+{{- end}}
+{{- range $rbf}}
 	if len(slBytRef{{.Name}}) != len(expected.{{.Name}}) {
 		t.Errorf("JSON memory stomping: {{.Name}} length changed: got %d, want %d", len(slBytRef{{.Name}}), len(expected.{{.Name}}))
 	} else {
@@ -1019,7 +1143,7 @@ func Test{{$goName}}JSONMemoryStomping(t *testing.T) {
 			}
 		}
 	}
-{{end}}
+{{- end}}
 }
 
 // Test{{$goName}}ProtobufMemoryStomping is the protobuf-decode counterpart of
@@ -1033,18 +1157,20 @@ func Test{{$goName}}ProtobufMemoryStomping(t *testing.T) {
 	}
 	expected := r.Clone(nil)
 
-{{range $ssf}}
+	// Hold direct references to reference-type fields (NOT deep copies).
+{{- range $ssf}}
 	strRef{{.Name}} := r.{{.Name}}
-{{end}}
-{{range $sbf}}
+{{- end}}
+{{- range $sbf}}
 	bytRef{{.Name}} := r.{{.Name}}
-{{end}}
-{{range $rsf}}
+{{- end}}
+{{- range $rsf}}
 	slStrRef{{.Name}} := r.{{.Name}}
-{{end}}
-{{range $rbf}}
+{{- end}}
+{{- range $rbf}}
 	slBytRef{{.Name}} := r.{{.Name}}
-{{end}}
+{{- end}}
+
 	// Zero the raw protobuf buffer: strings aliased directly from the wire bytes
 	// (rather than copied into an independent arena) would become corrupt.
 	clear(buf)
@@ -1057,17 +1183,18 @@ func Test{{$goName}}ProtobufMemoryStomping(t *testing.T) {
 		t.Fatalf("FromProtobuf (second) error: %v", err)
 	}
 
-{{range $ssf}}
+	// All saved references must still equal the expected values.
+{{- range $ssf}}
 	if strRef{{.Name}} != expected.{{.Name}} {
 		t.Errorf("protobuf memory stomping: {{.Name}} corrupted after buffer clear + re-decode:\n  got  %q\n  want %q", strRef{{.Name}}, expected.{{.Name}})
 	}
-{{end}}
-{{range $sbf}}
+{{- end}}
+{{- range $sbf}}
 	if !bytes.Equal(bytRef{{.Name}}, expected.{{.Name}}) {
 		t.Errorf("protobuf memory stomping: {{.Name}} corrupted after buffer clear + re-decode:\n  got  %q\n  want %q", bytRef{{.Name}}, expected.{{.Name}})
 	}
-{{end}}
-{{range $rsf}}
+{{- end}}
+{{- range $rsf}}
 	if len(slStrRef{{.Name}}) != len(expected.{{.Name}}) {
 		t.Errorf("protobuf memory stomping: {{.Name}} length changed: got %d, want %d", len(slStrRef{{.Name}}), len(expected.{{.Name}}))
 	} else {
@@ -1077,8 +1204,8 @@ func Test{{$goName}}ProtobufMemoryStomping(t *testing.T) {
 			}
 		}
 	}
-{{end}}
-{{range $rbf}}
+{{- end}}
+{{- range $rbf}}
 	if len(slBytRef{{.Name}}) != len(expected.{{.Name}}) {
 		t.Errorf("protobuf memory stomping: {{.Name}} length changed: got %d, want %d", len(slBytRef{{.Name}}), len(expected.{{.Name}}))
 	} else {
@@ -1088,10 +1215,11 @@ func Test{{$goName}}ProtobufMemoryStomping(t *testing.T) {
 			}
 		}
 	}
-{{end}}
+{{- end}}
 }
-{{end}}
-{{if .Yaml}}
+{{- end}}
+{{- if .Yaml}}
+
 // Test{{$goName}}YAMLRoundtrip encodes a sample {{$goName}} to YAML, writes the
 // output to {{$goName}}.yaml for visual inspection, then decodes back via
 // FromYAML and re-encodes to verify byte-identical output.
@@ -1117,6 +1245,6 @@ func Test{{$goName}}YAMLRoundtrip(t *testing.T) {
 		t.Fatalf("YAML roundtrip mismatch:\n--- want ---\n%s\n--- got ---\n%s", yamlOut, yamlOut2)
 	}
 }
-{{end}}
-{{end}}
-{{end}}
+{{- end}}
+{{end -}}
+{{end -}}

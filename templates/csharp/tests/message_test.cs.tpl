@@ -19,8 +19,6 @@ namespace {{.Namespace}}.Tests;
 {{- $goName := .GoName}}
 {{- $roName := printf "Readonly%s" .GoName}}
 
-// ── {{$goName}} ───────────────────────────────────────────────────────────────
-
 public class {{$goName}}Tests
 {
     /// <summary>Returns a pre-filled {{$goName}} instance for use in tests.</summary>
@@ -309,7 +307,8 @@ public class {{$goName}}Tests
     // wire type that a proto3 parser must be able to skip.  Covers the
     // skip-unknown-field branches for all four live wire types.
     // The field number is chosen above the highest defined field to guarantee
-    // it is unknown to the parser.
+    // it is unknown to the parser; if that would exceed the protobuf maximum
+    // 536870911, the first unused number below the highest field is used.
     [Fact]
     public void FromProtobuf_UnknownTrailingFields_AllWireTypes_Ignored()
     {
@@ -333,6 +332,90 @@ public class {{$goName}}Tests
             Assert.False(r.FromProtobuf(data).Err());
         }
     }
+
+    // ── [安全加固] FromProtobuf 恶意输入 ──────────────────────────────────────
+
+    // 每个字段只有 tag、没有值：必须返回错误，不能抛异常。
+    [Fact]
+    public void FromProtobuf_TagWithoutValue_ReturnsError()
+    {
+        var cases = new byte[][]
+        {
+{{- range .Fields}}
+{{- $wt := 2}}{{if not (or .IsMap .IsRepeated .IsMsg .IsString .IsBytes)}}{{if .IsFixed32}}{{$wt = 5}}{{else if or .IsFixed64 .IsDecimal}}{{$wt = 1}}{{else}}{{$wt = 0}}{{end}}{{end}}
+            {{csTagByteArray .Number $wt}}, // {{.Name}}
+{{- end}}
+        };
+        foreach (var data in cases)
+        {
+            var r = new {{$roName}}();
+            Assert.True(r.FromProtobuf(data).Err());
+        }
+    }
+
+    // 恶意长度与超宽 tag：加固前第一条让 SkipField 内部 (int)len 为负、读位置回退而死循环；
+    // 第二条的长度被 (int) 截断成 1 后静默通过；第三条的字段号被 (int) 截断成 0 后静默通过。
+    [Fact]
+    public void FromProtobuf_MaliciousLengthsAndTags_ReturnError()
+    {
+{{- $uf := safeUnknownFieldNum .Fields}}
+        var unknownLen = {{csTagByteArray $uf 2}};
+        var cases = new[]
+        {
+            unknownLen.Concat(new byte[] { 0xF9, 0xFF, 0xFF, 0xFF, 0x0F }).ToArray(),       // len = 2^32-7
+            unknownLen.Concat(new byte[] { 0x81, 0x80, 0x80, 0x80, 0x10, 0x61 }).ToArray(), // len = 2^32+1
+            new byte[] { 0x80, 0x80, 0x80, 0x80, 0x80, 0x01, 0x00 },                           // tag = 2^35 > uint32
+        };
+        foreach (var data in cases)
+        {
+            Error err = default;
+            var t = new System.Threading.Thread(() => { var r = new {{$roName}}(); err = r.FromProtobuf(data); });
+            t.IsBackground = true;
+            t.Start();
+            Assert.True(t.Join(TimeSpan.FromSeconds(10)), "FromProtobuf must not hang");
+            Assert.True(err.Err());
+        }
+    }
+{{- $rf := dict}}
+{{- range .Fields}}{{if and .UseDirectWrapper (not $rf)}}{{$rf = .}}{{end}}{{end}}
+{{- if $rf}}
+
+    // 嵌套深度上限为 {{pbMaxDepth}}。加固前约 1 MB 的 {{$rf.Name}}{ {{- $rf.Name}}{...}} 就会触发无法 catch 的 StackOverflowException。
+    [Fact]
+    public void FromProtobuf_MaxDepth()
+    {
+        static byte[] Nest(int depth)
+        {
+            var tag = {{csTagByteArray $rf.Number 2}};
+            static int VarintLen(ulong v) { int n = 1; while (v >= 0x80) { v >>= 7; n++; } return n; }
+            var lens = new ulong[depth + 1];
+            for (int i = 1; i <= depth; i++) lens[i] = (ulong)tag.Length + (ulong)VarintLen(lens[i - 1]) + lens[i - 1];
+            var b = new List<byte>((int)lens[depth]);
+            for (int i = depth; i >= 1; i--)
+            {
+                b.AddRange(tag);
+                for (ulong v = lens[i - 1]; ; v >>= 7)
+                {
+                    if (v < 0x80) { b.Add((byte)v); break; }
+                    b.Add((byte)(v | 0x80));
+                }
+            }
+            return b.ToArray();
+        }
+        static Error Decode(byte[] data)
+        {
+            Error err = default;
+            // 16 MB 栈：Debug 构建的栈帧较大，小栈上不到 {{pbMaxDepth}} 层就会因剩余栈不足返回错误（不会崩溃）。
+            var t = new System.Threading.Thread(() => { var r = new {{$roName}}(); err = r.FromProtobuf(data); }, 16 * 1024 * 1024);
+            t.Start();
+            t.Join();
+            return err;
+        }
+        Assert.False(Decode(Nest({{pbMaxDepth}})).Err());
+        Assert.True(Decode(Nest({{pbMaxDepth}} + 1)).Err());
+        Assert.True(Decode(Nest(200000)).Err());
+    }
+{{- end}}
 
     // ── FromJSON error cases ──────────────────────────────────────────────────
 

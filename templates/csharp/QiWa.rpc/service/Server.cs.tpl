@@ -62,7 +62,7 @@ public class {{.ServiceName}}  // this is the service name
             dst.{{.MethodName}}DecodeErrorsTotal = Interlocked.Read(ref c.{{.MethodName}}DecodeErrorsTotal);
             dst.{{.MethodName}}ExceptionsTotal = Interlocked.Read(ref c.{{.MethodName}}ExceptionsTotal);
             dst.{{.MethodName}}LogicErrorsTotal = Interlocked.Read(ref c.{{.MethodName}}LogicErrorsTotal);
-{{- end}}            
+{{- end}}
         }
         return dst;
     }
@@ -151,7 +151,7 @@ public class {{.ServiceName}}  // this is the service name
                         // report metrics
                         Interlocked.Increment(ref ContextBase.Counters.InitErrorsTotal);
                         return;
-                    }                    
+                    }
                     // decode
                     err = ctx.Decode<Readonly{{.RequestType}}>(reqRequest!, ref ctx.Request);
                     if (err.Err())

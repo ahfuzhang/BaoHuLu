@@ -1,4 +1,4 @@
-{{with model .}}
+{{with model . -}}
 {{/* Two benchmarks compiled only when the jsonv2 experiment is enabled. */ -}}
 //go:build goexperiment.jsonv2
 
@@ -13,7 +13,6 @@ import (
 var (
 	_ = jsonv2.Marshal
 )
-
 {{with .Msg}}
 {{- $goName := .GoName}}
 // BenchmarkToJSON_{{$goName}}_EncodingJSONv2 measures encoding/json/v2 Marshal throughput.
@@ -32,7 +31,6 @@ func BenchmarkToJSON_{{$goName}}_EncodingJSONv2(b *testing.B) {
 		}
 	}
 }
-
 
 // BenchmarkFromJSON_{{$goName}}_EncodingJSONv2 measures encoding/json/v2 Unmarshal throughput.
 func BenchmarkFromJSON_{{$goName}}_EncodingJSONv2(b *testing.B) {
@@ -53,5 +51,5 @@ func BenchmarkFromJSON_{{$goName}}_EncodingJSONv2(b *testing.B) {
 	}
 	_ = w
 }
-{{end}}
-{{end}}
+{{end -}}
+{{end -}}

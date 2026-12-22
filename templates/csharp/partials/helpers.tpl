@@ -32,7 +32,11 @@
 {{define "fn/firstCsStringField"}}{{- $result := dict -}}{{- range index .Args 0 -}}{{- if and (not $result) (not .IsMap) (not .IsRepeated) .IsString -}}{{- $result = . -}}{{- end -}}{{- end -}}{{return $result}}{{end}}
 {{define "fn/csDecimalFields"}}{{- $result := list -}}{{- range index .Args 0 -}}{{- if and .IsDecimal (not .IsMap) (not .IsRepeated) -}}{{- $result = append $result . -}}{{- end -}}{{- end -}}{{return $result}}{{end}}
 {{define "fn/anyMsgHasYaml"}}{{- $result := false -}}{{- range index .Args 0 -}}{{- if .Yaml -}}{{- $result = true -}}{{- end -}}{{- end -}}{{return $result}}{{end}}
-{{define "fn/safeUnknownFieldNum"}}{{- $number := 0 -}}{{- range index .Args 0 -}}{{- if gt .Number $number -}}{{- $number = .Number -}}{{- end -}}{{- end -}}{{return (add $number 100)}}{{end}}
+{{- /* safeUnknownFieldNum: highest field number + 100, unless that exceeds the protobuf
+     maximum 536870911; then the first unused number below the highest field. The highest
+     field occupies one number, so the n numbers below it always contain a free one, and
+     they lie far above the reserved 19000-19999 range. */ -}}
+{{define "fn/safeUnknownFieldNum"}}{{- $fields := index .Args 0 -}}{{- $number := 0 -}}{{- $used := dict -}}{{- range $fields -}}{{- if gt .Number $number -}}{{- $number = .Number -}}{{- end -}}{{- set $used (printf "%d" .Number) true -}}{{- end -}}{{- $result := add $number 100 -}}{{- if gt $result 536870911 -}}{{- $result = 0 -}}{{- range $index, $field := $fields -}}{{- $candidate := sub $number (add $index 1) -}}{{- if and (eq $result 0) (not (has $used (printf "%d" $candidate))) -}}{{- $result = $candidate -}}{{- end -}}{{- end -}}{{- end -}}{{return $result}}{{end}}
 {{define "fn/tagSize"}}{{return (len (tagBytes (index .Args 0) (index .Args 1)))}}{{end}}
 {{define "fn/csTagByteArray"}}new byte[] { {{range $index, $value := tagBytes (index .Args 0) (index .Args 1)}}{{if $index}}, {{end}}{{printf "0x%02X" $value}}{{end}} }{{end}}
 {{define "fn/benchCsMapFill"}}{{- $field := index .Args 0 -}}

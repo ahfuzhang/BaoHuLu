@@ -4,8 +4,6 @@
 {{- $goName := .GoName}}
 public partial struct {{$goName}}
 {
-    // ── ProtobufSize ────────────────────────────────────────────────────────
-
     public readonly int ProtobufSize()
     {
         int _size = 0;
@@ -204,8 +202,6 @@ public partial struct {{$goName}}
 {{- end}}
         return _size;
     }
-
-    // ── ToProtobuf ───────────────────────────────────────────────────────────
 
     public readonly Error ToProtobuf(ref RentedBuffer buf)
     {
@@ -417,7 +413,7 @@ public partial struct {{$goName}}
                 int len = _mv{{.Name}}.ProtobufSize();
                 WriteTag(ref buf, {{$goName}}Tags.Tag{{.Name}}, WireTypeLenDelim);
                 WriteVarint(ref buf, (ulong)len);
-                if (len>0) _mv{{.Name}}.ToProtobuf(ref buf);
+                if (len > 0) _mv{{.Name}}.ToProtobuf(ref buf);
             }
 {{- else}}
             foreach (var _ev{{.Name}} in {{.Name}})
@@ -432,7 +428,7 @@ public partial struct {{$goName}}
         if ({{.Name}} != null)
         {
             int len = {{.Name}}.Value.ProtobufSize();
-            if (len>0)
+            if (len > 0)
             {
                 WriteTag(ref buf, {{$goName}}Tags.Tag{{.Name}}, WireTypeLenDelim);
                 WriteVarint(ref buf, (ulong)len);
@@ -442,7 +438,7 @@ public partial struct {{$goName}}
 {{- else}}
         {
             int len = {{.Name}}.ProtobufSize();
-            if (len>0)
+            if (len > 0)
             {
                 WriteTag(ref buf, {{$goName}}Tags.Tag{{.Name}}, WireTypeLenDelim);
                 WriteVarint(ref buf, (ulong)len);

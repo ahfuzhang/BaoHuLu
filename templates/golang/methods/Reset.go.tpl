@@ -1,12 +1,10 @@
-{{with model .}}
+{{with model . -}}
 {{/* Reset for both the writable and Readonly types lives in this one file. */ -}}
 {{template "partials/header.go.tpl" .}}
-
 {{if hasDecimalFields .Msg.Fields}}
 import "github.com/govalues/decimal"
 {{end}}
-
-{{with .Msg}}
+{{- with .Msg}}
 {{- $goName := .GoName}}
 func (m *{{$goName}}) Reset() {
 	clear(m.arena) // pointer might be cause not GC correctly, so must use memset(0) to dereference
@@ -31,11 +29,11 @@ func (m *{{$goName}}) Reset() {
 {{- end}}
 {{- end}}
 	/*
-	Risk of misuse: After calling `Reset()`, the data in objects referencing the value portion of
-	a map, as well as members of array types, might be set to \0. If you want this to persist,
-	be sure to use the `Clone()` method to copy them before calling `Reset()`.
+		Risk of misuse: After calling `Reset()`, the data in objects referencing the value portion of
+		a map, as well as members of array types, might be set to \0. If you want this to persist,
+		be sure to use the `Clone()` method to copy them before calling `Reset()`.
 
-	Reference to string and bytes types is safe, as these types are copied during decoding.
+		Reference to string and bytes types is safe, as these types are copied during decoding.
 	*/
 }
 
@@ -68,7 +66,7 @@ func (r *Readonly{{$goName}}) Reset() {
 	r.{{.Name}} = {{readerZero .ReaderType}}
 {{- end}}
 {{- end}}
-	r.strArena = nil  // Make the object no longer referenced, and let the GC manage its lifecycle.
+	r.strArena = nil // Make the object no longer referenced, and let the GC manage its lifecycle.
 }
-{{end}}
-{{end}}
+{{end -}}
+{{end -}}

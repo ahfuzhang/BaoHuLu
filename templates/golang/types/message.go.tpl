@@ -1,15 +1,13 @@
-{{with model .}}
+{{with model . -}}
 {{/* A single message: field constants, plus the writable and Readonly type declarations. */ -}}
 {{template "partials/header.go.tpl" .}}
 
 import (
-
 	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/fastjson"
 {{- if hasDecimalFields .Msg.Fields}}
 	"github.com/govalues/decimal"
 {{- end}}
 )
-
 {{with .Msg}}
 {{- $goName := .GoName}}
 // {{$goName}} field tag IDs.
@@ -53,8 +51,6 @@ type {{$goName}} struct {
 // Fields are sorted with the fieldalignment strategy for
 // minimal memory padding and minimal GC scan range.
 type Readonly{{$goName}} struct {
-	parser    fastjson.Parser
-	strArena *fastjson.Arena
 {{- range readerAlignedFields .ReaderFields}}
 {{- if .StructTag}}
 {{fieldCommentBlock .Comment}}	{{padRight .Name .NameW}} {{padRight .TypeStr .TypeW}} {{.StructTag}}
@@ -63,5 +59,5 @@ type Readonly{{$goName}} struct {
 {{- end}}
 {{- end}}
 }
-{{end}}
-{{end}}
+{{end -}}
+{{end -}}

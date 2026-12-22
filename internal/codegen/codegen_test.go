@@ -246,7 +246,7 @@ func TestRecoveryAndConcurrentModification(t *testing.T) {
 }
 
 func TestAllTypesOutputPlan(t *testing.T) {
-	input, err := os.Open("../integration/testdata/AllTypes.proto")
+	input, err := os.Open("../../test/integration/testdata/AllTypes.proto")
 	if err != nil {
 		t.Fatal(err)
 	}

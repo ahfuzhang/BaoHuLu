@@ -1,4 +1,4 @@
-{{with model .}}
+{{with model . -}}
 {{/* URLValues decoding. */ -}}
 {{template "partials/header.go.tpl" .}}
 
@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 {{- if hasDecimalFields .Msg.Fields}}
+
 	"github.com/govalues/decimal"
 {{- end}}
 )
@@ -24,7 +25,6 @@ var (
 	_ = decimal.Decimal{}
 {{- end}}
 )
-
 {{with .Msg}}
 {{- $goName := .GoName}}
 // ============================================================================
@@ -305,5 +305,5 @@ func (r *Readonly{{$goName}}) FromURLValues(src []byte) error {
 	}
 	return nil
 }
-{{end}}
-{{end}}
+{{end -}}
+{{end -}}

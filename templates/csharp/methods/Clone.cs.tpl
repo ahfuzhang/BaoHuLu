@@ -4,8 +4,6 @@
 {{- $goName := .GoName}}
 public partial struct Readonly{{$goName}}
 {
-    // ── Clone ─────────────────────────────────────────────────────────────────
-
     public void Clone(ref {{$goName}} dst)
     {
 {{- range .Fields}}

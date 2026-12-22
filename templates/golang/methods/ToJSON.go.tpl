@@ -1,4 +1,4 @@
-{{with model .}}
+{{with model . -}}
 {{/* JSON encoding: covers the regular object, AsMap and AsArray branches. */ -}}
 {{template "partials/header.go.tpl" .}}
 
@@ -17,7 +17,6 @@ var (
 	_ = strconv.IntSize
 	_ = utils.AppendVarint
 )
-
 {{with .Msg}}
 {{- $goName := .GoName}}
 {{- if .AsMap}}
@@ -542,5 +541,5 @@ func (m *{{$goName}}) ToJSON(dst []byte) []byte {
 	return dst
 }
 {{- end}}
-{{end}}
-{{end}}
+{{end -}}
+{{end -}}

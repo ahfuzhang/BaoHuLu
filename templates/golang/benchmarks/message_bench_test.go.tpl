@@ -1,4 +1,4 @@
-{{with model .}}
+{{with model . -}}
 {{/* Regular JSON / Protobuf benchmarks, using the benchBuild helpers from the same package. */ -}}
 {{template "partials/header.go.tpl" .}}
 
@@ -14,7 +14,6 @@ var (
 	_ = json.Marshal
 	_ = sonic.Marshal
 )
-
 {{with .Msg}}
 {{- $goName := .GoName}}
 {{- $roName := printf "Readonly%s" $goName}}
@@ -161,5 +160,5 @@ func BenchmarkFromProtobuf_{{$goName}}(b *testing.B) {
 		}
 	}
 }
-{{end}}
-{{end}}
+{{end -}}
+{{end -}}

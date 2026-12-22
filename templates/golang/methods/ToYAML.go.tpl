@@ -1,4 +1,4 @@
-{{with model .}}
+{{with model . -}}
 {{/* YAML encoding. The shared YAML key and comment constants are defined only in this file. */ -}}
 {{template "partials/header.go.tpl" .}}
 
@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 {{- if hasDecimalFields .Msg.Fields}}
+
 	"github.com/govalues/decimal"
 {{- end}}
 )
@@ -20,28 +21,32 @@ var (
 	_ = decimal.Decimal{}
 {{- end}}
 )
-
 {{with .Msg}}
 {{- $goName := .GoName}}
 {{- $hasYamlNames := hasYamlFields .Fields}}
 {{- if $hasYamlNames}}
-
+{{- $keyW := 0}}
+{{- range .Fields}}
+{{- if .IsRawBuf}}{{continue}}{{end}}
+{{- $w := len (printf "_%s_%s_yamlKey" $goName .Name)}}
+{{- if gt $w $keyW}}{{$keyW = $w}}{{end}}
+{{- end}}
 // yaml field key constants for {{$goName}}.
 const (
 {{- range .Fields}}
 {{- if .IsRawBuf}}{{continue}}{{end}}
-	_{{$goName}}_{{.Name}}_yamlKey = "{{yamlKey .}}"
+	{{padRight (printf "_%s_%s_yamlKey" $goName .Name) $keyW}} = "{{yamlKey .}}"
 {{- end}}
 )
 {{end}}
 {{- $msgCmtNums := .CommentLineNums}}
 {{- if hasAnyYamlComments .}}
-
-// yaml comment constants for {{$goName}}.
-const (
+{{- /* gofmt aligns the "=" of every line in the const block: compute the widest name first. */}}
+{{- $cmtW := 0}}
 {{- range $i, $line := .Comment}}
 {{- if gt (index $msgCmtNums $i) 0}}
-	_yamlCommentLine{{index $msgCmtNums $i}} = {{printf "%q" (printf "%s\n" $line)}}
+{{- $w := len (printf "_yamlCommentLine%d" (index $msgCmtNums $i))}}
+{{- if gt $w $cmtW}}{{$cmtW = $w}}{{end}}
 {{- end}}
 {{- end}}
 {{- range .Fields}}
@@ -49,11 +54,32 @@ const (
 {{- $f := .}}
 {{- range $i, $line := .Comment}}
 {{- if gt (index $f.CommentLineNums $i) 0}}
-	_yamlCommentLine{{index $f.CommentLineNums $i}} = {{printf "%q" (printf "%s\n" $line)}}
+{{- $w := len (printf "_yamlCommentLine%d" (index $f.CommentLineNums $i))}}
+{{- if gt $w $cmtW}}{{$cmtW = $w}}{{end}}
 {{- end}}
 {{- end}}
 {{- if gt .InlineCommentLineNum 0}}
-	_yamlInlineCommentLine{{.InlineCommentLineNum}} = {{printf "%q" (printf "%s\n" .InlineComment)}}
+{{- $w := len (printf "_yamlInlineCommentLine%d" .InlineCommentLineNum)}}
+{{- if gt $w $cmtW}}{{$cmtW = $w}}{{end}}
+{{- end}}
+{{- end}}
+// yaml comment constants for {{$goName}}.
+const (
+{{- range $i, $line := .Comment}}
+{{- if gt (index $msgCmtNums $i) 0}}
+	{{padRight (printf "_yamlCommentLine%d" (index $msgCmtNums $i)) $cmtW}} = {{printf "%q" (printf "%s\n" $line)}}
+{{- end}}
+{{- end}}
+{{- range .Fields}}
+{{- if .IsRawBuf}}{{continue}}{{end}}
+{{- $f := .}}
+{{- range $i, $line := .Comment}}
+{{- if gt (index $f.CommentLineNums $i) 0}}
+	{{padRight (printf "_yamlCommentLine%d" (index $f.CommentLineNums $i)) $cmtW}} = {{printf "%q" (printf "%s\n" $line)}}
+{{- end}}
+{{- end}}
+{{- if gt .InlineCommentLineNum 0}}
+	{{padRight (printf "_yamlInlineCommentLine%d" .InlineCommentLineNum) $cmtW}} = {{printf "%q" (printf "%s\n" .InlineComment)}}
 {{- end}}
 {{- end}}
 )
@@ -572,5 +598,5 @@ func (m *{{$goName}}) ToYAML(dst []byte, indent int) []byte {
 {{- end}}
 	return dst
 }
-{{end}}
-{{end}}
+{{end -}}
+{{end -}}

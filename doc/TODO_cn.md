@@ -178,5 +178,6 @@
   - https://github.com/go-faster/jx
   - https://github.com/goccy/go-json
 * 精简
-  - golang / csharp: 元数据的结构体用同一套，仅模板文件不同
+  - golang / csharp: 元数据的结构体用同一套，仅模板文件不同  =>  50%
+
     

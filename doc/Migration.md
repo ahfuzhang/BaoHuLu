@@ -1,65 +1,67 @@
-# 统一生成器迁移与恢复
+English | [中文](./Migration_cn.md)
 
-## 命令与开关
+# Unified Generator Migration and Recovery
 
-`hulu -src=<file> -template.dir=<bundle> -out=<dir>` 是唯一生成形态；帮助和版本查询除外，每次调用先校验，再生成。
+## Commands and Switches
 
-| 旧入口 | 新入口 |
+`hulu -src=<file> -template.dir=<bundle> -out=<dir>` is the only generation form; apart from help and version queries, every invocation validates first, then generates.
+
+| Old entry point | New entry point |
 | --- | --- |
-| generate / tu | 删除子命令 |
-| check / xi | 无独立校验替代入口；旧调用报错，不自动改成生成 |
-| -go_out / -csharp_out | -template.dir=builtin:golang / builtin:csharp，加 -out |
+| generate / tu | Subcommand removed |
+| check / xi | No standalone validation replacement; old invocations report an error and are not silently turned into generation |
+| -go_out / -csharp_out | -template.dir=builtin:golang / builtin:csharp, plus -out |
 | -src.csharp_template.dir / -dst.csharp_template.out_dir | -template.dir / -out |
-| -with.test / -go_out.with.test / -csharp_out.with.test | proto 头部 @gen_test_code=on/off，默认 off |
-| benchmark 对应开关 | @gen_benchmark_code=on/off，默认 off |
-| -with.project / -no.csproj.file | @gen_project_file=on/off，默认 on；关闭整个 project，不仅主 csproj |
+| -with.test / -go_out.with.test / -csharp_out.with.test | proto header @gen_test_code=on/off, default off |
+| The corresponding benchmark switches | @gen_benchmark_code=on/off, default off |
+| -with.project / -no.csproj.file | @gen_project_file=on/off, default on; turns off the entire project, not just the main csproj |
 
-没有 dry-run、types.manifest、language 或操作子命令。生成到临时目录审阅差异；一个 proto 输出两种语言需调用两次。
+There is no dry-run, types.manifest, language option or operation subcommand. Generate into a temporary directory to review differences; producing both languages from one proto requires two invocations.
 
-## 首次迁移
+## First-time Migration
 
-1. 保留旧产物备份，将新代码生成到全新目录（Makefile 使用 build/generated）。
-2. 编译独立模块/项目、确认业务引用后，再替换旧目录；不要把单文件旧版和拆分新版同时加入编译。
-3. 转移人工项目配置、业务逻辑和依赖。生成器不删除任何旧文件；同名旧文件若带有 BaoHuLu 的 `Code generated` 文件头会被直接覆盖。
-4. RPC 兼容包尚未通过业务拆分的 D16 审核，参见该包 README；不要将它当作已完成的通用 handler。
+1. Keep a backup of the old output and generate the new code into a fresh directory (the Makefile uses build/generated).
+2. Compile the standalone module/project and confirm business references before replacing the old directory; do not include both the old single-file version and the new split version in the same build.
+3. Carry over manual project configuration, business logic and dependencies. The generator does not delete any old files; an old file with the same name that carries BaoHuLu's `Code generated` header will be overwritten directly.
+4. The RPC compatibility bundle has not yet passed the D16 review for business-logic separation; see that bundle's README. Do not treat it as a finished general-purpose handler.
 
-| 旧产物示例 | 新产物布局 |
+| Old output example | New output layout |
 | --- | --- |
-| Go `demo.go` | `AllTypes.go`、`ReadonlyAllTypes` 同文件；其他 message/enum 各自独立，方法在 `AllTypes.FromJSON.go` 等文件 |
-| Go `demo.AllTypes.yaml.go` | `AllTypes.FromYAML.go`、`AllTypes.ToYAML.go` |
-| Go `demo_test.go` / `demo_timing_test.go` | 各 message 的独立 test / benchmark 文件，样本 builder 单独生成 |
-| C# `Demo.AllTypes.cs` / `Demo.ReadonlyAllTypes.cs` | `AllTypes.cs` 两种类型声明及 `AllTypes.FromJSON.cs` 等 partial 方法文件 |
-| C# `Demo.Enums.cs` | 每个 enum 独立文件，例如 `Status.cs` |
-| C# `Demo.*.yaml.cs` / `*.UrlValues.cs` | 各 message 的 From/To 两个方向文件 |
+| Go `demo.go` | `AllTypes.go`, with `ReadonlyAllTypes` in the same file; every other message/enum gets its own file, and methods live in files such as `AllTypes.FromJSON.go` |
+| Go `demo.AllTypes.yaml.go` | `AllTypes.FromYAML.go`, `AllTypes.ToYAML.go` |
+| Go `demo_test.go` / `demo_timing_test.go` | Separate test / benchmark files per message; the sample builder is generated separately |
+| C# `Demo.AllTypes.cs` / `Demo.ReadonlyAllTypes.cs` | `AllTypes.cs` with both type declarations, plus partial method files such as `AllTypes.FromJSON.cs` |
+| C# `Demo.Enums.cs` | One file per enum, e.g. `Status.cs` |
+| C# `Demo.*.yaml.cs` / `*.UrlValues.cs` | Two files per message, one for each From/To direction |
 
-上表仅用于人工迁移，不授权工具删除旧目录内的文件。不要只替换一个旧文件后保留其余旧 codec；应在备份后切换整套产物。
+The table above is only for manual migration; it does not authorize the tool to delete files in the old directory. Do not replace just one old file while keeping the rest of the old codecs; switch the entire output set after making a backup.
 
-旧 `internal/golang`、`internal/csharp`、`internal/protocheck`、旧语言模型和重复注解收集器已删除；运行库 `dependencies/golang` 保留。两份文档配置草案及互相冲突的旧 `plan_v2.md` 删除，实际包配置是唯一来源。原有 build/ 和人工示例文件没有被批量删除。
+The old `internal/golang`, `internal/csharp`, `internal/protocheck`, old language models and the duplicated annotation collector have been removed; the runtime library `dependencies/golang` is kept. The two documentation config drafts and the conflicting old `plan_v2.md` were removed; the actual bundle configuration is the single source of truth. Existing build/ contents and hand-written example files were not bulk-deleted.
 
-## 文件归属
+## File Ownership
 
-输出根只包含生成的代码和项目文件，不写入清单或其他元数据文件。归属由文件头判断：
+The output root contains only generated code and project files; no manifest or other metadata files are written. Ownership is determined by the file header:
 
-- 类型、方法、测试、benchmark、RPC 是 managed：每次生成都覆盖，人工修改会丢失。新内容带 `Code generated by https://github.com/ahfuzhang/BaoHuLu. DO NOT EDIT.` 文件头、而已有同名文件没有时，视为手写文件，整次生成报错且不写入任何文件。
-- project 下文件（包括 go.mod、csproj、.gitignore）是 create-only：存在则保留并提示。启用新功能后需要人工更新已存在项目的依赖。
-- 模板输出本身不带该文件头时（例如外部模板、内置 `csharp/QiWa.rpc`，或 C# benchmark 的 `.proto`），无法区分手写文件，同名文件直接覆盖。外部模板建议也输出该文件头。
+- Types, methods, tests, benchmarks and RPC are managed: they are overwritten on every generation, and manual edits will be lost. If the new content carries the `Code generated by https://github.com/ahfuzhang/BaoHuLu. DO NOT EDIT.` header but an existing file with the same name does not, that file is treated as hand-written, and the whole generation run fails without writing any file.
+- Files under project (including go.mod, csproj, .gitignore) are create-only: if they exist they are kept and a notice is printed. After enabling new features, dependencies of existing projects must be updated manually.
+- When the template output itself does not carry that header (e.g. external templates, the built-in `csharp/QiWa.rpc`, or the C# benchmark's `.proto`), hand-written files cannot be distinguished, and same-name files are overwritten directly. External templates are recommended to emit the header as well.
 
-生成器不删除旧产物。删除或重命名类型、关闭能力、模板返回空之后，需要手工删除对应文件，或生成到全新目录。
+The generator does not delete old output. After deleting or renaming a type, disabling a capability, or when a template returns empty output, delete the corresponding files manually or generate into a fresh directory.
 
-多个 proto 共用输出目录时，不检测跨任务的同名文件，后一次生成会覆盖前一次；请避免同名类型，并只让一个输入生成项目文件，其余设 `@gen_project_file=off`。
+When multiple protos share an output directory, same-name files across runs are not detected, and a later generation overwrites an earlier one; avoid duplicate type names, and let only one input generate project files, setting `@gen_project_file=off` on the rest.
 
-## 失败与恢复
+## Failure and Recovery
 
-完整渲染和覆盖预检在提交前完成。输出根以 `.hulu-lock` 互斥，普通错误会释放锁；提交期间有临时的 `.hulu-transaction.json` 日志及原内容快照，逐文件原子替换，成功或回滚后即删除，只有进程中途崩溃才会残留。多目录不具有原子性。
+Full rendering and overwrite pre-checks are completed before commit. The output root is guarded by a `.hulu-lock` mutex, which is released on ordinary errors; during commit there is a temporary `.hulu-transaction.json` log plus snapshots of the original content, files are atomically replaced one by one, and these are deleted after success or rollback. They remain only if the process crashes midway. Multiple directories are not atomic.
 
-进程崩溃后：先备份整个输出根，确认锁中 PID 对应的生成任务已停止；人工删除遗留锁，再运行原命令。若存在日志，工具先恢复旧版本，然后返回“已恢复，请检查并重跑”，不会在同次运行继续生成。若文件与原版本/计划版本均不一致，恢复拒绝覆盖人工并发修改，保留日志供人工处理。
+After a process crash: first back up the entire output root and confirm that the generation task for the PID in the lock has stopped; manually delete the leftover lock, then rerun the original command. If a log exists, the tool first restores the old version and then returns "restored, please check and rerun"; it does not continue generating in the same run. If a file matches neither the original version nor the planned version, recovery refuses to overwrite concurrent manual changes and keeps the log for manual handling.
 
-没有单独恢复 CLI 参数；核心 `codegen.Recover` 也可由仓库内维护工具调用。日志含源文件内容，按 0600 写入，清理前注意备份权限。磁盘故障、非协作并发改动仍可能需要人工恢复；不宣称整个目录在崩溃瞬间原子切换。
+There is no separate recovery CLI argument; the core `codegen.Recover` can also be called by maintenance tools within the repository. The log contains source file contents and is written with mode 0600; mind the permissions of backups before cleaning up. Disk failures and non-cooperative concurrent changes may still require manual recovery; there is no claim that the whole directory switches atomically at the instant of a crash.
 
-## 有意收紧和遗留限制
+## Intentional Tightening and Remaining Limitations
 
-前向 enum/message 统一解析。oneof/optional/required/group/extend/extensions/stream、非法字段编号/map key、重复定义、重复路径等在生成前报错。import 仅警告，不实现完整 protobuf 文件图。
+Forward enum/message references are resolved uniformly. oneof/optional/required/group/extend/extensions/stream, invalid field numbers/map keys, duplicate definitions, duplicate paths, etc. are reported as errors before generation. import only produces a warning; a full protobuf file graph is not implemented.
 
-空类型不生成；引用空类型报错。语言模板额外检测关键字/冲突/特殊文件名。Go repeated enum 原本生成不可编译代码，现在明确拒绝，未借迁移改写 codec。Go 不再生成 `ToProtobufVT`，直接调用它的代码请改用 `ToProtobuf`（参数、返回值和编码结果相同）。多输入 YAML 常量消歧、RPC 通用业务回调和剩余历史 codec 问题需要独立 review。
+Empty types are not generated; referencing an empty type is an error. Language templates additionally check for keywords/conflicts/special file names. Go repeated enum previously generated uncompilable code and is now explicitly rejected; the codec was not rewritten as part of the migration. Go no longer generates `ToProtobufVT`; code that calls it directly should switch to `ToProtobuf` (same parameters, return values and encoded output). Disambiguation of YAML constants across multiple inputs, general RPC business callbacks and the remaining historical codec issues need separate review.
 
-Go package/module、C# namespace/项目符号、enum 文件名及别名中的不安全源码字符也在写入前检查。JSON/YAML 别名不被限制为语言标识符（连字符、点、Unicode 可保留），但旧模板无法正确转义的引号、反斜杠、控制字符等明确报错，不输出损坏源码。
+Unsafe source characters in Go package/module names, C# namespace/project symbols, enum file names and aliases are also checked before writing. JSON/YAML aliases are not restricted to language identifiers (hyphens, dots and Unicode may be kept), but quotes, backslashes, control characters and the like that the old templates cannot escape correctly are reported as errors explicitly, rather than emitting corrupted source code.

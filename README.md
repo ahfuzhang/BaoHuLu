@@ -1,104 +1,103 @@
+English | [中文](./README_cn.md)
 
 # BaoHuLu (宝葫芦, Magic Calabash)
-
-> 在中国的经典动画片 《金刚葫芦娃》 中，宝葫芦是七娃的法器，可以把妖怪吸进葫芦里。
 
 > The name originates from the classic Chinese animated film "Calabash Brothers". The magic calabash is the magic weapon of the seventh brother, which can suck monsters into the calabash.
 
 ![](./doc/images/3.png)
 
-> 今年开始，我准备为公司的直播等平台做一个高性能的 C# 的 RPC 框架，以便在直播打赏、有价礼物消费等场景可以做到类似高频交易的效果。于是我规划了“七娃”这个项目：https://github.com/ahfuzhang/QiWa
+> This year I started building a high-performance C# RPC framework for my company's live-streaming and related platforms, so that scenarios such as live-stream tipping and paid virtual gifts can achieve something close to high-frequency trading. That is how I planned the "QiWa" (the Seventh Brother) project: https://github.com/ahfuzhang/QiWa
 >
-> 为了让这个框架高性能，我希望能够做到整个处理期间 0 内存分配，从而避免因为 GC 导致的交易延迟不稳定。而类似 grpc 一类的框架封装太厚重，框架内就有大量的内存分配。于是我计划，在 protobuf/JSON 序列化和反序列化的阶段就开始自主开发。
-> 同时，为了让 QiWa 这个框架更好用，我希望使用者定义好 proto 文件后，框架就生成好基本的处理代码，然后开发者只需要在已经反序列化好的回调函数中填充业务逻辑即可。
+> To make the framework fast, I want zero memory allocation throughout request processing, which avoids unstable transaction latency caused by GC. Frameworks like gRPC have thick abstraction layers with lots of allocations inside the framework itself. So I decided to build my own implementation starting from the protobuf/JSON serialization and deserialization layer.
+> At the same time, to make QiWa easy to use, I want the framework to generate the basic handling code once the user has defined a proto file; developers then only need to fill in business logic inside callbacks that receive already-deserialized data.
 >
-> 因此，为了配合 QiWa 项目，我以七娃的宝葫芦为名字，建设一个命令行代码生成工具：BaoHuLu.
+> Therefore, to support the QiWa project, I am building a command-line code generator named after the Seventh Brother's magic calabash: BaoHuLu.
 
-## 目标
+## Goals
 
-* 一个基于 golang 实现的命令行工具，用于把 proto 文件生成多种编程语言的高性能的数据序列化代码
-* 根据 *.proto 文件，生成多种语言的数据序列化/反序列化的代码
-  * 支持 protobuf 二进制格式的序列化和反序列
-  * 支持 JSON 格式的序列化和反序列化
-  * 支持 YAML 格式序列化和反序列化(YAML 序列化时，还会保留 proto 文件中的注释，提高可读性)
-  * 支持 URL encode 格式的序列化和反序列化
-  * (在使用人数很多的情况下可以考虑) 支持 Thrift 二进制格式的序列化和反序列化
-  * 考虑支持 FlatBuffers
-* 为 QiWa RPC 框架，生成从请求处理 -> 反序列化 -> 触发回调 -> 对响应序列化 这个过程的脚手架代码
-* 为多种编程语言生成代码：
+* A command-line tool written in Go that generates high-performance data serialization code in multiple programming languages from proto files
+* Generate serialization/deserialization code for multiple languages from `*.proto` files
+  * Protobuf binary format serialization and deserialization
+  * JSON serialization and deserialization
+  * YAML serialization and deserialization (YAML output also keeps the comments from the proto file for better readability)
+  * URL-encoded format serialization and deserialization
+  * (To be considered if there are many users) Thrift binary format serialization and deserialization
+  * Considering support for FlatBuffers
+* Generate scaffolding code for the QiWa RPC framework covering the whole flow: request handling -> deserialization -> callback invocation -> response serialization
+* Generate code for multiple programming languages:
   - golang
   - csharp
 
-## 性能优势
+## Performance Advantages
 
-使用了如下的方法做到了高性能的序列化/反序列化。
+High-performance serialization/deserialization is achieved with the following techniques.
 
-* 完全的编译期决定解析流程，避免了在运行期使用反射等功能
-  - 在代码生成阶段，直接把 tag 和数据类型生成到解析代码中，无任何反射的开销。编译期决定了大多数事情，反序列化会精准的逐个读出 tag，并精准的放到确定的字段。
-  - 编译期计算：如果某种计算可以在编译期就决定下来，则直接计算成常量放在生成好的代码中
-* 分为读对象和写对象，针对读写场景采用了多种优化手段
-  - 读对象负责反序列化
-  - 写对象负责序列化
-* JSON 格式
-  - 对于 JSON 序列化
-    - 往一个 buffer 中直接追加字符串 (容易做到较好的性能)
-  - 对于 JSON 反序列化
-    - 使用 JSON 的流式解析库，避免了 DOM 模式的 JSON 解析
-      - golang 中使用了：https://github.com/valyala/fastjson
-      - csharp 中使用了：`System.Text.Json.Utf8JsonReader`
-   - json key 的判断使用 switch-case，编译器会为多个常量字符串生成比 hash 查找更快的方法(eg: perfect hash )
-* protobuf 格式
-  - 序列化：逐个 tag 追加到一个 buffer 中
-  - 反序列化：通过 switch-case 来判断 tag，(部分情况)编译器会编译为 jump-table
-* 内存：
-  * 重用友好：每个类型都提供 Reset() 方法，便于放到内存池中重用。业务中引入内存池后，可以有效减少 GC 和内存分配。
-  * 对于数据序列化：做到 0 内存分配：只需要不断把各个字段追加到目标缓冲区即可
-  * 对于数据反序列化：
-    * Golang: 对 string 类型进行了 arena 模式的拷贝。(这里的拷贝无法省略，否则引用字符串会因为原始缓冲区失效而发生问题)
-* 代码中大量使用了 switch-case 生成 jump table，以及循环展开的技术
-  - 避免了分支预测失效
-  - 天然内联，顺序执行的长函数对 CPU 的流水线更友好
-  - PGO 友好：PGO 场景下，自动调整语句块能够提升性能
+* The parsing flow is fully decided at compile time, avoiding runtime reflection and similar features
+  - During code generation, tags and data types are emitted directly into the parsing code, with no reflection overhead at all. Most decisions are made at compile time: deserialization reads each tag precisely and stores it into a known field.
+  - Compile-time computation: if something can be computed at compile time, it is emitted as a constant in the generated code
+* Separate read objects and write objects, with different optimizations for read and write scenarios
+  - Read objects are responsible for deserialization
+  - Write objects are responsible for serialization
+* JSON format
+  - JSON serialization
+    - Strings are appended directly to a buffer (which makes good performance easy to achieve)
+  - JSON deserialization
+    - A streaming JSON parser is used, avoiding DOM-style JSON parsing
+      - Go uses: https://github.com/valyala/fastjson
+      - C# uses: `System.Text.Json.Utf8JsonReader`
+   - JSON keys are matched with switch-case; for many constant strings the compiler generates something faster than hash lookup (e.g. perfect hashing)
+* Protobuf format
+  - Serialization: tags are appended to a buffer one by one
+  - Deserialization: tags are dispatched via switch-case, which the compiler (in some cases) turns into a jump table
+* Memory:
+  * Reuse-friendly: every type provides a `Reset()` method so it can be placed into an object pool for reuse. With an object pool in your business code, GC pressure and memory allocations are significantly reduced.
+  * Serialization achieves zero allocations: fields are simply appended to the destination buffer
+  * Deserialization:
+    * Golang: strings are copied using an arena pattern. (This copy cannot be skipped; otherwise referenced strings would break once the original buffer becomes invalid)
+* The generated code makes heavy use of switch-case (producing jump tables) and loop unrolling
+  - Avoids branch mispredictions
+  - Naturally inlined; long, sequentially executed functions are friendlier to the CPU pipeline
+  - PGO-friendly: under PGO, automatic block layout adjustments can further improve performance
 
-## 已实现的功能
-* Proto 文件解析
-  * 支持基本的 proto 语法，但是部分容易引起歧义的、性能不友好的、鸡肋的特性不会支持
-* Proto 语法的扩展
-  * 以注释的形式，支持扩展的语法。具体定义请看: [./doc/Extensions.md](./doc/Extensions.md)
-    * 扩展语法的例子如下
-    * `// @method=GET/POST` 声明某个 service 的 method 对 http method 的支持
-    * `// @jsonName=xx` 声明 message 中的某个 field 对应的 JSON key 名字是什么
-* Message 的代码生成
-  * 每个 message 会生成用于读和用于写的两个类型
-    * ReadonlyXX: 提供数据反序列化的方法，以只读的形式访问数据
-    * XX: 用于序列化前的数据填充，与传统的 protoc 生成的类型相似。提供了数据序列化的方法
-  * 只读类型，提供了如下方法：
-    * FromProtobuf(): 输入一段 buffer，对数据进行 protobuf 二进制反序列化
-    * FromJSON(): 输入一段 buffer，对数据进行 JSON 文本的反序列化
-    * Clone():  把 Readonly 类型复制为可写的类型
-    * Reset(): 清空成员，便于这个类型放到内存池中供下次重用
-  * 普通类型，提供了如下方法：
-    * ToProtobuf(): 提供写缓冲区，把各个字段以 protobuf 二进制格式序列化到缓冲区中
-    * ToJSON(): 提供写缓冲区，把各个字段以 JSON 文本格式序列化到缓冲区中
-    * Reset(): 清空成员，便于这个类型放到内存池中供下次重用
-* 开发语言支持：
+## Implemented Features
+* Proto file parsing
+  * Supports basic proto syntax, but some features that are ambiguous, performance-unfriendly, or of little value will not be supported
+* Proto syntax extensions
+  * Extended syntax is supported in the form of comments. See the definitions in: [./doc/Extensions.md](./doc/Extensions.md)
+    * Examples of extended syntax:
+    * `// @method=GET/POST` declares which HTTP methods a service method supports
+    * `// @jsonName=xx` declares the JSON key name of a field in a message
+* Message code generation
+  * Each message generates two types: one for reading and one for writing
+    * ReadonlyXX: provides deserialization methods and read-only access to the data
+    * XX: used to fill in data before serialization, similar to the types generated by the traditional protoc. Provides serialization methods
+  * The read-only type provides the following methods:
+    * FromProtobuf(): takes a buffer and deserializes it from protobuf binary format
+    * FromJSON(): takes a buffer and deserializes it from JSON text
+    * Clone(): copies the Readonly type into a writable type
+    * Reset(): clears the members so the object can be put into a pool for later reuse
+  * The regular type provides the following methods:
+    * ToProtobuf(): given a write buffer, serializes all fields into it in protobuf binary format
+    * ToJSON(): given a write buffer, serializes all fields into it as JSON text
+    * Reset(): clears the members so the object can be put into a pool for later reuse
+* Language support:
   * golang
-    - 反序列化阶段，保持了对原始缓冲区的引用。因此解析 string 和 bytes 类型不会导致内存分配。
-      - 如果输入 buffer 可能被覆盖，则可以使用 `FromProtobufWithCopy()` 和 `FromJSONWithCopy()` 代替。这两个方法会把输入缓冲区复制到类型内部。
-    - 如果想根据读对象来修改并重新序列化，提供了 `Clone()` 方法来把读对象的各个成员复制到写对象。写对象中使用了 arena 内存分配技巧，避免了分配大量的小对象。
-    - 重用对象的情况下：`FromProtobuf()`, `FromJSON()`, `ToProtobuf()`, `ToJSON()` 等方法在运行期间零内存分配  
-    - 支持生成每个类型对应的 test 和 benchmark 代码
+    - During deserialization, references to the original buffer are kept, so parsing `string` and `bytes` fields causes no memory allocation.
+      - If the input buffer may be overwritten, use `FromProtobufWithCopy()` and `FromJSONWithCopy()` instead. These methods copy the input buffer into the object.
+    - If you want to modify a read object and re-serialize it, use `Clone()` to copy the read object's members into a write object. The write object uses an arena allocation technique to avoid allocating many small objects.
+    - When objects are reused, `FromProtobuf()`, `FromJSON()`, `ToProtobuf()`, `ToJSON()` and similar methods perform zero allocations at runtime
+    - Can generate test and benchmark code for every type
   * csharp
-    - 尽可能减少 utf-8 到 utf-16 的转换
-    - 尽可能减少发生 throw exception, 例如使用 TryParse() 代替 Parse()
-    - 支持生成每个类型对应的 test 和 benchmark 代码
-    - 使用值类型，便于利用栈空间来减少分配
-* 其他:
-  * 优化 struct 中的成员布局，GC 扫描友好，且节约内存
+    - Minimizes UTF-8 to UTF-16 conversions
+    - Minimizes thrown exceptions, e.g. by using `TryParse()` instead of `Parse()`
+    - Can generate test and benchmark code for every type
+    - Uses value types to take advantage of stack space and reduce allocations
+* Others:
+  * Optimized struct member layout: GC-scan friendly and memory efficient
 
-更多已开发的功能列表，请看：[TODO](./doc/TODO.md)
+For more implemented features, see: [TODO](./doc/TODO.md)
 
-### Benchmark 数据
+### Benchmark Data
 
 #### golang
 
@@ -131,7 +130,7 @@
   <td>577.07 MB/s<br>0 allocs/op<br>2487367 times/s</td>
 </tr>
 <tr>
-  <td rowspan=2>JSON<br/>(对比 encoding/json)</td>
+  <td rowspan=2>JSON<br/>(vs encoding/json)</td>
   <td>encode</td>
   <td><span style="color:red">+948.4%</span></td>
   <td><span style="color:red">+647.1%</span></td>
@@ -146,7 +145,7 @@
   <td><span style="color:red">+231.9%</span></td>
 </tr>
 <tr>
-  <td rowspan=2>JSON<br/>(对比 encoding/json/v2)</td>
+  <td rowspan=2>JSON<br/>(vs encoding/json/v2)</td>
   <td>encode</td>
   <td><span style="color:red">+342.9%</span></td>
   <td><span style="color:red">+707.1%</span></td>
@@ -161,7 +160,7 @@
   <td><span style="color:red">+173.4%</span></td>
 </tr>
 <tr>
-  <td rowspan=2>JSON<br/>(对比 bytedance/sonic)</td>
+  <td rowspan=2>JSON<br/>(vs bytedance/sonic)</td>
   <td>encode</td>
   <td><span style="color:red">+58.7%</span></td>
   <td><span style="color:red">+158.2%</span></td>
@@ -201,7 +200,7 @@
   <td> 232 bytes json<br/>(Value type only)</td>
 </tr>
 <tr>
-  <td rowspan=2>JSON<br/>(对比 StdLib)</td>
+  <td rowspan=2>JSON<br/>(vs StdLib)</td>
   <td>encode</td>
   <td><span style="color:red">+9.07%</span></td>
   <td><span style="color:red">+26.72%</span></td>
@@ -212,7 +211,7 @@
   <td><span style="color:red">+18.53%</span></td>
 </tr>
 <tr>
-  <td rowspan=2>Protobuf<br/>(对比Grpc.Tools)</td>
+  <td rowspan=2>Protobuf<br/>(vs Grpc.Tools)</td>
   <td>encode</td>
   <td><span style="color:red">+57.30%</span></td>
   <td><span style="color:red">+31.46%</span></td>
@@ -226,23 +225,23 @@
 
 See: [doc/Performance](./doc/Performance.md)
 
-## How to use, 命令行说明
+## How to Use (Command Line)
 
-* 安装
+* Installation
   - `go install github.com/ahfuzhang/BaoHuLu/cmd/hulu@v0.14.2`
 
-## 统一生成命令
+## Unified Generation Command
 
 ```sh
 hulu -src=examples/DemoServer/proto/Demo.proto -template.dir=builtin:golang -out=build/generated/golang
 hulu -src=examples/DemoServer/proto/Demo.proto -template.dir=builtin:csharp -out=build/generated/csharp
 ```
 
-只有三个必填参数：输入 proto、模板包、输出目录。两种语言使用同一套参数；
-没有 `generate/check/tu/xi` 子命令，每次生成前自动校验。
-`-template.dir` 也接受外部模板目录，新增模板包不需要修改或重新编译核心。
+There are only three required parameters: the input proto, the template bundle, and the output directory. Both languages use the same set of parameters.
+There are no `generate/check/tu/xi` subcommands; validation runs automatically before every generation.
+`-template.dir` also accepts an external template directory, so adding a new template bundle requires no changes to, or rebuild of, the core.
 
-在 proto 的 `syntax` 之前声明生成开关：
+Declare generation switches before `syntax` in the proto file:
 
 ```protobuf
 // @gen_test_code=on
@@ -251,60 +250,59 @@ hulu -src=examples/DemoServer/proto/Demo.proto -template.dir=builtin:csharp -out
 syntax = "proto3";
 ```
 
-默认分别为 `off/off/on`。项目文件包括 Go 的 `go.mod`、C# 的 `.csproj`。
-没有 `-with.*`、`-dry-run`、`-types.manifest` 或语言专属参数。
-`hulu --help` 显示完整参数与迁移提示。
+The defaults are `off/off/on` respectively. Project files include Go's `go.mod` and C#'s `.csproj`.
+There are no `-with.*`, `-dry-run`, `-types.manifest` or language-specific parameters.
+`hulu --help` shows the full list of parameters and migration hints.
 
-首次迁移请使用新输出目录。输出目录只包含生成的代码和项目文件，没有额外的清单文件。
-带 `Code generated by ... DO NOT EDIT.` 文件头的产物每次都会被覆盖，请勿手改；
-没有该文件头的同名手写文件会拒绝覆盖；已存在的项目文件保留不动。
-生成器不删除旧产物：删除 message 或关闭开关后，请手工清理对应文件。
+For your first migration, please use a new output directory. The output directory contains only generated code and project files, with no extra manifest files.
+Artifacts carrying the `Code generated by ... DO NOT EDIT.` header are overwritten on every run, so do not edit them by hand;
+a hand-written file with the same name but without that header will not be overwritten (generation refuses); existing project files are left untouched.
+The generator never deletes old artifacts: after removing a message or turning off a switch, please clean up the corresponding files manually.
 
-- `make test`：核心、解析、运行库和模板集成测试。
-- `make gen`：使用 `test/integration/testdata/AllTypes.proto` 生成两种语言的完整测试与 benchmark。
-- `make generated-build`：编译这些独立 Go/.NET 项目，不执行已知存在历史失败的全部生成测试。
-- [模板协议与架构](doc/TemplateBundles.md)
-- [迁移及恢复指南](doc/Migration.md)
-- [本次验证结果与未完成项](doc/GenerationValidation.md)
-- [QiWa RPC 兼容包限制](templates/csharp/QiWa.rpc/README.md)：尚未通过 D16 正文适配审核，不能声称已可编译。
-
-
-
-## 明确不支持的功能
-
-* proto 文件解析：
-  * 仅支持 proto3 单文件；required、optional、oneof、group、extensions、extend、stream，以及 message/service 内的 option 会报错。
-  * 支持文件 options（如 go_package、csharp_namespace）和 enum allow_alias；import 仅保留并警告，不做多文件解析。
-  * 为了避免工具太复杂，一些经典的外部语法扩展先 **不支持** (暂不支持通过 import 导入其他 proto 文件)
-    * Google 定义的扩展数据类型
-    * 我最喜欢的 gogo proto 中的各种 extension
+- `make test`: core, parser, runtime library and template integration tests.
+- `make gen`: generates full tests and benchmarks for both languages from `test/integration/testdata/AllTypes.proto`.
+- `make generated-build`: compiles these standalone Go/.NET projects, without running the full generated test suite (which has known historical failures).
+- [Template protocol and architecture](doc/TemplateBundles.md)
+- [Migration and recovery guide](doc/Migration.md)
+- [Validation results and outstanding items](doc/GenerationValidation.md)
+- [QiWa RPC compatibility bundle limitations](templates/csharp/QiWa.rpc/README.md): it has not yet passed the D16 body-adaptation review and must not be claimed to compile.
 
 
-## 开发中的功能
 
-* Serivce 代码生成
-  * 短期：仅针对 QiWa 项目生成 RPC 相关的代码
-  * 后期：使用者可以自己以 golang template 的语法提供模板，然后生成代码。
-  * 暂不支持 stream 关键字
-* 开发语言支持：
-  * 使用者可以自己以 golang template 的语法提供模板，然后生成代码。
+## Explicitly Unsupported Features
 
-### 远期目标
-* 支持 thrift 二进制格式
-* 支持 FlatBuffers 二进制格式
+* Proto file parsing:
+  * Only single-file proto3 is supported; required, optional, oneof, group, extensions, extend, stream, and options inside message/service produce errors.
+  * File options (such as go_package, csharp_namespace) and enum allow_alias are supported; import statements are kept with a warning, and multi-file parsing is not performed.
+  * To keep the tool from becoming too complex, some classic external syntax extensions are **not supported** for now (importing other proto files via import is not supported yet)
+    * Google's well-known extension data types
+    * The various extensions from gogo proto, my personal favorite
+
+## Features in Development
+
+* Service code generation
+  * Short term: generate RPC-related code for the QiWa project only
+  * Later: users can provide their own templates in Go template syntax to generate code.
+  * The stream keyword is not supported yet
+* Language support:
+  * Users can provide their own templates in Go template syntax to generate code.
+
+### Long-term Goals
+* Support the Thrift binary format
+* Support the FlatBuffers binary format
 * golang:
-  - 使用 plan9 汇编 + AVX2 来优化
-  - 反序列化场景：对于 map 类型，key 的个数小于一定数量时，使用连续数组来存储 key，顺序查找代替 hash 查找。
-  - 反序列化场景：对于 map 类型，key 超过一定数量后，使用定长的 SwissTable + AVX2 来做 hash 查找
-  - JSON 反序列化场景：优化库 https://github.com/valyala/fastjson  ✅
-* 支持更多编程语言
-* 支持更多扩展语法
+  - Optimize with Plan 9 assembly + AVX2
+  - Deserialization: for map types with fewer keys than a threshold, store keys in a contiguous array and use linear search instead of hash lookup.
+  - Deserialization: for map types with more keys than the threshold, use a fixed-size SwissTable + AVX2 for hash lookup
+  - JSON deserialization: optimize the library https://github.com/valyala/fastjson  ✅
+* Support more programming languages
+* Support more extended syntax
 
-See: [TODO 及其完成的情况](./doc/TODO.md)
+See: [TODO list and completion status](./doc/TODO.md)
 
-## AI 使用声明
+## AI Usage Statement
 
-本项目大多数代码由 AI 生成。
+Most of the code in this project is generated by AI.
 
 
 ## License

@@ -1,28 +1,29 @@
+English | [中文](./Particular_Case_cn.md)
 
-# particular case 特例
 
-本文档讲述某些与其他 proto 代码生成工具不同的部分。
+# Particular cases
 
-## bool 类型的 map key
+This document describes the areas where BaoHuLu behaves differently from other proto code generators.
 
-JSON 标准中，并不允许 bool 类型为 key.
-但是 protobuf 是允许的： `map<bool, string>`
+## Map keys of type bool
 
-* 为此：当 proto 文件中出现 bool 类型的 key 时：
-  - 序列化：变成字符串为 key 的 map，key 的名字分别是 "true" 和 "false"
-  - 反序列化：如果 key 是 "true"，则反序列化为 mapName[true] = xx，否则放到 mapName[false] = xx
+The JSON standard does not allow bool values as object keys.
+Protobuf, however, does allow them: `map<bool, string>`
 
-## bytes 类型
-当 proto 文件中出现 bytes 类型，json 中并没有对应的类型。
+* Therefore, when a proto file contains a map with bool keys:
+  - Serialization: it becomes a map with string keys, named "true" and "false"
+  - Deserialization: if the key is "true", it is deserialized as mapName[true] = xx; otherwise it goes to mapName[false] = xx
 
-* 因此：
-  - 序列化：会把 bytes 类型序列化为 base64 string
-  - 反序列化：把 base64 string 解码为 byte[] 数组
+## The bytes type
+When a proto file contains a bytes field, there is no corresponding type in JSON.
 
-## 浮点数特殊处理
+* Therefore:
+  - Serialization: bytes fields are serialized as a base64 string
+  - Deserialization: the base64 string is decoded into a byte[] array
 
-当一个浮点数正好等于取整后的值时，按照整形处理：
+## Special handling of floating-point numbers
 
-例如：
+When a floating-point number is exactly equal to its integer-truncated value, it is treated as an integer:
+
+For example:
 `float64(5.0)==float64(int64(5))`
-

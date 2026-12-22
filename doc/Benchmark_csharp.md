@@ -1,3 +1,5 @@
+English | [中文](./Benchmark_csharp_cn.md)
+
 
 ## macos + arm64
 
@@ -22,7 +24,7 @@ Apple M2, 1 CPU, 8 logical and 8 physical cores
 | System.Text.Json.Deserialize |  88.52 us | 1.732 us | 3.500 us |  0.66 |    0.03 |    1 | 263.1 | 20.0195 | 6.7139 | 163.64 KB |        0.84 |
 | BaoHuLu.FromJSON             | 135.10 us | 2.645 us | 4.118 us |  1.00 |    0.04 |    2 | 172.4 | 23.6816 | 3.9063 | 195.31 KB |        1.00 |
 
-04-17 20:45 优化后
+04-17 20:45 After optimization
 
 | Method                       | Mean     | Error    | StdDev   | Ratio | RatioSD | Rank | MB/s  | Gen0    | Gen1   | Allocated | Alloc Ratio |
 |----------------------------- |---------:|---------:|---------:|------:|--------:|-----:|------:|--------:|-------:|----------:|------------:|
@@ -44,7 +46,7 @@ Apple M2, 1 CPU, 8 logical and 8 physical cores
 | Grpc.Tools.ParseFrom | 56.30 us | 1.094 us | 1.497 us |  0.63 |    0.02 |    1 | 421.8 | 24.9023 | 8.2397 | 203.92 KB |        1.04 |
 | BaoHuLu.FromProtobuf | 89.93 us | 1.168 us | 0.912 us |  1.00 |    0.01 |    2 | 264.0 | 23.8037 | 4.1504 | 195.31 KB |        1.00 |
 
-04-17 20:45 优化后
+04-17 20:45 After optimization
 
 | Method               | Mean     | Error    | StdDev   | Ratio | RatioSD | Rank | MB/s  | Gen0    | Gen1   | Allocated | Alloc Ratio |
 |--------------------- |---------:|---------:|---------:|------:|--------:|-----:|------:|--------:|-------:|----------:|------------:|

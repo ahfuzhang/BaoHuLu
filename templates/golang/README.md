@@ -23,4 +23,4 @@ compare 还要求 `-tags=with.compare`，时长由 `benchmark_seconds` 控制。
 YAML 私有注释常量仍沿用行号命名，多 proto 共包的常量消歧尚待 D16 审核。
 普通测试保留旧版的 229 pass / 11 fail，不能把迁移等价说成全部历史 bug 已修复。
 
-完整协议见 [TemplateBundles](../../doc/TemplateBundles.md)，验证记录见 [GenerationValidation](../../doc/GenerationValidation.md)。
+完整协议见 [TemplateBundles](../../doc/TemplateBundles_cn.md)，验证记录见 [GenerationValidation](../../doc/GenerationValidation_cn.md)。

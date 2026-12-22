@@ -1,41 +1,43 @@
-# 测试用 proto 的类型覆盖情况
+English | [中文](./not_support_cn.md)
 
-本文档分析 `test/integration/testdata/AllTypes.proto` 是否覆盖了所有 protobuf 类型，并列出尚未覆盖的部分。
+# Type Coverage of the Test Protos
 
-**结论：没有穷举。** 15 种标量类型都有了，但还缺不少字段形态和语法特性。
+This document analyzes whether `test/integration/testdata/AllTypes.proto` covers all protobuf types, and lists the parts that are not yet covered.
 
-## AllTypes.proto 已覆盖的
+**Conclusion: coverage is not exhaustive.** All 15 scalar types are present, but quite a few field shapes and syntax features are still missing.
 
-- **15 种标量全部覆盖**：double、float、int32、int64、uint32、uint64、sint32、sint64、fixed32、fixed64、sfixed32、sfixed64、bool、string、bytes。
-- **enum 和 message 字段**，包括递归定义 `AllTypes next`。
-- **map key**：除 bool 外，所有合法的 key 类型都有。`map<bool, int32>` 被注释掉了（会导致 sonic 库反序列化失败）。
-- **map value**：int32、bytes、enum、message。
-- **最大字段号**：536870911（tag 编码后占 5 字节）。
-- **`@AsMap` / `@AsArray` 包装类型**：MapType、ArrayType。
+## What AllTypes.proto covers
 
-## AllTypes.proto 缺的（同目录的其他 proto 已补上一部分）
+- **All 15 scalar types**: double, float, int32, int64, uint32, uint64, sint32, sint64, fixed32, fixed64, sfixed32, sfixed64, bool, string, bytes.
+- **enum and message fields**, including the recursive definition `AllTypes next`.
+- **map keys**: every legal key type except bool. `map<bool, int32>` is commented out (it causes deserialization to fail in the sonic library).
+- **map values**: int32, bytes, enum, message.
+- **Maximum field number**: 536870911 (the encoded tag takes 5 bytes).
+- **`@AsMap` / `@AsArray` wrapper types**: MapType, ArrayType.
 
-| 缺失项 | 有没有在别的文件覆盖 |
+## What AllTypes.proto is missing (partly filled in by other protos in the same directory)
+
+| Missing item | Covered in another file? |
 |---|---|
-| `repeated` 只有 int32 和 string，缺 double/float/sint/fixed/bool/bytes 这些 packed 编码的情况 | `Symmetry.proto` 的 `Lists` 覆盖了全部 15 种 |
+| `repeated` only has int32 and string; the packed-encoding cases for double/float/sint/fixed/bool/bytes are missing | `Lists` in `Symmetry.proto` covers all 15 |
 | `repeated` enum | `RepeatedEnum.proto` |
-| map value 缺 double/float/int64/bool/string 等标量 | `Symmetry.proto` 的 `Maps` |
-| `map<bool, ...>` | `Symmetry.proto` 的 `by_bool` |
-| 空 message | `Shapes.proto` 的 `Empty {}` |
+| map values lack scalars such as double/float/int64/bool/string | `Maps` in `Symmetry.proto` |
+| `map<bool, ...>` | `by_bool` in `Symmetry.proto` |
+| Empty message | `Empty {}` in `Shapes.proto` |
 
-## 所有测试 proto 都没覆盖的
+## Not covered by any test proto
 
-1. **`oneof`**：编码、JSON 和代码生成都要特殊处理，是最重要的缺口。
-2. **proto3 `optional`**：显式 presence，需要区分「零值」和「未设置」。
-3. **Well-known types**：`google.protobuf.Timestamp`、`Duration`、`Any`、`Struct`、`Value`、`ListValue`、`Empty`、`FieldMask`，以及 wrappers（`Int32Value` 等）。它们的 JSON 映射是特殊格式，比如 Timestamp 会序列化成 RFC3339 字符串。
-4. **嵌套定义**：在 message 内部定义 message 或 enum，会影响生成的类型名，比如 `Outer.Inner`。
-5. **enum 的特殊情况**：`option allow_alias = true`、负数枚举值，以及收到未知枚举值时的行为。
-6. **字段选项**：`[packed = false]`、`[json_name = "..."]`、`[deprecated = true]`。目前只用了注释形式的 `@deprecated`。
-7. **`reserved`**：保留的字段号和字段名。
-8. **跨文件 `import`**：引用其他 package 的类型。
-9. **流式 RPC**：只有一元 RPC，没有 client、server 或 bidi streaming。
-10. **proto2 / editions 特性**：`required`、`default`、group、extensions。如果项目只支持 proto3，可以不管。
+1. **`oneof`**: encoding, JSON, and code generation all need special handling; this is the most important gap.
+2. **proto3 `optional`**: explicit presence, which requires distinguishing between "zero value" and "not set".
+3. **Well-known types**: `google.protobuf.Timestamp`, `Duration`, `Any`, `Struct`, `Value`, `ListValue`, `Empty`, `FieldMask`, plus the wrappers (`Int32Value`, etc.). Their JSON mappings use special formats; for example, Timestamp is serialized as an RFC3339 string.
+4. **Nested definitions**: defining a message or enum inside a message affects the generated type name, e.g. `Outer.Inner`.
+5. **enum edge cases**: `option allow_alias = true`, negative enum values, and the behavior when an unknown enum value is received.
+6. **Field options**: `[packed = false]`, `[json_name = "..."]`, `[deprecated = true]`. Currently only the comment form `@deprecated` is used.
+7. **`reserved`**: reserved field numbers and field names.
+8. **Cross-file `import`**: referencing types from other packages.
+9. **Streaming RPC**: only unary RPCs exist; there is no client, server, or bidi streaming.
+10. **proto2 / editions features**: `required`, `default`, groups, extensions. These can be ignored if the project only supports proto3.
 
-## 建议
+## Recommendations
 
-如果目标是覆盖 proto3 的全部语义，建议先补 **oneof、optional、嵌套定义、well-known types** 这四项，它们最容易暴露代码生成和 JSON 兼容性的问题。
+If the goal is to cover all of proto3's semantics, it is recommended to first add **oneof, optional, nested definitions, and well-known types**. These four are the most likely to expose problems in code generation and JSON compatibility.

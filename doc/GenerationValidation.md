@@ -1,54 +1,56 @@
-# 架构迁移验证（2026-10-12）
+English | [中文](./GenerationValidation_cn.md)
 
-## 状态与基线
+# Architecture Migration Validation (2026-10-12)
 
-**数据生成主线已迁移；整份计划尚未完成。** RPC 通用 handler 的必要正文变化仍待单独 review；旧 codec 的失败不混入本次机械拆分修复。
+## Status and Baseline
 
-实施前工作区 HEAD 为 `5ddaa30`。旧工具单独构建，旧/新产物分别放入临时独立目录，不复用仓库 build/。使用 macOS arm64 / Apple M5、Go 1.27.0、.NET SDK 10.0.101；项目目标沿用 go 1.23 / net10.0。跨机器和 linux/amd64 未在本轮测量。
+**The main data-generation path has been migrated; the plan as a whole is not yet complete.** The necessary body changes to the general RPC handler still await a separate review; failures in the old codec are not mixed into the fixes for this mechanical split.
 
-原仓库只有 Demo.proto，其中包含 AllTypes、ValueTypes、map/repeated/递归/枚举/大 tag/AsMap/AsArray/YAML/URL。`test/integration/testdata/AllTypes.proto` 是它的固定副本，文件头新增三个生成开关；比较源码注释常量时旧工具也使用同一副本，避免行号差异。
+The workspace HEAD before implementation was `5ddaa30`. The old tool was built separately, and old/new outputs were placed in separate temporary directories without reusing the repository's build/. Environment: macOS arm64 / Apple M5, Go 1.27.0, .NET SDK 10.0.101; project targets remain go 1.23 / net10.0. Cross-machine and linux/amd64 were not measured in this round.
 
-## 已执行结果
+The original repository only had Demo.proto, which contains AllTypes, ValueTypes, map/repeated/recursion/enums/large tags/AsMap/AsArray/YAML/URL. `test/integration/testdata/AllTypes.proto` is a pinned copy of it with three generation switches added to the file header; when comparing source comment constants, the old tool also uses the same copy to avoid line-number differences.
 
-| 验证 | 结果 |
+## Results
+
+| Validation | Result |
 | --- | --- |
-| 核心/CLI/解析/模板生成测试 | 通过；含严格配置、路径冲突、人工改动保护、恢复、前向引用、统一 service/RPC 上下文 |
-| 静态检查与并发检查 | go vet、CLI/core/parser 的 race、git diff --check 通过 |
-| 16 种开关组合 | 两种语言各 8 种组合生成通过；project=on 的组合真实编译，含 test-only / bench-only |
-| 资源来源 | 内置/外部输出逐字节等价；仓库外执行内置 Go、C#、RPC 包成功 |
-| 最低 Go 工具链 | Go 1.23.12 仓库测试及 AllTypes 普通生成模块编译通过；不要求 jsonv2 |
-| AllTypes Go 独立模块编译 | 通过；普通与 jsonv2 benchmark 文件可编译 |
-| AllTypes Go 全部生成测试 | 迁移时 229 pass / 11 fail，与旧版失败集合一致；2026-12-16 修正测试模板并新增逐字段往返测试后 337 pass / 0 fail（含子测试） |
-| AllTypes C# 主/测试/benchmark 项目 | 均 build 成功；GrpcGen 项目成功 |
-| AllTypes C# 全部生成测试 | 迁移时 158 pass / 3 fail，与旧版失败集合一致；2026-12-16 新增 repeated 空 message 测试后 159 pass / 3 fail，失败集合不变 |
-| Go 类型与函数 AST | 迁移时旧/新全部非测试类型、函数及方法正文一致（不仅是公开签名）；2026-12-16 起有意删除 `ToProtobufVT` / `marshalToSizedBufferVT` 并调整 `ToProtobuf`，且为保证编解码对称修正了多处 codec（protobuf、Clone、YAML、URL Values、JSON，详见 CHANGE_LOG），再次对比会报告这些差异 |
-| C# 类型成员与方法语法 token | 迁移时 372 项一致；忽略文件边界、空白、注释和 using 排列。2026-12-16 起含 repeated message 的 `ProtobufSize` 有意修正，再次对比会报告该差异 |
-| C# 新旧 JSON/Protobuf 双向互验 | AllTypes 有界递归、单条 map entry、scalar/enum/bytes/repeated 向量通过 |
-| Google.Protobuf 独立 oracle | 新编码→官方解析/重编码→新解码通过 |
-| Go/C# 共享 AllTypes 向量 | 双向 JSON/Protobuf、Google.Protobuf 重编码、Clone/Reset 通过；无符号高区间的历史缺陷单列 |
-| 生命周期 | Clone 后 Reset 原 reader 并覆盖原二进制，副本不变；原生成测试继续覆盖其他复用场景 |
-| Shapes 小型 fixture | 前向引用、map/repeated、递归、空类型跳过、decimal；Go 编译与 C# build 通过。2026-12-16 修正测试模板后，开启 `@gen_test_code` 的 Go / C# 生成测试也全部通过 |
-| RPC 兼容模板 | 统一引擎可生成；未宣称可编译或通用业务适配已完成 |
+| Core/CLI/parser/template generation tests | Pass; includes strict configuration, path conflicts, protection of manual edits, recovery, forward references, unified service/RPC context |
+| Static analysis and concurrency checks | go vet, race for CLI/core/parser, git diff --check pass |
+| 16 switch combinations | 8 combinations per language generate successfully; combinations with project=on are actually compiled, including test-only / bench-only |
+| Resource sources | Built-in/external outputs are byte-for-byte identical; running the built-in Go, C# and RPC bundles from outside the repository succeeds |
+| Minimum Go toolchain | Go 1.23.12 repository tests and AllTypes plain generated module compile successfully; jsonv2 not required |
+| AllTypes Go standalone module compilation | Pass; both plain and jsonv2 benchmark files compile |
+| All AllTypes Go generated tests | At migration time 229 pass / 11 fail, the same failure set as the old version; on 2026-12-16, after fixing the test template and adding per-field round-trip tests, 337 pass / 0 fail (including subtests) |
+| AllTypes C# main/test/benchmark projects | All build successfully; the GrpcGen project succeeds |
+| All AllTypes C# generated tests | At migration time 158 pass / 3 fail, the same failure set as the old version; on 2026-12-16, after adding a repeated empty-message test, 159 pass / 3 fail, failure set unchanged |
+| Go type and function AST | At migration time all old/new non-test types, functions and method bodies were identical (not just public signatures); since 2026-12-16 `ToProtobufVT` / `marshalToSizedBufferVT` were intentionally removed and `ToProtobuf` adjusted, and several codecs were fixed to make encoding/decoding symmetric (protobuf, Clone, YAML, URL Values, JSON; see CHANGE_LOG), so a new comparison will report these differences |
+| C# type member and method syntax tokens | At migration time 372 items identical, ignoring file boundaries, whitespace, comments and using ordering. Since 2026-12-16 `ProtobufSize` for types containing repeated message was intentionally fixed, so a new comparison will report that difference |
+| C# old/new JSON/Protobuf bidirectional cross-validation | AllTypes bounded recursion, single map entry, scalar/enum/bytes/repeated vectors pass |
+| Google.Protobuf independent oracle | New encode → official parse/re-encode → new decode passes |
+| Go/C# shared AllTypes vectors | Bidirectional JSON/Protobuf, Google.Protobuf re-encoding, Clone/Reset pass; historical defect in the unsigned high range listed separately |
+| Lifetimes | After Clone, resetting the original reader and overwriting the original binary leaves the copy unchanged; the original generated tests continue to cover other reuse scenarios |
+| Shapes small fixture | Forward references, map/repeated, recursion, skipping empty types, decimal; Go compilation and C# build pass. After the test template fix on 2026-12-16, the Go / C# generated tests with `@gen_test_code` enabled also all pass |
+| RPC compatibility template | Generates with the unified engine; no claim that it compiles or that general business adaptation is complete |
 
-互验向量不包含 null map value 和显式空递归 Wrapper：旧实现通过 protobuf 往返会归一化为默认/缺省 message，不能要求它保留对象存在性。这不是此次迁移新增语义。2026-12-16 起 Go 会保留空的递归 message（与 nil 区分），map 中的 nil message 在各格式中统一编码为空 message；C# 仍为旧行为。
+The cross-validation vectors do not include null map values or explicitly empty recursive Wrappers: the old implementation normalizes them to default/absent messages through a protobuf round trip, so it cannot be required to preserve object presence. These are not new semantics introduced by this migration. Since 2026-12-16 Go preserves empty recursive messages (distinguished from nil), and nil messages in maps are uniformly encoded as empty messages across all formats; C# still has the old behavior.
 
-### 保留的历史失败
+### Retained Historical Failures
 
-Go 的 11 个测试是 `TestChildFromJSONScalarTypeError`、`TestAllTypesFromJSONScalarTypeError`、`TestAllTypesFromJSONMsgTypeError`、`TestAllTypesFromJSONMapTypeError`、`TestAllTypesFromJSONArrayTypeError`、`TestValueTypesFromJSONScalarTypeError`、`TestHelloRequestFromJSONMsgTypeError`、`TestHelloResponseFromJSONScalarTypeError`、`TestHelloResponseFromJSONMsgTypeError`、`TestSeriesFromJSONMapTypeError`、`TestSeriesFromJSONArrayTypeError`。这些测试期望 null 报类型错误，而既有实现接受 null。
+The 11 Go tests are `TestChildFromJSONScalarTypeError`, `TestAllTypesFromJSONScalarTypeError`, `TestAllTypesFromJSONMsgTypeError`, `TestAllTypesFromJSONMapTypeError`, `TestAllTypesFromJSONArrayTypeError`, `TestValueTypesFromJSONScalarTypeError`, `TestHelloRequestFromJSONMsgTypeError`, `TestHelloResponseFromJSONScalarTypeError`, `TestHelloResponseFromJSONMsgTypeError`, `TestSeriesFromJSONMapTypeError`, `TestSeriesFromJSONArrayTypeError`. These tests expect null to be reported as a type error, whereas the existing implementation accepts null.
 
-2026-12-16 已修正：v0.15.0 起 Go 的 `FromJSON` 有意把字段值 null 视为字段缺失并保持零值，C# 行为相同，过期的是测试。`message_test.go.tpl` 的这些用例改用真正的错误类型（标量传 `{}`，message/map/repeated 传 `123`），并新增 `Test<Message>FromJSONNullField` 逐字段验证 null 不报错且保持零值。实现未改动；数组元素和 map value 为 null 仍然报错。
+Fixed on 2026-12-16: since v0.15.0 Go's `FromJSON` intentionally treats a null field value as a missing field and keeps the zero value, and C# behaves the same; it was the tests that were outdated. These cases in `message_test.go.tpl` now use genuinely wrong types (`{}` for scalars, `123` for message/map/repeated), and a new `Test<Message>FromJSONNullField` verifies field by field that null does not error and keeps the zero value. The implementation is unchanged; null array elements and null map values still produce errors.
 
-C# 的 3 个测试是 `ArrayTypeTests.FromJSON_InvalidInput_ReturnsError`、`AllTypesTests.YAMLRoundtrip_PreservesAllFields`、`AllTypesTests.YAMLRoundtrip_SpecialStrings_ThirdPartyValidated`。没有删除或跳过这些测试来制造全绿。
+The 3 C# tests are `ArrayTypeTests.FromJSON_InvalidInput_ReturnsError`, `AllTypesTests.YAMLRoundtrip_PreservesAllFields`, `AllTypesTests.YAMLRoundtrip_SpecialStrings_ThirdPartyValidated`. These tests were not deleted or skipped to produce an all-green result.
 
-跨语言新增边界探测另发现旧 C# JSON 缺陷：`uint64` map key / `fixed64` 大于 Int64.MaxValue 时被转为有符号值，`uint32` / `fixed32` 高区间 JSON 解析按 int 而失败。新旧正文及行为一致，protobuf 解码仍正确。runner 显式验证并打印 KNOWN BASELINE LIMITATION，不把这些值列作跨语言 JSON 已支持。普通互通向量仍覆盖全部 scalar、64 位有符号最小值/uint64 最大值、所有 AllTypes map key、枚举、bytes、Unicode/转义、大 tag、有界递归。
+New cross-language boundary probing also uncovered old C# JSON defects: `uint64` map keys / `fixed64` values greater than Int64.MaxValue are converted to signed values, and JSON parsing of the high range of `uint32` / `fixed32` fails because it is parsed as int. Old and new bodies and behavior are identical, and protobuf decoding is still correct. The runner explicitly verifies and prints KNOWN BASELINE LIMITATION, and these values are not listed as supported in cross-language JSON. The regular interop vectors still cover all scalars, the 64-bit signed minimum / uint64 maximum, all AllTypes map keys, enums, bytes, Unicode/escapes, large tags and bounded recursion.
 
-Go 对 64 位整数仅在超出 JSON 安全整数区间时加引号，C# 一律加引号。跨语言比较只对五个已知 64 位整数字段规范化字符串/数字表示；同语言新旧比较保持严格，不放宽一般字符串字段。无符号上界缺陷不通过这种规范化掩盖。
+Go quotes 64-bit integers only when they exceed the JSON safe integer range, while C# always quotes them. Cross-language comparison normalizes the string/number representation only for five known 64-bit integer fields; same-language old/new comparison stays strict and does not relax general string fields. The unsigned upper-bound defect is not masked by this normalization.
 
-## Go 同机性能
+## Go Same-machine Performance
 
-命令筛选 AllTypes/ValueTypes 的 JSON/Protobuf 编解码，`-benchmem -benchtime=1s -count=1`，旧/新交替各运行 5 次，表中为中位数 ns/op。首次 200ms 测量有两个项目超过 5%，复测后全部在建议阈值内；零分配场景仍为零。
+The command filters AllTypes/ValueTypes JSON/Protobuf encode/decode, `-benchmem -benchtime=1s -count=1`, alternating old/new with 5 runs each; the table shows median ns/op. In the first 200ms measurement two items exceeded 5%; after re-measurement all are within the recommended threshold, and zero-allocation scenarios remain zero.
 
-| 场景 | 旧 ns/op | 新 ns/op | 变化 | 旧/新 allocs/op |
+| Scenario | Old ns/op | New ns/op | Change | Old/New allocs/op |
 | --- | ---: | ---: | ---: | ---: |
 | AllTypes ToJSON | 86505 | 84286 | -2.57% | 0 / 0 |
 | AllTypes FromJSON | 231504 | 241167 | +4.17% | 62 / 62 |
@@ -59,22 +61,22 @@ Go 对 64 位整数仅在超出 JSON 安全整数区间时加引号，C# 一律�
 | ValueTypes ToProtobuf | 17.43 | 17.87 | +2.52% | 0 / 0 |
 | ValueTypes FromProtobuf | 31.10 | 31.57 | +1.51% | 0 / 0 |
 
-Go 1.27 超过当前 Sonic 的优化支持范围，工具会退回 encoding/json；两边环境一致，以上选择的是 Generated 与 Protobuf 基准，不把 Sonic 性能用作迁移结论。C# BenchmarkDotNet 迁移时仅完成构建，不声称已有等价的运行性能统计；2026-12-16 修复递归样例栈溢出后，AllTypes.proto 的全部 64 个 benchmark 已用 `--job dry` 实际跑通（只验证可执行，不作为性能数据）。
+Go 1.27 is beyond the range supported by current Sonic optimizations, so the tool falls back to encoding/json; both sides use the same environment, the benchmarks selected above are Generated and Protobuf, and Sonic performance is not used for migration conclusions. At migration time the C# BenchmarkDotNet suite was only built, and no equivalent runtime performance statistics are claimed; on 2026-12-16, after fixing a stack overflow in the recursive sample, all 64 benchmarks of AllTypes.proto were actually run with `--job dry` (only to verify they execute, not as performance data).
 
-## 生成成本（独立于生成代码运行性能）
+## Generation Cost (independent of the runtime performance of the generated code)
 
-同一 AllTypes 输入，test/benchmark/project 全开，旧/新交替各运行 5 次，每次写全新目录、包含进程启动和落盘。初次测量新 Go/C# 中位数为 1222/950 ms；发现按输出重复构模后，新增通用、显式的文件级 memo，并仅在新 partials 中复用只读模型，未修改旧模板区块。复测如下：
+Same AllTypes input, with test/benchmark/project all enabled, alternating old/new with 5 runs each; each run writes a fresh directory and includes process startup and disk writes. The initial measurement gave new Go/C# medians of 1222/950 ms; after discovering that the model was rebuilt for each output, a general, explicit file-level memo was added, and the read-only model is reused only in the new partials, without modifying old template blocks. Re-measurement:
 
-| 目标 | 旧中位数 ms | 新中位数 ms | 旧/新文件数 | 旧/新总字节数 |
+| Target | Old median ms | New median ms | Old/New file count | Old/New total bytes |
 | --- | ---: | ---: | ---: | ---: |
 | Go | 61.52 | 590.16 | 13 / 115 | 527380 / 557719 |
 | C# | 83.26 | 491.76 | 42 / 98 | 656228 / 690216 |
 
-新耗时原始样本 Go 为 929.75/546.19/616.28/590.16/531.95 ms，C# 为 462.79/492.74/475.66/506.63/491.76 ms。文件数/字节数排除 .hulu-* 管理文件；新耗时包含严格 check、模板计算、更多文件及事务持久化，旧版无对应完整保护。**生成端仍显著慢于旧版，不属于“小幅增加”，需进一步 profiling/优化或明确接受；不能拿运行时 ≤5% 的结果掩盖这个差异。** 暂未测量两版产物的可比编译耗时/程序集体积。
+Raw samples for the new timings: Go 929.75/546.19/616.28/590.16/531.95 ms, C# 462.79/492.74/475.66/506.63/491.76 ms. File counts/byte totals exclude .hulu-* management files; the new timings include strict check, template computation, more files and transactional persistence, for which the old version has no equivalent full protection. **Generation is still significantly slower than the old version; this is not a "small increase" and needs further profiling/optimization or explicit acceptance. The ≤5% runtime result must not be used to mask this difference.** Comparable compile times / assembly sizes of the two versions' outputs have not been measured yet.
 
-缓存后额外一次 `/usr/bin/time -p`：Go real/user/sys 为 0.53/0.05/0.04 秒，C# 为 0.42/0.03/0.03 秒。墙钟时间远高于 CPU 时间，说明剩余时间不能全部归因于模板运算；不能为降低数字而取消校验、文件保护或同步写入。
+One additional `/usr/bin/time -p` run after caching: Go real/user/sys 0.53/0.05/0.04 seconds, C# 0.42/0.03/0.03 seconds. Wall-clock time is far higher than CPU time, indicating the remaining time cannot all be attributed to template computation; validation, file protection or synchronous writes must not be removed just to lower the numbers.
 
-## 复现
+## Reproduction
 
 ```sh
 make test
@@ -84,16 +86,16 @@ GOEXPERIMENT=jsonv2 go test ./...
 GOEXPERIMENT=jsonv2 go test -run '^$' -bench 'Benchmark(ToJSON|FromJSON|ToProtobuf|FromProtobuf)_(AllTypes|ValueTypes)(_Generated)?$' -benchmem -benchtime=1s -count=5
 ```
 
-Go 完整生成测试应全部通过；C# 完整生成测试仍会报告上述 3 个历史失败，在仓库根运行：
+The full Go generated tests should all pass; the full C# generated tests still report the 3 historical failures above. Run from the repository root:
 
 ```sh
 dotnet test build/generated/csharp/Tests/AllTypes.Tests.csproj --nologo
 dotnet build build/generated/csharp/Benchmarks/AllTypes.Benchmarks.csproj --nologo
 ```
 
-原基线工具/产物保存在本机 `/tmp/baohulu-migration.x42EWD/`（临时文件非永久依赖）。需要长期重现时从固定旧提交在独立目录构建，不回退当前工作区。
+The original baseline tool/output is stored locally at `/tmp/baohulu-migration.x42EWD/` (temporary files, not a permanent dependency). For long-term reproduction, build from a pinned old commit in a separate directory instead of rolling back the current workspace.
 
-Go AST 对比：设置 `BAOHULU_BASELINE_GO` 与 `BAOHULU_MIGRATED_GO`，运行 `go test ./test/integration -run TestGoBaselineDeclarations -v`。C# 互验：
+Go AST comparison: set `BAOHULU_BASELINE_GO` and `BAOHULU_MIGRATED_GO`, then run `go test ./test/integration -run TestGoBaselineDeclarations -v`. C# cross-validation:
 
 ```sh
 dotnet run --project test/integration/csharp-contract/Contract.csproj \
@@ -101,9 +103,9 @@ dotnet run --project test/integration/csharp-contract/Contract.csproj \
   -- /absolute/old-csharp-from-AllTypes-fixture /absolute/new-csharp
 ```
 
-runner 需要新 AllTypes.dll、旧 Demo.dll、同版 QiWa.Common 和新 benchmark 的 GrpcGen.dll。语法对比的旧源码目录必须由同一 AllTypes.proto 生成。不同 assembly 用 extern alias 隔离。
+The runner needs the new AllTypes.dll, the old Demo.dll, the matching QiWa.Common and the new benchmark's GrpcGen.dll. The old source directory for the syntax comparison must be generated from the same AllTypes.proto. Different assemblies are isolated with extern alias.
 
-共享向量（先运行 `make generated-build`，以下在仓库根执行）：
+Shared vectors (run `make generated-build` first; the following are executed from the repository root):
 
 ```sh
 (cd test/integration/go-contract && go run . write /tmp/hulu-vectors)
@@ -112,16 +114,16 @@ dotnet run --project test/integration/csharp-contract/Contract.csproj \
   -- --vectors /tmp/hulu-vectors
 (cd test/integration/go-contract && go run . verify /tmp/hulu-vectors)
 BAOHULU_BUILD_GENERATED=1 go test ./test/integration -run 'TestCapabilityMatrix|TestBuiltinExternalEquivalence' -v
-# 运行（不只是编译）三个 fixture 生成的 Go 测试；Symmetry.proto 覆盖全部字段形态
+# Run (not just compile) the Go tests generated from the three fixtures; Symmetry.proto covers all field shapes
 BAOHULU_BUILD_GENERATED=1 go test ./test/integration -run TestGoRoundtripFixtures -v
 GOTOOLCHAIN=go1.23.12 go test ./cmd/... ./internal/... ./dependencies/... ./templates/...
 ```
 
-## 仍需完成 / review
+## Remaining Work / Review
 
-1. **RPC D16 例外**：修正不存在的 `req.Clone()`，移除 `rsp.Code/Message` 假设，业务改为独立人工 partial 回调，服务/方法符号消歧，再做真实 QiWa 服务端编译。当前只是兼容生成，不是验收完成。
-2. **Go repeated enum**：旧正文按 message 处理导致不可编译；新模板先明确报错。`RepeatedEnum.proto` 固定该边界，不能把模型解析通过当作 codec 支持完成。
-3. **Go 多 proto YAML**：旧私有注释常量按源行号命名，跨任务可能同名。需要修改常量定义及引用正文；尚未进行这项 D16 适配。
-4. 生成耗时显著增加，虽已通过文件级缓存降低，仍需继续优化或审核接受。完整 C# 性能、linux/amd64/AOT 矩阵、编译耗时/生成程序集体积统计未完成；最低 Go 1.23.12 已验证。
+1. **RPC D16 exception**: fix the nonexistent `req.Clone()`, remove the `rsp.Code/Message` assumption, move business logic into a separate hand-written partial callback, disambiguate service/method symbols, then compile against a real QiWa server. Currently this is only compatibility generation, not completed acceptance.
+2. **Go repeated enum**: the old body treated it as a message, producing uncompilable code; the new template now reports an explicit error first. `RepeatedEnum.proto` pins this boundary; successful model parsing must not be taken as completed codec support.
+3. **Go multi-proto YAML**: the old private comment constants are named by source line number and may collide across runs. The constant definitions and the bodies referencing them need to be changed; this D16 adaptation has not been done yet.
+4. Generation time has increased significantly; although reduced by the file-level cache, it still needs further optimization or review and acceptance. Full C# performance, the linux/amd64/AOT matrix, and compile time / generated assembly size statistics are not done; the minimum Go 1.23.12 has been verified.
 
-以上问题没有藏进新 Go 语言适配器；暂停相关模板正文改变，已授权且独立的核心、数据模板、CLI、测试和文档继续完成。
+None of the issues above were hidden inside the new Go language adapter; changes to the related template bodies are paused, while the authorized and independent core, data templates, CLI, tests and documentation continue to be completed.

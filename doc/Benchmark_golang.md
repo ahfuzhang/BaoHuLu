@@ -1,7 +1,9 @@
+English | [中文](./Benchmark_golang_cn.md)
+
 
 ## Macos + arm64
 
-* json 长度 16763 bytes
+* JSON length: 16763 bytes
 
 ```text
 go test -run=^$ -bench='.*AllTypes.*' -v
@@ -58,7 +60,7 @@ BenchmarkToProtobufVT_AllTypes-8                  691990            104545 ns/op
 BenchmarkFromProtobufVT_AllTypes
 BenchmarkFromProtobufVT_AllTypes-8                446850            154568 ns/op       485.81 MB/s       144513 B/op        601 allocs/op
 
-优化后:
+After optimization:
 BenchmarkFromProtobufVT_AllTypes-8                517660            138442 ns/op         542.40 MB/s      174353 B/op        313 allocs/op
 
 BenchmarkProtobufSizeVT_AllTypes
@@ -82,7 +84,7 @@ ok      github.com/ahfuzhang/BaoHuLu/build/buf/golang/vtprotobuf        147.354s
 
 # 2026-05-10
 
-## 复杂类型
+## Complex types
 
 ### JSON Performance
 
@@ -98,7 +100,7 @@ ok      github.com/ahfuzhang/BaoHuLu/build/buf/golang/vtprotobuf        147.354s
 | pb encode | 761.21 MB/s<br>0 B/op | 799.61 MB/s<br>0 B/op<br><span style="color:green">-4.8%</span> |
 | pb decode | 552.99 MB/s<br>174353 B/op | 418.86 MB/s<br>174097 B/op<br><span style="color:red">+32.0%</span> |
 
-## 简单类型
+## Simple types
 
 ### JSON Performance
 
@@ -114,7 +116,7 @@ ok      github.com/ahfuzhang/BaoHuLu/build/buf/golang/vtprotobuf        147.354s
 | pb encode | 1.83 GB/s<br>0 B/op | 1.15 GB/s<br>0 B/op<br><span style="color:red">+59.8%</span> |
 | pb decode | 1.13 GB/s<br>0 B/op | 693.28 MB/s<br>0 B/op<br><span style="color:red">+63.6%</span> |
 
-## AllTypes, 优化了自引用对象的缓存
+## AllTypes, optimized caching of self-referencing objects
 
 ### JSON Performance
 
@@ -168,7 +170,7 @@ PASS
 ok      github.com/ahfuzhang/BaoHuLu/examples/Demo      1008.093s
 ```
 
-# 2026-05-11 14:30 负优化, ToJSON
+# 2026-05-11 14:30 Regression, ToJSON
 
 ### JSON Performance
 
@@ -184,7 +186,7 @@ ok      github.com/ahfuzhang/BaoHuLu/examples/Demo      1008.093s
 | pb encode | 755.80 MB/s<br>0 allocs/op | 786.21 MB/s<br>0 allocs/op<br><span style="color:green">-3.9%</span> |
 | pb decode | 710.09 MB/s<br>156 allocs/op | 504.12 MB/s<br>155 allocs/op<br><span style="color:red">+40.9%</span> |
 
-# 2026-05-11 15:00, ToJSON, 改回之前的写法
+# 2026-05-11 15:00, ToJSON, reverted to the previous implementation
 
 ### JSON Performance
 
@@ -200,7 +202,7 @@ ok      github.com/ahfuzhang/BaoHuLu/examples/Demo      1008.093s
 | pb encode | 770.90 MB/s<br>0 allocs/op | 798.64 MB/s<br>0 allocs/op<br><span style="color:green">-3.5%</span> |
 | pb decode | 722.04 MB/s<br>156 allocs/op | 512.73 MB/s<br>155 allocs/op<br><span style="color:red">+40.8%</span> |
 
-# 2026-05-11 15:00, 优化 FromJSON(轻微性能下降)
+# 2026-05-11 15:00, optimized FromJSON (slight performance drop)
 
 ### JSON Performance
 
@@ -216,9 +218,9 @@ ok      github.com/ahfuzhang/BaoHuLu/examples/Demo      1008.093s
 | pb encode | 772.13 MB/s<br>0 allocs/op | 796.72 MB/s<br>0 allocs/op<br><span style="color:green">-3.1%</span> |
 | pb decode | 726.75 MB/s<br>156 allocs/op | 503.09 MB/s<br>155 allocs/op<br><span style="color:red">+44.5%</span> |
 
-# 2026-05-11 16:00,  简单的值类型的性能
+# 2026-05-11 16:00,  performance of simple value types
 
-## 第一轮
+## Round 1
 
 ### JSON Performance
 
@@ -235,7 +237,7 @@ ok      github.com/ahfuzhang/BaoHuLu/examples/Demo      1008.093s
 | pb decode | 1.16 GB/s<br>0 allocs/op | 717.28 MB/s<br>0 allocs/op<br><span style="color:red">+61.7%</span> |
 
 
-## 值类型，第二轮
+## Value types, round 2
 
 ### JSON Performance
 
@@ -288,7 +290,7 @@ ok      github.com/ahfuzhang/BaoHuLu/examples/Demo      1008.093s
 
 # 2026-05-12， macos, arm64
 
-## 连续 4 个需要转移的 string 类型，导致 ToJSON() 的性能不佳
+## 4 consecutive string fields that need escaping cause poor ToJSON() performance
 
 GOEXPERIMENT=jsonv2 go test -v -run 'Test_CommonException_with_compare' ./...
 === RUN   Test_CommonException_with_compare
@@ -310,7 +312,7 @@ pb decode:    [FromProtobuf] 12.69 GB/s, 0 allocs/op
 | json decode | 1.77 GB/s<br>0 allocs/op | 331.73 MB/s<br>4 allocs/op<br><span style="color:red">+435.0%</span> | 455.04 MB/s<br>4 allocs/op<br><span style="color:red">+290.0%</span> | 1.05 GB/s<br>7 allocs/op<br><span style="color:red">+69.7%</span> |
 
 
-## 优化了 string 的 json 转义的性能
+## Optimized the performance of JSON string escaping
 
 GOEXPERIMENT=jsonv2 go test -v -run 'Test_CommonException_with_compare'
 === RUN   Test_CommonException_with_compare
@@ -333,7 +335,7 @@ pb decode:    [FromProtobuf] 12.75 GB/s, 0 allocs/op
 
 # 2026-05-13
 
-## json 字符串序列化， macos, arm64, m2
+## JSON string serialization, macos, arm64, m2
 
 ### JSON Performance
 
@@ -342,7 +344,7 @@ pb decode:    [FromProtobuf] 12.75 GB/s, 0 allocs/op
 | json encode | 1.32 GB/s<br>0 allocs/op | 792.26 MB/s<br>3 allocs/op<br><span style="color:red">+66.0%</span> | 604.65 MB/s<br>3 allocs/op<br><span style="color:red">+117.5%</span> | 1.32 GB/s<br>3 allocs/op<br><span style="color:green">-0.3%</span> |
 | json decode | 1.79 GB/s<br>0 allocs/op | 329.96 MB/s<br>4 allocs/op<br><span style="color:red">+443.6%</span> | 454.44 MB/s<br>4 allocs/op<br><span style="color:red">+294.7%</span> | 1.07 GB/s<br>7 allocs/op<br><span style="color:red">+68.3%</span> |
 
-## 值类型, macos, arm64, m2
+## Value types, macos, arm64, m2
 
 ### JSON Performance
 
@@ -376,7 +378,7 @@ pb decode:    [FromProtobuf] 12.75 GB/s, 0 allocs/op
 | pb encode | 761.93 MB/s<br>0 allocs/op | 791.00 MB/s<br>0 allocs/op<br><span style="color:green">-3.7%</span> |
 | pb decode | 686.41 MB/s<br>156 allocs/op | 511.12 MB/s<br>155 allocs/op<br><span style="color:red">+34.3%</span> |
 
-## 对 pb decode 做了性能优化
+## Performance optimization for pb decode
 
 ### JSON Performance
 
@@ -410,14 +412,14 @@ pb decode:    [FromProtobuf] 12.75 GB/s, 0 allocs/op
 | pb encode | 955.78 MB/s<br>0 allocs/op | 1.11 GB/s<br>0 allocs/op<br><span style="color:green">-14.2%</span> |
 | pb decode | 721.25 MB/s<br>156 allocs/op | 527.13 MB/s<br>155 allocs/op<br><span style="color:red">+36.8%</span> |
 
-* 05-12 的压测数据
+* Benchmark data from 05-12
 
 | Operation | BaoHuLu VT (baseline) | BaoHuLu |
 |:----------|:---------------------:|:-------:|
 | pb encode | 927.50 MB/s<br>0 allocs/op | 1.12 GB/s<br>0 allocs/op<br><span style="color:green">-17.0%</span> |
 | pb decode | 700.54 MB/s<br>156 allocs/op | 551.38 MB/s<br>155 allocs/op<br><span style="color:red">+27.1%</span> |
 
-* 优化了网络序的写入 （看起来像负优化）
+* Optimized writing in network byte order (looks like a regression)
 
 | Operation | BaoHuLu VT (baseline) | BaoHuLu |
 |:----------|:---------------------:|:-------:|
@@ -425,7 +427,7 @@ pb decode:    [FromProtobuf] 12.75 GB/s, 0 allocs/op
 | pb decode | 727.65 MB/s<br>156 allocs/op | 534.09 MB/s<br>155 allocs/op<br><span style="color:red">+36.2%</span> |
 
 
-* 优化了 64 bit 的网络序函数 （看起来像负优化）
+* Optimized the 64-bit network byte order functions (looks like a regression)
 
 ### Protobuf Performance
 
@@ -434,7 +436,7 @@ pb decode:    [FromProtobuf] 12.75 GB/s, 0 allocs/op
 | pb encode | 991.18 MB/s<br>0 allocs/op | 1.12 GB/s<br>0 allocs/op<br><span style="color:green">-11.2%</span> |
 | pb decode | 719.39 MB/s<br>156 allocs/op | 519.41 MB/s<br>155 allocs/op<br><span style="color:red">+38.5%</span> |
 
-* 修改函数 utils.EncodeVarint 后导致负优化
+* Modifying utils.EncodeVarint caused a regression
 
 ### Protobuf Performance
 
@@ -514,7 +516,7 @@ pb decode:    [FromProtobuf] 12.75 GB/s, 0 allocs/op
 | pb encode | 2.00 GB/s<br>0 allocs/op |
 | pb decode | 1.21 GB/s<br>0 allocs/op |
 
-## all types, 优化了 switch
+## all types, optimized switch
 
 ### JSON Performance
 
@@ -530,7 +532,7 @@ pb decode:    [FromProtobuf] 12.75 GB/s, 0 allocs/op
 | pb encode | 1.33 GB/s<br>0 allocs/op |
 | pb decode | 543.46 MB/s<br>155 allocs/op |
 
-## value types, 优化了 switch
+## value types, optimized switch
 
 ### JSON Performance
 
@@ -614,7 +616,7 @@ pb decode:    [FromProtobuf] 12.75 GB/s, 0 allocs/op
 | pb encode | 1.93 GB/s<br>0 allocs/op<br>32732309 times/s |
 | pb decode | 1.42 GB/s<br>0 allocs/op<br>24087522 times/s |
 
-## all types, 优化 map 和 slice 的初始化大小
+## all types, optimized initial capacity of map and slice
 
 ### JSON Performance
 
@@ -631,7 +633,7 @@ pb decode:    [FromProtobuf] 12.75 GB/s, 0 allocs/op
 | pb decode | 777.39 MB/s<br>56 allocs/op<br>10347 times/s |
 
 * before: 601.66 MB/s<br>155 allocs/op<br>8008 times/s
-  - 提升 29.21%
+  - 29.21% improvement
   
 # 2026-06-17, macos, arm64
 

@@ -75,8 +75,15 @@ func makeSample{{$goName}}() {{$goName}} {
 
 func testToProtobuf{{$goName}}(t *testing.T, m *{{$goName}}, dst []byte) []byte {
 	t.Helper()
+	vtOut := m.ToProtobufVT(nil)
 	abOut := m.ToProtobufByAppend(nil)
+	if !bytes.Equal(vtOut, abOut) {
+		t.Fatalf("ToProtobufVT and ToProtobufByAppend produced different output:\n  VT:       %v\n  ByAppend: %v", vtOut, abOut)
+	}
 	expectedSize := m.ProtobufSize()
+	if len(vtOut) != expectedSize {
+		t.Fatalf("ToProtobufVT produced %d bytes but ProtobufSize()=%d", len(vtOut), expectedSize)
+	}
 	if len(abOut) != expectedSize {
 		t.Fatalf("ToProtobufByAppend produced %d bytes but ProtobufSize()=%d", len(abOut), expectedSize)
 	}
@@ -226,6 +233,8 @@ func Test{{$goName}}RoundtripEveryField(t *testing.T) {
 		decode func(*{{$roName}}, []byte) error
 	}{
 		{"protobuf", func(m *{{$goName}}) []byte { return m.ToProtobuf(nil) }, (*{{$roName}}).FromProtobuf},
+		{"protobuf vt", func(m *{{$goName}}) []byte { return m.ToProtobufVT(nil) }, (*{{$roName}}).FromProtobuf},
+		{"protobuf append", func(m *{{$goName}}) []byte { return m.ToProtobufByAppend(nil) }, (*{{$roName}}).FromProtobuf},
 		{"json", func(m *{{$goName}}) []byte { return m.ToJSON(nil) }, (*{{$roName}}).FromJSON},
 {{- if .HasYAML}}
 		{"yaml", func(m *{{$goName}}) []byte { return m.ToYAML(nil, 0) }, (*{{$roName}}).FromYAML},

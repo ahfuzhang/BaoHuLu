@@ -4,7 +4,7 @@
   - 类型与方法按计划拆分，移除旧语言生成器及配置草案，运行库路径不变。
   - AllTypes 新旧 API/正文、双向协议/官方 Protobuf、Clone/Reset 及 Go 性能对比见 `doc/GenerationValidation.md`。
   - golang:
-    - 不兼容变更: 删除 `ToProtobufVT()` 及其内部实现，统一使用 `ToProtobuf()`。原实现遇到 repeated 中的空 message、指向空对象的递归字段时会 panic。编码结果不变。
+    - 保留 `ToProtobufVT()`：不含 map / message 字段的纯值类型，`ToProtobuf()` 仍走 VT 编码（删除后此类序列化慢约 20%）。原先 repeated 中的空 message、指向空对象的递归字段会导致 VT 编码 panic，因 `ProtobufSize()` 已修正而不再出现；生成的测试会校验 VT 与 ByAppend 输出逐字节一致。
     - bug fix: ToProtobuf() 会丢弃 repeated 中所有字段均为零值的 message，导致元素个数减少、后续元素前移。现在按 protobuf 规范编码为长度 0 的元素；空数组仍不编码。
     - bug fix: protobuf 中 `map<*, sint32/sint64>` 的值未按 zigzag 编码，解码结果错误且与官方 protobuf 不兼容；`map<*, bool>` 生成的代码无法编译。
     - bug fix: Clone() 遇到数组元素或 map key 为空字符串时 panic；Clone() 到已使用过的对象时残留旧的 map 内容和递归字段。

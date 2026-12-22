@@ -19,7 +19,7 @@ var (
 	_ = base64.StdEncoding
 	_ = math.Float32bits
 	_ = unsafe.Pointer(nil)
-	_ = fastfloat.ParseBestEffort
+	_ = fastfloat.Parse
 	_ = fastjson.NewArena
 {{- if hasDecimalFields .Msg.Fields}}
 	_ = decimal.Decimal{}

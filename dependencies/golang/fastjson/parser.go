@@ -47,15 +47,6 @@ func (p *Parser) Reset() {
 	p.c.reset()
 }
 
-// ParseBytes parses b containing JSON.
-//
-// The returned Value is valid until the next call to Parse*.
-//
-// Use Scanner if a stream of JSON values must be parsed.
-func (p *Parser) ParseBytes(b []byte, arena *Arena) (*Value, error) {
-	return p.Parse(b2s(b), arena)
-}
-
 type cache struct {
 	vs []Value
 	//arena []byte // todo: this object should preferably be provided by the ReadonlyXXX object, to avoid problems when the Parser is reused
@@ -654,42 +645,6 @@ func (v *Value) Float64() (float64, error) {
 		return 0, fmt.Errorf("value doesn't contain number; it contains %s", v.t)
 	}
 	return fastfloat.Parse(v.s)
-}
-
-// Int returns the underlying JSON int for the v.
-//
-// Use GetInt if you don't need error handling.
-func (v *Value) Int() (int, error) {
-	if v.t != TypeNumber {
-		return 0, fmt.Errorf("value doesn't contain number; it contains %s", v.t)
-	}
-	n, err := fastfloat.ParseInt64(v.s)
-	if err != nil {
-		return 0, err
-	}
-	nn := int(n)
-	if int64(nn) != n {
-		return 0, fmt.Errorf("number %q doesn't fit int", v.s)
-	}
-	return nn, nil
-}
-
-// Uint returns the underlying JSON uint for the v.
-//
-// Use GetInt if you don't need error handling.
-func (v *Value) Uint() (uint, error) {
-	if v.t != TypeNumber {
-		return 0, fmt.Errorf("value doesn't contain number; it contains %s", v.t)
-	}
-	n, err := fastfloat.ParseUint64(v.s)
-	if err != nil {
-		return 0, err
-	}
-	nn := uint(n)
-	if uint64(nn) != n {
-		return 0, fmt.Errorf("number %q doesn't fit uint", v.s)
-	}
-	return nn, nil
 }
 
 // Int64 returns the underlying JSON int64 for the v.

@@ -1,14 +1,12 @@
 package utils
 
 import (
-	"fmt"
 	"math"
-	"strings"
 	"testing"
 	"unsafe"
 )
 
-// ─── AppendVarint / VarintSize ────────────────────────────────────────────────
+// ─── AppendVarint ─────────────────────────────────────────────────────────────
 
 func TestAppendVarint(t *testing.T) {
 	cases := []struct {
@@ -61,16 +59,10 @@ func TestAppendVarint(t *testing.T) {
 				}
 			}
 
-			// Also verify VarintSize
-			sz := VarintSize(tc.v)
-			if sz != tc.bytes {
-				t.Fatalf("VarintSize(%d)=%d want %d", tc.v, sz, tc.bytes)
-			}
-
-			// Round-trip via ConsumeVarint
-			decoded, rest, code := ConsumeVarint(got)
-			if code != 0 {
-				t.Fatalf("ConsumeVarint round-trip: code=%d", code)
+			// Round-trip via ReadVarint
+			decoded, rest, err := ReadVarint(got)
+			if err != nil {
+				t.Fatalf("ReadVarint round-trip: %v", err)
 			}
 			if decoded != tc.v {
 				t.Fatalf("round-trip: got %d want %d", decoded, tc.v)
@@ -82,39 +74,9 @@ func TestAppendVarint(t *testing.T) {
 	}
 }
 
-// ─── ConsumeVarint error paths ────────────────────────────────────────────────
+// ─── AppendTag ────────────────────────────────────────────────────────────────
 
-func TestConsumeVarint_Overflow(t *testing.T) {
-	// 11 continuation bytes → overflow (code 1)
-	b := make([]byte, 11)
-	for i := range b {
-		b[i] = 0x80
-	}
-	_, _, code := ConsumeVarint(b)
-	if code != 1 {
-		t.Fatalf("expected overflow (code=1), got code=%d", code)
-	}
-}
-
-func TestConsumeVarint_EOF(t *testing.T) {
-	// All bytes have MSB set → EOF (code 2)
-	b := []byte{0x80, 0x80}
-	_, _, code := ConsumeVarint(b)
-	if code != 2 {
-		t.Fatalf("expected EOF (code=2), got code=%d", code)
-	}
-}
-
-func TestConsumeVarint_EmptySlice(t *testing.T) {
-	_, _, code := ConsumeVarint(nil)
-	if code != 2 {
-		t.Fatalf("expected EOF (code=2) on empty input, got code=%d", code)
-	}
-}
-
-// ─── AppendTag / TagSize ──────────────────────────────────────────────────────
-
-func TestAppendTagAndTagSize(t *testing.T) {
+func TestAppendTag(t *testing.T) {
 	cases := []struct {
 		fieldNum int
 		wt       WireType
@@ -128,11 +90,6 @@ func TestAppendTagAndTagSize(t *testing.T) {
 	}
 	for _, tc := range cases {
 		b := AppendTag(nil, tc.fieldNum, tc.wt)
-		sz := TagSize(tc.fieldNum, tc.wt)
-		if len(b) != sz {
-			t.Errorf("AppendTag/TagSize mismatch for field=%d wt=%d: len=%d sz=%d",
-				tc.fieldNum, tc.wt, len(b), sz)
-		}
 
 		// Round-trip
 		fn, wt, rest, err := ConsumeTag(b)
@@ -353,9 +310,9 @@ func TestAppendLenDelim(t *testing.T) {
 	data := UnsafeBytesFromString("hello")
 	b := AppendLenDelim(nil, data)
 	// First byte should be the length (5)
-	l, rest, code := ConsumeVarint(b)
-	if code != 0 || l != 5 {
-		t.Fatalf("LenDelim length: got=%d code=%d", l, code)
+	l, rest, err := ReadVarint(b)
+	if err != nil || l != 5 {
+		t.Fatalf("LenDelim length: got=%d err=%v", l, err)
 	}
 	if string(rest) != "hello" {
 		t.Fatalf("LenDelim data: got=%q", rest)
@@ -569,10 +526,10 @@ func TestEncodeVarint(t *testing.T) {
 					t.Fatalf("EncodeVarint(%d): byte[%d]=%#x want %#x", tc.v, i, buf[i], want[i])
 				}
 			}
-			// Round-trip via ConsumeVarint
-			decoded, rest, code := ConsumeVarint(buf)
-			if code != 0 {
-				t.Fatalf("EncodeVarint(%d): ConsumeVarint code=%d", tc.v, code)
+			// Round-trip via ReadVarint
+			decoded, rest, err := ReadVarint(buf)
+			if err != nil {
+				t.Fatalf("EncodeVarint(%d): ReadVarint err=%v", tc.v, err)
 			}
 			if decoded != tc.v {
 				t.Fatalf("EncodeVarint(%d): round-trip got %d", tc.v, decoded)
@@ -584,7 +541,7 @@ func TestEncodeVarint(t *testing.T) {
 	}
 }
 
-// ─── consumeVarintError overflow path ─────────────────────────────────────────
+// ─── Varint overflow paths ────────────────────────────────────────────────────
 
 func TestConsumeTag_Overflow(t *testing.T) {
 	b := make([]byte, 11)
@@ -784,156 +741,4 @@ func BenchmarkEncodeJSONString(b *testing.B) {
 		dst = EncodeJSONString(benchmarkInput, dst[:0])
 	}
 	_ = dst
-}
-
-// BenchmarkDecodeVarint compares the performance of ReadVarint and ConsumeVarintV1 within a single benchmark.
-//
-// How to run:
-//
-//	go test -bench=BenchmarkDecodeVarint -v -benchmem ./...
-//
-// go test -test.fullpath=true -benchmem -run=^$ -bench ^BenchmarkDecodeVarint$ github.com/ahfuzhang/BaoHuLu/dependencies/golang/utils
-// Each case covers one encoded length (1-10 bytes), and the two implementations run back to back so that ns/op can be compared directly.
-func BenchmarkDecodeVarint(b *testing.B) {
-	// Build test vectors for the various encoded lengths: encode first, then append the sentinel byte 0xAA
-	cases := []struct {
-		name string
-		v    uint64
-	}{
-		{"1byte", 0},
-		{"1byte_max", (1 << 7) - 1},
-		{"2byte", 1 << 7},
-		{"2byte_max", (1 << 14) - 1},
-		{"3byte", 1 << 14},
-		{"4byte", 1 << 21},
-		{"5byte", 1 << 28},
-		{"6byte", 1 << 35},
-		{"7byte", 1 << 42},
-		{"8byte", 1 << 49},
-		{"9byte", 1 << 56},
-		{"10byte", ^uint64(0)},
-	}
-
-	type decodeFn func([]byte) (uint64, []byte, error)
-	impls := []struct {
-		name string
-		fn   decodeFn
-	}{
-		{"ReadVarint", ReadVarint},
-		{"ConsumeVarintV1", ConsumeVarintV1},
-	}
-
-	for _, tc := range cases {
-		encoded := AppendVarint(nil, tc.v)
-		encoded = append(encoded, 0xAA) // sentinel: ensures rest is sliced correctly
-
-		for _, impl := range impls {
-			b.Run(tc.name+"/"+impl.name, func(b *testing.B) {
-				b.SetBytes(int64(len(encoded)))
-				b.ResetTimer()
-				var (
-					sink  uint64
-					dummy []byte
-				)
-				for i := 0; i < b.N; i++ {
-					sink, dummy, _ = impl.fn(encoded)
-				}
-				_ = sink
-				_ = dummy
-			})
-		}
-	}
-}
-
-// TestCompareReadVarintVsConsumeVarintV1 uses testing.Benchmark to compare the performance of two varint decoding implementations,
-// covering encoded lengths of 1-10 bytes, and prints ns/op, MB/s, and the percentage difference of ConsumeVarintV1 relative to ReadVarint.
-// A positive value (+xx%) means ConsumeVarintV1 is faster; a negative value (-xx%) means it is slower.
-//
-// How to run:
-//
-//	go test -v -run=TestCompareReadVarintVsConsumeVarintV1 ./...
-//
-// go test -test.fullpath=true -run ^TestCompareReadVarintVsConsumeVarintV1$ github.com/ahfuzhang/BaoHuLu/dependencies/golang/utils -v
-func TestCompareReadVarintVsConsumeVarintV1(t *testing.T) {
-	cases := []struct {
-		name string
-		v    uint64
-	}{
-		{"1byte", 0},
-		{"2byte", 1 << 7},
-		{"3byte", 1 << 14},
-		{"4byte", 1 << 21},
-		{"5byte", 1 << 28},
-		{"6byte", 1 << 35},
-		{"7byte", 1 << 42},
-		{"8byte", 1 << 49},
-		{"9byte", 1 << 56},
-		{"10byte", ^uint64(0)},
-	}
-
-	type result struct {
-		nsPerOp  float64
-		mbPerSec float64
-	}
-
-	bench := func(fn func([]byte) (uint64, []byte, error), encoded []byte) result {
-		r := testing.Benchmark(func(b *testing.B) {
-			b.SetBytes(int64(len(encoded)))
-			b.ResetTimer()
-			var (
-				sink  uint64
-				dummy []byte
-				err   error
-			)
-			for i := 0; i < b.N; i++ {
-				sink, dummy, err = fn(encoded)
-				if err != nil {
-					panic(err)
-				}
-			}
-			_ = sink
-			_ = dummy
-		})
-		var mbPerSec float64
-		if r.Bytes > 0 && r.T > 0 && r.N > 0 {
-			mbPerSec = float64(r.Bytes) * float64(r.N) / 1e6 / r.T.Seconds()
-		}
-		return result{
-			nsPerOp:  float64(r.NsPerOp()),
-			mbPerSec: mbPerSec,
-		}
-	}
-
-	const hdr = "%-8s  %12s  %10s  %12s  %10s  %10s\n"
-	const sep = "%-8s  %12s  %10s  %12s  %10s  %10s\n"
-	const row = "%-8s  %12.2f  %10.1f  %12.2f  %10.1f  %+9.1f%%\n"
-
-	fmt.Printf(hdr, "Size", "RV ns/op", "RV MB/s", "V1 ns/op", "V1 MB/s", "Delta")
-	fmt.Printf(sep,
-		strings.Repeat("-", 8),
-		strings.Repeat("-", 12),
-		strings.Repeat("-", 10),
-		strings.Repeat("-", 12),
-		strings.Repeat("-", 10),
-		strings.Repeat("-", 10),
-	)
-
-	for _, tc := range cases {
-		encoded := AppendVarint(nil, tc.v)
-		encoded = append(encoded, 0xAA) // sentinel: ensures rest is sliced correctly
-		encoded = append(encoded, "0123456789"...)
-
-		rv := bench(ReadVarint, encoded)
-		cv := bench(ConsumeVarintV1, encoded)
-
-		// positive = ConsumeVarintV1 is faster (lower ns), negative = slower
-		delta := (rv.mbPerSec - cv.mbPerSec) / rv.mbPerSec * 100
-
-		fmt.Printf(row,
-			tc.name,
-			rv.nsPerOp, rv.mbPerSec,
-			cv.nsPerOp, cv.mbPerSec,
-			delta,
-		)
-	}
 }

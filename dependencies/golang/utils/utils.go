@@ -10,23 +10,9 @@ import (
 	"unsafe"
 )
 
-// ─── ConsumeVarint error codes ────────────────────────────────────────────────
-
-// Pre-allocated sentinel errors for the two varint error cases.
-// Using sentinel values avoids a heap allocation on every error path.
-var (
-	errVarintOverflow = errors.New("varint overflow")
-	errVarintEOF      = errors.New("unexpected EOF reading varint")
-)
-
-// consumeVarintError converts a non-zero ConsumeVarint returnValue to an error.
-// code 1 → varint overflow; code 2 (or any other) → unexpected EOF.
-func consumeVarintError(code int64) error {
-	if code == 1 {
-		return errVarintOverflow
-	}
-	return errVarintEOF
-}
+// Pre-allocated sentinel error for the varint EOF case.
+// Using a sentinel value avoids a heap allocation on every error path.
+var errVarintEOF = errors.New("unexpected EOF reading varint")
 
 // ─── Wire types ───────────────────────────────────────────────────────────────
 
@@ -260,18 +246,6 @@ func AppendTag(b []byte, fieldNum int, wt WireType) []byte {
 	return AppendVarint(b, uint64(fieldNum)<<3|uint64(wt))
 }
 
-// VarintSize returns the number of bytes needed to encode v as a protobuf varint.
-// Uses bits.Len64 (compiles to a single LZCNT/BSR instruction on amd64) to avoid
-// sequential comparisons.
-func VarintSize(v uint64) int {
-	return (bits.Len64(v|1) + 6) / 7
-}
-
-// TagSize returns the number of bytes needed to encode a field tag.
-func TagSize(fieldNum int, wt WireType) int {
-	return VarintSize(uint64(fieldNum)<<3 | uint64(wt))
-}
-
 // AppendSint32 zigzag-encodes v and appends the varint to b.
 func AppendSint32(b []byte, v int32) []byte {
 	uv := (uint32(v) << 1) ^ uint32(v>>31)
@@ -350,46 +324,6 @@ func ConsumeBytes(b []byte) (data []byte, rest []byte, err error) {
 	return
 }
 
-// ConsumeBytes reads a length-delimited byte slice from b.
-func ConsumeBytesV1(b []byte) ([]byte, []byte, error) {
-	l := uint64(b[0])
-	if l < 0x80 {
-		// fast path
-		rest := b[1:]
-		if uint64(len(rest)) < l {
-			return nil, b, fmt.Errorf("not enough bytes: need %d have %d", l, len(rest))
-		}
-		return rest[:l], rest[l:], nil
-	}
-	if len(b) > 1 && b[1] < 0x80 {
-		l = (l & 0x7f) | (uint64(b[1]) << 7)
-		rest := b[2:]
-		if uint64(len(rest)) < l {
-			return nil, b, fmt.Errorf("not enough bytes: need %d have %d", l, len(rest))
-		}
-		return rest[:l], rest[l:], nil
-	}
-	// slow path
-	l = 0
-	var s uint
-	for i, c := range b {
-		if i == 10 {
-			return nil, nil, fmt.Errorf("varint overflow")
-		}
-		if c < 0x80 {
-			l |= uint64(c) << s
-			rest := b[i+1:]
-			if uint64(len(rest)) < l {
-				return nil, b, fmt.Errorf("not enough bytes: need %d have %d", l, len(rest))
-			}
-			return rest[:l], rest[l:], nil
-		}
-		l |= uint64(c&0x7f) << s
-		s += 7
-	}
-	return nil, nil, fmt.Errorf("unexpected EOF reading varint")
-}
-
 // SkipField advances past a single field value of the given wire type.
 func SkipField(wt WireType, b []byte) ([]byte, error) {
 	switch wt {
@@ -419,37 +353,7 @@ func SkipField(wt WireType, b []byte) ([]byte, error) {
 	return b, fmt.Errorf("unknown wire type %d", wt)
 }
 
-// CountMapKey scans a protobuf map-entry byte slice and counts the occurrences
-// of field 1 (the key field). For a well-formed single entry this returns 1;
-// the caller uses it to pre-size the destination map via make(map[K]V, n).
-func CountMapKey(data []byte) int {
-	n := 0
-	for len(data) > 0 {
-		fieldNum, wt, rest, err := ConsumeTag(data)
-		if err != nil {
-			break
-		}
-		data = rest
-		if fieldNum == 1 {
-			n++
-		}
-		data, err = SkipField(wt, data)
-		if err != nil {
-			break
-		}
-	}
-	return n
-}
-
 // ─── Scalar read ──────────────────────────────────────────────────────────────
-
-func ReadInt32V0(b []byte) (int32, []byte, error) {
-	v, rest, code := ConsumeVarint(b)
-	if code != 0 {
-		return 0, b, consumeVarintError(code)
-	}
-	return int32(v), rest, nil
-}
 
 func ReadInt32(b []byte) (n int32, rest []byte, err error) {
 	var v uint64
@@ -459,39 +363,6 @@ func ReadInt32(b []byte) (n int32, rest []byte, err error) {
 	}
 	n = int32(v)
 	return
-}
-
-func ReadInt32V1(b []byte) (int32, []byte, error) {
-	var v int32
-	if b[0] < 0x80 {
-		return int32(b[0]), b[1:], nil
-	}
-	if len(b) > 1 && b[1] < 0x80 {
-		v = int32(b[0]&0x7F) | (int32(b[1]) << 7)
-		return v, b[2:], nil
-	}
-	if len(b) > 2 && b[2] < 0x80 {
-		v = int32(b[0]&0x7F) | (int32(b[1]&0x7F) << 7) | (int32(b[2]) << 14)
-		return v, b[3:], nil
-	}
-	if len(b) > 3 && b[3] < 0x80 {
-		v = int32(b[0]&0x7F) | (int32(b[1]&0x7F) << 7) | (int32(b[2]&0x7F) << 14) | (int32(b[3]) << 21)
-		return v, b[4:], nil
-	}
-	if len(b) > 4 && b[4] < 0x80 {
-		v = int32(b[0]&0x7F) | (int32(b[1]&0x7F) << 7) | (int32(b[2]&0x7F) << 14) | (int32(b[3]&0x7F) << 21) | (int32(b[4]) << 28)
-		return v, b[5:], nil
-	}
-	fmt.Printf("%02X %02X %02X %02X %02X %02X %02X %02X %02X %02X \n", b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9])
-	return 0, nil, errVarintOverflow
-}
-
-func ReadInt64V1(b []byte) (int64, []byte, error) {
-	v, rest, code := ConsumeVarint(b)
-	if code != 0 {
-		return 0, b, consumeVarintError(code)
-	}
-	return int64(v), rest, nil
 }
 
 func ReadInt64(b []byte) (n int64, rest []byte, err error) {
@@ -504,14 +375,6 @@ func ReadInt64(b []byte) (n int64, rest []byte, err error) {
 	return
 }
 
-func ReadUint32V1(b []byte) (uint32, []byte, error) {
-	v, rest, code := ConsumeVarint(b)
-	if code != 0 {
-		return 0, b, consumeVarintError(code)
-	}
-	return uint32(v), rest, nil
-}
-
 func ReadUint32(b []byte) (n uint32, rest []byte, err error) {
 	var v uint64
 	v, rest, err = ReadVarint(b)
@@ -522,26 +385,9 @@ func ReadUint32(b []byte) (n uint32, rest []byte, err error) {
 	return
 }
 
-func ReadUint64V1(b []byte) (uint64, []byte, error) {
-	v, rest, code := ConsumeVarint(b)
-	if code != 0 {
-		return 0, b, consumeVarintError(code)
-	}
-	return v, rest, nil
-}
-
 func ReadUint64(b []byte) (n uint64, rest []byte, err error) {
 	n, rest, err = ReadVarint(b)
 	return
-}
-
-func ReadSint32V1(b []byte) (int32, []byte, error) {
-	v, rest, code := ConsumeVarint(b)
-	if code != 0 {
-		return 0, b, consumeVarintError(code)
-	}
-	n := int32((uint32(v) >> 1) ^ -(uint32(v) & 1))
-	return n, rest, nil
 }
 
 func ReadSint32(b []byte) (n int32, rest []byte, err error) {
@@ -554,15 +400,6 @@ func ReadSint32(b []byte) (n int32, rest []byte, err error) {
 	return
 }
 
-func ReadSint64V1(b []byte) (int64, []byte, error) {
-	v, rest, code := ConsumeVarint(b)
-	if code != 0 {
-		return 0, b, consumeVarintError(code)
-	}
-	n := int64((v >> 1) ^ -(v & 1))
-	return n, rest, nil
-}
-
 func ReadSint64(b []byte) (n int64, rest []byte, err error) {
 	var v uint64
 	v, rest, err = ReadVarint(b)
@@ -571,14 +408,6 @@ func ReadSint64(b []byte) (n int64, rest []byte, err error) {
 	}
 	n = int64((v >> 1) ^ -(v & 1))
 	return
-}
-
-func ReadBoolV1(b []byte) (bool, []byte, error) {
-	v, rest, code := ConsumeVarint(b)
-	if code != 0 {
-		return false, b, consumeVarintError(code)
-	}
-	return v != 0, rest, nil
 }
 
 func ReadBool(b []byte) (ret bool, rest []byte, err error) {
@@ -917,58 +746,3 @@ var escapeTable [256 / 8]byte = func() [256 / 8]byte {
 	}
 	return table
 }()
-
-func ConsumeVarint(b []byte) (uint64, []byte, int64) {
-	// todo: speed up decoding of 1-2 byte varints
-	/*
-		// this appears to be a pessimization
-		if b[0] < 0x80 {
-			// fast path
-			return uint64(b[0]), b[1:], 0
-		}
-		if len(b) > 1 && b[1] < 0x80 {
-			return (uint64(b[0]) & 0x7F) | (uint64(b[1]) << 7), b[2:], 0
-		}
-	*/
-	var x uint64
-	var s uint
-	for i, c := range b {
-		if i == 10 {
-			return 0, b, 1
-		}
-		if c < 0x80 {
-			x |= uint64(c) << s
-			return x, b[i+1:], 0
-		}
-		x |= uint64(c&0x7f) << s
-		s += 7
-	}
-	return 0, b, 2
-}
-
-func ConsumeVarintV1(b []byte) (v uint64, rest []byte, err error) {
-	/*
-		// this appears to be a pessimization
-		if b[0] < 0x80 {
-			// fast path
-			return uint64(b[0]), b[1:], 0
-		}
-		if len(b) > 1 && b[1] < 0x80 {
-			return (uint64(b[0]) & 0x7F) | (uint64(b[1]) << 7), b[2:], 0
-		}
-	*/
-	var x uint64
-	var s uint
-	for i, c := range b {
-		if i == 10 {
-			return 0, b, errVarintEOF
-		}
-		if c < 0x80 {
-			x |= uint64(c) << s
-			return x, b[i+1:], nil
-		}
-		x |= uint64(c&0x7f) << s
-		s += 7
-	}
-	return 0, b, errVarintOverflow
-}

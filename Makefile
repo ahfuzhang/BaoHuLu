@@ -41,6 +41,7 @@ QiWa.rpc:
 	  -src.csharp_template.dir=./templates/csharp/QiWa.rpc/ \
 	  -dst.csharp_template.out_dir=./build/csharp/QiWa.rpc/
 
+
 util_converage_path=build/golang/utils/coverage
 
 utils_coverage:

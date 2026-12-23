@@ -118,16 +118,34 @@ export PATH=/tmp/go1.27.5/bin:$PATH   # 如果 go 不在 PATH 中
 python3 scripts/bench_report.py --benchtime 1s --count 3
 ```
 
+在 macOS Apple Silicon（P 核 + E 核）上，建议显式启用 P 核优先绑定，并把结果写到带时间戳的独立目录：
+
+```bash
+TS=$(date +%Y%m%d_%H%M)
+python3 scripts/bench_report.py \
+  --benchtime 1s \
+  --count 3 \
+  --bind-pcores on \
+  --output-dir "reports_macos_m5_ultra_${TS}"
+```
+
+`--bind-pcores` 支持 `auto`（默认）、`on`、`off`。macOS 没有公开的硬 CPU affinity API，因此脚本在 Apple Silicon 上使用
+`taskpolicy -t 0 -l 0` 将进程提升到最高 latency/throughput QoS（调度器优先放到 P 核），并为 Go benchmark 设置
+`GOMAXPROCS=<P 核数>`。核数来自 `hw.perflevel0.logicalcpu`（P 核）与 `hw.perflevel1.logicalcpu`（E 核）；
+在 M5 Ultra 上为 12 P 核 + 24 E 核，实际 `perflevel0` 的名称是 `Super`。`--output-dir` 支持绝对路径或相对
+`test/benchmark` 的路径，报告、`results.json`、raw 输出和 SVG 都会写入该目录。
+
 只运行某个库（可重复 `--only`）：
 
 ```bash
 python3 scripts/bench_report.py --only baohulu --only vtprotobuf --benchtime 1s --count 3
 ```
 
-不重新跑 benchmark，只根据 `reports/results.json` 重新渲染报告和 SVG：
+不重新跑 benchmark，只根据 `<output-dir>/results.json` 重新渲染报告和 SVG：
 
 ```bash
 python3 scripts/bench_report.py --report-only
+python3 scripts/bench_report.py --report-only --output-dir "reports_macos_m5_ultra_20261223_1449"
 ```
 
 跳过 native C++ simdjson（例如没有 clang++ 时）：

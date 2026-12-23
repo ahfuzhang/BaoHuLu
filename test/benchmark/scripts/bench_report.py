@@ -33,11 +33,25 @@ from typing import Any
 
 
 BENCH_ROOT = Path(__file__).resolve().parents[1]
-REPORTS_DIR = BENCH_ROOT / "reports"
+DEFAULT_REPORTS_DIR = BENCH_ROOT / "reports"
+REPORTS_DIR = DEFAULT_REPORTS_DIR
 RAW_DIR = REPORTS_DIR / "raw"
 CHARTS_DIR = REPORTS_DIR / "charts"
 RESULTS_PATH = REPORTS_DIR / "results.json"
 DATA_DIR = BENCH_ROOT / "internal" / "benchdata" / "data"
+
+
+def configure_output_dir(output_dir: str | None) -> None:
+    """Point all report/raw/chart output paths at the requested directory."""
+    global REPORTS_DIR, RAW_DIR, CHARTS_DIR, RESULTS_PATH
+    if not output_dir:
+        REPORTS_DIR = DEFAULT_REPORTS_DIR
+    else:
+        path = Path(output_dir).expanduser()
+        REPORTS_DIR = path if path.is_absolute() else BENCH_ROOT / path
+    RAW_DIR = REPORTS_DIR / "raw"
+    CHARTS_DIR = REPORTS_DIR / "charts"
+    RESULTS_PATH = REPORTS_DIR / "results.json"
 
 
 @dataclass(frozen=True)
@@ -49,6 +63,17 @@ class Metric:
     message: str
     format: str
     operation: str
+
+
+@dataclass(frozen=True)
+class CPUBinding:
+    enabled: bool
+    p_cores: int | None
+    e_cores: int | None
+    perflevel0_name: str
+    perflevel1_name: str
+    taskpolicy: str | None
+    method: str
 
 
 METRICS = [
@@ -72,7 +97,7 @@ LIBRARIES: list[dict[str, Any]] = [
         "id": "baohulu",
         "name": "BaoHuLu",
         "chart_name": "BaoHuLu",
-        "version": "local workspace (branch feat/benchmark-compare)",
+        "version": "local workspace (current checkout)",
         "language": "Go",
         "url": "https://github.com/ahfuzhang/BaoHuLu",
         "package": "./baohulu",
@@ -90,8 +115,8 @@ LIBRARIES: list[dict[str, Any]] = [
             "BaoHuLu 在 JSON 编码、AllTypes Protobuf 编码/解码上表现突出，尤其是 AllTypes Protobuf "
             "解码利用 `Readonly*` + `Reset()` 复用 map/slice 容量和 parser cache，把分配控制在 62 allocs/op"
             "（B/op 中约 60%–70% 来自每次 `Reset()` 后重建的字符串 arena），远低于通用生成器的数千次分配。"
-            "在纯标量 ValueTypes 的 Protobuf 编码/解码上，生成代码的通用安全/兼容检查和逐字节 fixed "
-            "字段写入带来了额外开销，因此落后于 vtprotobuf/gogo。"
+            "在纯标量 ValueTypes 的 Protobuf 编码/解码上，生成代码的通用安全/兼容检查等固定开销"
+            "仍使其略落后于 vtprotobuf/gogo。"
         ),
     },
     {
@@ -148,7 +173,7 @@ LIBRARIES: list[dict[str, Any]] = [
             "本 benchmark 使用顶层 `Marshal`/`Unmarshal` 默认配置，不启用需要额外兼容性取舍的选项。"
         ),
         "performance_notes": (
-            "AllTypes 解码略快于 BaoHuLu（本次约 1.02×），说明其 arm64 原生汇编/优化解码路径对复杂结构有效；"
+            "AllTypes 解码略快于 BaoHuLu（本次约 1.01×），说明其 arm64 原生汇编/优化解码路径对复杂结构有效；"
             "但 AllTypes 编码仍走通用反射路径并产生约 46 allocs/op，因此编码明显慢于 BaoHuLu 的生成代码。"
             "同时 sonic 的 AllTypes 解码分配明显高于 BaoHuLu（约 1,105 vs 62 allocs/op），复用场景下差距更大。"
         ),
@@ -158,7 +183,7 @@ LIBRARIES: list[dict[str, Any]] = [
                 "对字符串扫描、字段匹配和常见标量/集合类型直接写入目标结构体，不需要像 BaoHuLu 的 "
                 "`fastjson` 路径那样先构建完整 AST 再第二次访问字段。虽然 sonic 仍为 map/slice 分配较多"
                 "内存（约 1,105 allocs/op，而 BaoHuLu 约 62 allocs/op），但解析阶段本身更快，因此 "
-                "AllTypes JSON decode 略快约 2%；BaoHuLu 在 JSON encode 和内存复用上仍明显占优。"
+                "AllTypes JSON decode 略快约 1%；BaoHuLu 在 JSON encode 和内存复用上仍明显占优。"
             ),
         },
     },
@@ -334,16 +359,16 @@ LIBRARIES: list[dict[str, Any]] = [
             "ValueTypes_ProtobufEncode": (
                 "vtprotobuf 的 backward-fill 生成代码对 fixed32/fixed64/float/double 使用 "
                 "`binary.LittleEndian.PutUint32/PutUint64`（arm64 上可降为单条 store），"
-                "并对 varint 使用紧凑的内联循环；BaoHuLu 的 `ToProtobufVT` 对 fixed 字段逐字节移位写入，"
-                "且保留更多通用安全/兼容分支。两者都包含 size 计算并复用 buffer，但 59 字节的纯标量"
-                "消息只有 14 个字段，指令差异在单次调用中占比很高。"
+                "并对 varint 使用紧凑的 `protohelpers.EncodeVarint`。BaoHuLu 当前也已改用 "
+                "`binary.LittleEndian`，两者都包含 size 计算并复用 buffer；差距主要来自生成代码的"
+                "字段布局、varint 辅助调用和额外边界/兼容检查的固定开销，在 59 字节纯标量消息上占比更高。"
             ),
             "ValueTypes_ProtobufDecode": (
                 "vtprotobuf 的 `UnmarshalVT` 生成一个直接按字段号分派的 switch，fixed 字段直接使用 "
                 "`binary.LittleEndian.Uint64/Uint32`，每字段只做必要边界检查；BaoHuLu 的 `FromProtobuf` "
-                "通过 `utils.ConsumeTag`/`utils.Read*` 辅助函数逐字段解析，并额外支持 wire type 兼容分支和"
-                "统一的安全检查。对 14 个标量字段的小消息，这些通用逻辑带来额外开销；在 AllTypes 上，"
-                "BaoHuLu 的 `Readonly*` + `Reset()` 复用（map/slice 容量与 parser cache）则反过来使它大幅领先。"
+                "保留了 varint/fixed 编码的 wire type 兼容分支、截断检查和统一的错误处理。对 14 个标量字段的"
+                "小消息，这些通用分支带来额外固定开销；在 AllTypes 上，BaoHuLu 的 `Readonly*` + `Reset()` "
+                "复用（map/slice 容量与 parser cache）则反过来使它大幅领先。"
             ),
         },
     },
@@ -392,12 +417,13 @@ LIBRARIES: list[dict[str, Any]] = [
         "why_faster": {
             "ValueTypes_ProtobufEncode": (
                 "gogo 生成的 backward-fill 编码器同样使用 `binary.LittleEndian` 写 fixed 字段，"
-                "并生成直接、无反射的 varint 编码；它和 vtprotobuf 一样比 BaoHuLu 的逐字节 fixed 字段"
-                "写入更紧凑。两者都包含 size 计算并复用 buffer，纯标量消息的指令差异占主导。"
+                "并生成直接、无反射的 varint 编码；BaoHuLu 当前也已改用 `binary.LittleEndian`，两者都包含 "
+                "size 计算并复用 buffer，纯标量消息上的字段布局、varint 循环和兼容分支差异占主导。"
             ),
             "ValueTypes_ProtobufDecode": (
-                "gogo 的 `Unmarshal` 生成单个字段号 switch，直接读取 fixed/varint 字段，避免 BaoHuLu "
-                "`FromProtobuf` 中辅助函数调用和 wire type 兼容分支带来的固定开销。"
+                "gogo 的 `Unmarshal` 生成单个字段号 switch，按严格 wire type 直接读取 fixed/varint 字段；"
+                "BaoHuLu 的 `FromProtobuf` 为兼容 varint/fixed 编码保留了额外分支和安全检查，因此 14 个标量"
+                "字段的小消息上固定开销更高。"
             ),
         },
     },
@@ -466,15 +492,96 @@ def find_go_binary() -> str:
     return go_bin
 
 
-def run_command(command: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+def run_command(
+    command: list[str],
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         command,
         cwd=str(cwd) if cwd else None,
+        env=env,
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         check=False,
     )
+
+
+def sysctl_value(name: str) -> str:
+    result = run_command(["sysctl", "-n", name])
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def parse_positive_int(value: str) -> int | None:
+    try:
+        number = int(value)
+    except ValueError:
+        return None
+    return number if number > 0 else None
+
+
+def detect_cpu_binding(mode: str) -> CPUBinding:
+    """Configure macOS Apple Silicon P-core binding.
+
+    macOS has no public hard CPU-affinity API.  The strongest supported user-space
+    approach is to raise the task QoS to the highest latency/throughput tiers
+    (`taskpolicy -t 0 -l 0`), which makes the scheduler P-core-recommended, and to
+    cap the Go runtime at the number of P cores (`GOMAXPROCS`).
+    """
+    if mode == "off":
+        return CPUBinding(False, None, None, "", "", None, "disabled")
+    if platform.system() != "Darwin" or platform.machine() != "arm64":
+        if mode == "on":
+            raise SystemExit("--bind-pcores=on 仅支持 macOS arm64（Apple Silicon）。")
+        return CPUBinding(False, None, None, "", "", None, "disabled")
+
+    p_cores = parse_positive_int(sysctl_value("hw.perflevel0.logicalcpu"))
+    e_cores = parse_positive_int(sysctl_value("hw.perflevel1.logicalcpu"))
+    perflevel0_name = sysctl_value("hw.perflevel0.name")
+    perflevel1_name = sysctl_value("hw.perflevel1.name")
+    taskpolicy = shutil.which("taskpolicy")
+    if not taskpolicy and Path("/usr/sbin/taskpolicy").exists():
+        taskpolicy = "/usr/sbin/taskpolicy"
+    if p_cores and taskpolicy:
+        method = f"taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS={p_cores}"
+        return CPUBinding(
+            True,
+            p_cores,
+            e_cores,
+            perflevel0_name,
+            perflevel1_name,
+            taskpolicy,
+            method,
+        )
+    if mode == "on":
+        raise SystemExit(
+            "无法启用 P 核绑定：需要 macOS arm64、taskpolicy 与 hw.perflevel0.logicalcpu。"
+        )
+    return CPUBinding(False, p_cores, e_cores, perflevel0_name, perflevel1_name, None, "disabled")
+
+
+def pcore_prefix(binding: CPUBinding) -> list[str]:
+    if binding.enabled and binding.taskpolicy:
+        return [binding.taskpolicy, "-t", "0", "-l", "0"]
+    return []
+
+
+def pcore_env(binding: CPUBinding) -> dict[str, str] | None:
+    if not binding.enabled or not binding.p_cores:
+        return None
+    env = os.environ.copy()
+    env["GOMAXPROCS"] = str(binding.p_cores)
+    return env
+
+
+def binding_display_prefix(binding: CPUBinding, include_gomaxprocs: bool = True) -> list[str]:
+    parts: list[str] = []
+    if include_gomaxprocs and binding.enabled and binding.p_cores:
+        parts.append(f"GOMAXPROCS={binding.p_cores}")
+    if binding.enabled and binding.taskpolicy:
+        parts.extend([Path(binding.taskpolicy).name, "-t", "0", "-l", "0"])
+    return parts
 
 
 def parse_go_bench_output(output: str) -> dict[str, list[dict[str, Any]]]:
@@ -538,7 +645,7 @@ def payload_sizes() -> dict[str, int]:
     return sizes
 
 
-def collect_environment(go_bin: str) -> dict[str, Any]:
+def collect_environment(go_bin: str, binding: CPUBinding) -> dict[str, Any]:
     def output(args: list[str]) -> str:
         result = run_command(args)
         return result.stdout.strip() if result.returncode == 0 else ""
@@ -561,6 +668,13 @@ def collect_environment(go_bin: str) -> dict[str, Any]:
         "arch": platform.machine(),
         "cpu": cpu or "unknown",
         "logical_cpus": os.cpu_count(),
+        "p_cores": binding.p_cores,
+        "e_cores": binding.e_cores,
+        "perflevel0_name": binding.perflevel0_name,
+        "perflevel1_name": binding.perflevel1_name,
+        "cpu_binding_enabled": binding.enabled,
+        "cpu_binding": binding.method,
+        "taskpolicy": binding.taskpolicy or "",
         "go_version": output([go_bin, "version"]),
         "goos": goos,
         "goarch": goarch,
@@ -578,9 +692,16 @@ def parse_benchtime_ms(benchtime: str) -> int:
     raise SystemExit(f"无法解析 --benchtime={benchtime!r}；支持 500ms、1s 这类格式。")
 
 
-def run_go_library(go_bin: str, lib: dict[str, Any], benchtime: str, count: int, sizes: dict[str, int]) -> dict[str, Any]:
+def run_go_library(
+    go_bin: str,
+    lib: dict[str, Any],
+    benchtime: str,
+    count: int,
+    sizes: dict[str, int],
+    binding: CPUBinding,
+) -> dict[str, Any]:
     package = lib["package"]
-    command = [
+    go_args = [
         go_bin, "test", package,
         "-run", "^$",
         "-bench", ".",
@@ -588,14 +709,15 @@ def run_go_library(go_bin: str, lib: dict[str, Any], benchtime: str, count: int,
         "-benchtime", benchtime,
         "-count", str(count),
     ]
-    result = run_command(command, cwd=BENCH_ROOT)
+    command = [*pcore_prefix(binding), *go_args]
+    result = run_command(command, cwd=BENCH_ROOT, env=pcore_env(binding))
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     raw_path = RAW_DIR / f"{lib['id']}.txt"
-    display_command = ["go", *command[1:]]
-    raw_path.write_text(
-        f"# command: {' '.join(display_command)}\n" + result.stdout,
-        encoding="utf-8",
-    )
+    display_command = [*binding_display_prefix(binding), "go", *go_args[1:]]
+    raw_header = f"# command: {' '.join(display_command)}\n"
+    if binding.enabled:
+        raw_header += f"# cpu_binding: {binding.method}\n"
+    raw_path.write_text(raw_header + result.stdout, encoding="utf-8")
     if result.returncode != 0:
         raise SystemExit(
             f"运行 {lib['id']} benchmark 失败（exit {result.returncode}）：\n{result.stdout}"
@@ -626,18 +748,23 @@ def run_go_library(go_bin: str, lib: dict[str, Any], benchtime: str, count: int,
     return entry
 
 
-def run_native_simdjson(count: int, benchtime: str) -> dict[str, Any]:
+def run_native_simdjson(count: int, benchtime: str, binding: CPUBinding) -> dict[str, Any]:
     duration_ms = parse_benchtime_ms(benchtime)
     script = BENCH_ROOT / "simdjson" / "native" / "run.sh"
-    command = [str(script), "--samples", str(count), "--duration-ms", str(duration_ms)]
-    result = run_command(command, cwd=BENCH_ROOT)
+    native_args = [str(script), "--samples", str(count), "--duration-ms", str(duration_ms)]
+    command = [*pcore_prefix(binding), *native_args]
+    result = run_command(command, cwd=BENCH_ROOT, env=pcore_env(binding))
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     raw_path = RAW_DIR / "simdjson_native.jsonl"
-    display_command = ["./simdjson/native/run.sh", *command[1:]]
-    raw_path.write_text(
-        f"# command: {' '.join(display_command)}\n" + result.stdout,
-        encoding="utf-8",
-    )
+    display_command = [
+        *binding_display_prefix(binding, include_gomaxprocs=False),
+        "./simdjson/native/run.sh",
+        *native_args[1:],
+    ]
+    raw_header = f"# command: {' '.join(display_command)}\n"
+    if binding.enabled:
+        raw_header += f"# cpu_binding: {binding.method}\n"
+    raw_path.write_text(raw_header + result.stdout, encoding="utf-8")
     if result.returncode != 0:
         raise SystemExit(
             f"运行 native simdjson benchmark 失败（exit {result.returncode}）：\n{result.stdout}"
@@ -671,6 +798,9 @@ def run_native_simdjson(count: int, benchtime: str) -> dict[str, Any]:
 
 def run_all(args: argparse.Namespace) -> dict[str, Any]:
     go_bin = find_go_binary()
+    binding = detect_cpu_binding(args.bind_pcores)
+    if binding.enabled:
+        print(f"==> CPU binding: {binding.method}", flush=True)
     sizes = payload_sizes()
     selected = set(args.only) if args.only else set(LIB_ORDER)
 
@@ -685,10 +815,10 @@ def run_all(args: argparse.Namespace) -> dict[str, Any]:
             continue
         print(f"==> running {lib_id} ...", flush=True)
         if lib_id == "simdjson":
-            go_entry = run_go_library(go_bin, lib, args.benchtime, args.count, sizes)
+            go_entry = run_go_library(go_bin, lib, args.benchtime, args.count, sizes, binding)
             native: dict[str, Any] = {}
             if not args.skip_native:
-                native = run_native_simdjson(args.count, args.benchtime)
+                native = run_native_simdjson(args.count, args.benchtime, binding)
             elif existing.get("libraries", {}).get("simdjson", {}).get("native"):
                 native = existing["libraries"]["simdjson"]["native"]
             go_entry["native"] = native
@@ -702,18 +832,35 @@ def run_all(args: argparse.Namespace) -> dict[str, Any]:
                 }
             libraries[lib_id] = go_entry
         else:
-            libraries[lib_id] = run_go_library(go_bin, lib, args.benchtime, args.count, sizes)
+            libraries[lib_id] = run_go_library(go_bin, lib, args.benchtime, args.count, sizes, binding)
 
     ordered_libraries = {lib_id: libraries[lib_id] for lib_id in LIB_ORDER if lib_id in libraries}
+    binding_prefix = " ".join(binding_display_prefix(binding))
+    if binding_prefix:
+        binding_prefix += " "
+    try:
+        output_dir = str(REPORTS_DIR.relative_to(BENCH_ROOT))
+    except ValueError:
+        output_dir = str(REPORTS_DIR)
     results = {
         "schema_version": 1,
         "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "benchtime": args.benchtime,
         "count": args.count,
+        "output_dir": output_dir,
         "benchmark_command": (
-            f"go test <package> -run '^$' -bench . -benchmem -benchtime={args.benchtime} -count={args.count}"
+            f"{binding_prefix}go test <package> -run '^$' -bench . -benchmem "
+            f"-benchtime={args.benchtime} -count={args.count}"
         ),
-        "environment": collect_environment(go_bin),
+        "cpu_binding": {
+            "enabled": binding.enabled,
+            "p_cores": binding.p_cores,
+            "e_cores": binding.e_cores,
+            "perflevel0_name": binding.perflevel0_name,
+            "perflevel1_name": binding.perflevel1_name,
+            "method": binding.method,
+        },
+        "environment": collect_environment(go_bin, binding),
         "payloads": sizes,
         "libraries": ordered_libraries,
     }
@@ -911,6 +1058,18 @@ def sorted_ranking_rows(results: dict[str, Any], metric: Metric) -> list[dict[st
     return rows
 
 
+def results_binding_prefix(results: dict[str, Any], include_gomaxprocs: bool = True) -> str:
+    env = results.get("environment", {})
+    parts: list[str] = []
+    if env.get("cpu_binding_enabled"):
+        if include_gomaxprocs and env.get("p_cores"):
+            parts.append(f"GOMAXPROCS={env['p_cores']}")
+        taskpolicy = env.get("taskpolicy")
+        if taskpolicy:
+            parts.extend([Path(taskpolicy).name, "-t", "0", "-l", "0"])
+    return " ".join(parts) + (" " if parts else "")
+
+
 def render_library_report(lib: dict[str, Any], results: dict[str, Any], payloads: dict[str, int]) -> str:
     lib_id = lib["id"]
     lines: list[str] = []
@@ -1057,9 +1216,19 @@ def render_library_report(lib: dict[str, Any], results: dict[str, Any], payloads
     lines.append("")
     lines.append("```bash")
     lines.append("cd test/benchmark")
-    lines.append(f"go test {lib['package']} -run '^$' -bench . -benchmem -benchtime={results['benchtime']} -count={results['count']}")
+    go_prefix = results_binding_prefix(results)
+    native_prefix = results_binding_prefix(results, include_gomaxprocs=False)
+    lines.append(
+        f"{go_prefix}go test {lib['package']} -run '^$' -bench . -benchmem "
+        f"-benchtime={results['benchtime']} -count={results['count']}"
+    )
     if lib_id == "simdjson":
-        lines.append("./simdjson/native/run.sh --samples " + str(results["count"]) + " --duration-ms " + str(parse_benchtime_ms(results["benchtime"])))
+        lines.append(
+            f"{native_prefix}./simdjson/native/run.sh --samples "
+            + str(results["count"])
+            + " --duration-ms "
+            + str(parse_benchtime_ms(results["benchtime"]))
+        )
     lines.append("```")
     lines.append("")
     lines.append("完整测试数据见 [results.json](results.json)；原始输出见 [`raw/`](raw/)。")
@@ -1083,6 +1252,18 @@ def render_global_report(results: dict[str, Any], payloads: dict[str, int]) -> s
     lines.append(f"| 操作系统 | {env.get('os', '')} |")
     lines.append(f"| 架构 | {env.get('arch', '')} |")
     lines.append(f"| CPU | {env.get('cpu', '')} ({env.get('logical_cpus', '?')} logical CPUs) |")
+    p_cores = env.get("p_cores")
+    e_cores = env.get("e_cores")
+    if p_cores:
+        lines.append(
+            f"| P/E 核 | P 核（perflevel0 / {env.get('perflevel0_name', '')}）: {p_cores} 核；"
+            f"E 核（perflevel1 / {env.get('perflevel1_name', '')}）: {e_cores or '?'} 核 |"
+        )
+    lines.append(f"| CPU 绑定 | {env.get('cpu_binding', 'disabled')} |")
+    output_dir = results.get("output_dir")
+    if output_dir:
+        output_display = output_dir if Path(output_dir).is_absolute() else f"test/benchmark/{output_dir}"
+        lines.append(f"| 报告目录 | `{output_display}` |")
     lines.append(f"| Go | {env.get('go_version', '')} ({env.get('goos', '')}/{env.get('goarch', '')}) |")
     lines.append(f"| C++ 编译器 | {env.get('clang_version', '')} |")
     lines.append(f"| 命令 | `{results['benchmark_command']}`；C++ simdjson 使用 `-O3 -std=c++17 -march=native -DNDEBUG -DSIMDJSON_EXCEPTIONS=0` |")
@@ -1106,6 +1287,13 @@ def render_global_report(results: dict[str, Any], payloads: dict[str, int]) -> s
     lines.append("- Decode 每个迭代都会重置目标对象：BaoHuLu 复用 `Readonly*` 并在每次解码后调用 `Reset()`"
                  "（保留 map/slice 容量与 parser cache；字符串 arena 在 `Reset()` 时释放、下次解码重建），其它库使用零值结构体"
                  "（BaoHuLu 的复用是其 API 设计的一部分，因此 AllTypes decode 分配显著更低；这不是遗漏 reset）。")
+    if env.get("cpu_binding_enabled"):
+        lines.append(
+            f"- CPU 绑定：本机 macOS Apple Silicon 有 P/E 两类核；macOS 没有公开的硬亲和 API，因此使用 "
+            f"`taskpolicy -t 0 -l 0` 将任务提升到最高 latency/throughput QoS（调度器推荐 P 核），并设置 "
+            f"`GOMAXPROCS={env.get('p_cores')}` 限制 Go runtime 到 P 核数量；C++ simdjson 同样通过 "
+            f"`taskpolicy -t 0 -l 0` 运行。"
+        )
     lines.append("- map 迭代顺序不确定，但所有编码器的 protobuf/JSON 字节长度一致（除上面 24 字节转义差异），语义一致性由各包测试验证。")
     lines.append("- `simdjson` 的 Go 包只支持 amd64 AVX2+CLMUL，本机 arm64 上跳过；C++ simdjson v5.5.0 在同一台机器上运行。"
                  "全局榜单使用 DOM parse + 全量遍历作为主指标（最接近 decode 全部字段），on-demand 和 parse-only 放在附录；它不物化 Go struct。")
@@ -1300,8 +1488,19 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--benchtime", default="1s", help="Go benchmark benchtime (default: 1s)")
     parser.add_argument("--count", type=int, default=3, help="Number of benchmark runs / native samples (default: 3)")
     parser.add_argument("--only", action="append", choices=LIB_ORDER, help="Only run selected library id(s); may be repeated")
-    parser.add_argument("--report-only", action="store_true", help="Regenerate reports from reports/results.json without running benchmarks")
+    parser.add_argument("--report-only", action="store_true", help="Regenerate reports from <output-dir>/results.json without running benchmarks")
     parser.add_argument("--skip-native", action="store_true", help="Skip the native C++ simdjson benchmark")
+    parser.add_argument(
+        "--output-dir",
+        default="reports",
+        help="Report output directory (relative to test/benchmark or absolute; default: reports)",
+    )
+    parser.add_argument(
+        "--bind-pcores",
+        choices=("auto", "on", "off"),
+        default="auto",
+        help="Bind macOS Apple Silicon benchmarks to P cores via taskpolicy + GOMAXPROCS (default: auto)",
+    )
     args = parser.parse_args(argv)
     if args.count < 1:
         parser.error("--count must be >= 1")
@@ -1310,6 +1509,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
+    configure_output_dir(args.output_dir)
     if args.report_only:
         if not RESULTS_PATH.exists():
             raise SystemExit(f"找不到 {RESULTS_PATH}；请先运行 benchmark。")

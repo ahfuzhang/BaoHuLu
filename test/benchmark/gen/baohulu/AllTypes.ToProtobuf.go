@@ -3,6 +3,7 @@
 package protobuf
 
 import (
+	"encoding/binary"
 	"math"
 	"math/bits"
 	"unsafe"
@@ -12,6 +13,7 @@ import (
 
 // Keep field-dependent imports valid for every message shape.
 var (
+	_ = binary.LittleEndian
 	_ = math.Float32bits
 	_ = bits.Len64
 	_ = unsafe.Pointer(nil)
@@ -648,10 +650,7 @@ func (m *AllTypes) marshalToSizedBufferVT(dAtA []byte) int {
 		i--
 		dAtA[i] = 16 /*(2<<3)|0=16, field=2, wireType=Varint*/
 		i -= 4
-		dAtA[i+3] = uint8(uint32(k) >> 24)
-		dAtA[i+2] = uint8(uint32(k) >> 16)
-		dAtA[i+1] = uint8(uint32(k) >> 8)
-		dAtA[i+0] = uint8(uint32(k))
+		binary.LittleEndian.PutUint32(dAtA[i:], uint32(k))
 		i--
 		dAtA[i] = 13 /*(1<<3)|5=13, field=1, wireType=32bit*/
 		// write outer map entry length + field tag
@@ -668,14 +667,7 @@ func (m *AllTypes) marshalToSizedBufferVT(dAtA []byte) int {
 		i--
 		dAtA[i] = 16 /*(2<<3)|0=16, field=2, wireType=Varint*/
 		i -= 8
-		dAtA[i+7] = uint8(uint64(k) >> 56)
-		dAtA[i+6] = uint8(uint64(k) >> 48)
-		dAtA[i+5] = uint8(uint64(k) >> 40)
-		dAtA[i+4] = uint8(uint64(k) >> 32)
-		dAtA[i+3] = uint8(uint64(k) >> 24)
-		dAtA[i+2] = uint8(uint64(k) >> 16)
-		dAtA[i+1] = uint8(uint64(k) >> 8)
-		dAtA[i+0] = uint8(uint64(k))
+		binary.LittleEndian.PutUint64(dAtA[i:], uint64(k))
 		i--
 		dAtA[i] = 9 /*(1<<3)|1=9, field=1, wireType=64bit*/
 		// write outer map entry length + field tag
@@ -692,10 +684,7 @@ func (m *AllTypes) marshalToSizedBufferVT(dAtA []byte) int {
 		i--
 		dAtA[i] = 16 /*(2<<3)|0=16, field=2, wireType=Varint*/
 		i -= 4
-		dAtA[i+3] = uint8(uint32(k) >> 24)
-		dAtA[i+2] = uint8(uint32(k) >> 16)
-		dAtA[i+1] = uint8(uint32(k) >> 8)
-		dAtA[i+0] = uint8(uint32(k))
+		binary.LittleEndian.PutUint32(dAtA[i:], uint32(k))
 		i--
 		dAtA[i] = 13 /*(1<<3)|5=13, field=1, wireType=32bit*/
 		// write outer map entry length + field tag
@@ -712,14 +701,7 @@ func (m *AllTypes) marshalToSizedBufferVT(dAtA []byte) int {
 		i--
 		dAtA[i] = 16 /*(2<<3)|0=16, field=2, wireType=Varint*/
 		i -= 8
-		dAtA[i+7] = uint8(uint64(k) >> 56)
-		dAtA[i+6] = uint8(uint64(k) >> 48)
-		dAtA[i+5] = uint8(uint64(k) >> 40)
-		dAtA[i+4] = uint8(uint64(k) >> 32)
-		dAtA[i+3] = uint8(uint64(k) >> 24)
-		dAtA[i+2] = uint8(uint64(k) >> 16)
-		dAtA[i+1] = uint8(uint64(k) >> 8)
-		dAtA[i+0] = uint8(uint64(k))
+		binary.LittleEndian.PutUint64(dAtA[i:], uint64(k))
 		i--
 		dAtA[i] = 9 /*(1<<3)|1=9, field=1, wireType=64bit*/
 		// write outer map entry length + field tag
@@ -874,15 +856,7 @@ func (m *AllTypes) marshalToSizedBufferVT(dAtA []byte) int {
 	}
 	if m.DoubleValue != 0 {
 		i -= 8
-		_dv := math.Float64bits(m.DoubleValue)
-		dAtA[i+7] = uint8(_dv >> 56)
-		dAtA[i+6] = uint8(_dv >> 48)
-		dAtA[i+5] = uint8(_dv >> 40)
-		dAtA[i+4] = uint8(_dv >> 32)
-		dAtA[i+3] = uint8(_dv >> 24)
-		dAtA[i+2] = uint8(_dv >> 16)
-		dAtA[i+1] = uint8(_dv >> 8)
-		dAtA[i+0] = uint8(_dv)
+		binary.LittleEndian.PutUint64(dAtA[i:], math.Float64bits(m.DoubleValue))
 		i--
 		dAtA[i] = 9 /*field=1, wireType=64bit, (1<<3)|1 (9)*/
 	}
@@ -903,37 +877,19 @@ func (m *AllTypes) marshalToSizedBufferVT(dAtA []byte) int {
 	}
 	if m.Fixed64Value != 0 {
 		i -= 8
-		dAtA[i+7] = uint8(m.Fixed64Value >> 56)
-		dAtA[i+6] = uint8(m.Fixed64Value >> 48)
-		dAtA[i+5] = uint8(m.Fixed64Value >> 40)
-		dAtA[i+4] = uint8(m.Fixed64Value >> 32)
-		dAtA[i+3] = uint8(m.Fixed64Value >> 24)
-		dAtA[i+2] = uint8(m.Fixed64Value >> 16)
-		dAtA[i+1] = uint8(m.Fixed64Value >> 8)
-		dAtA[i+0] = uint8(m.Fixed64Value)
+		binary.LittleEndian.PutUint64(dAtA[i:], m.Fixed64Value)
 		i--
 		dAtA[i] = 81 /*field=10, wireType=64bit, (10<<3)|1 (81)*/
 	}
 	if m.Sfixed64Value != 0 {
 		i -= 8
-		dAtA[i+7] = uint8(uint64(m.Sfixed64Value) >> 56)
-		dAtA[i+6] = uint8(uint64(m.Sfixed64Value) >> 48)
-		dAtA[i+5] = uint8(uint64(m.Sfixed64Value) >> 40)
-		dAtA[i+4] = uint8(uint64(m.Sfixed64Value) >> 32)
-		dAtA[i+3] = uint8(uint64(m.Sfixed64Value) >> 24)
-		dAtA[i+2] = uint8(uint64(m.Sfixed64Value) >> 16)
-		dAtA[i+1] = uint8(uint64(m.Sfixed64Value) >> 8)
-		dAtA[i+0] = uint8(uint64(m.Sfixed64Value))
+		binary.LittleEndian.PutUint64(dAtA[i:], uint64(m.Sfixed64Value))
 		i--
 		dAtA[i] = 97 /*field=12, wireType=64bit, (12<<3)|1 (97)*/
 	}
 	if m.FloatValue != 0 {
 		i -= 4
-		_fv := math.Float32bits(m.FloatValue)
-		dAtA[i+3] = uint8(_fv >> 24)
-		dAtA[i+2] = uint8(_fv >> 16)
-		dAtA[i+1] = uint8(_fv >> 8)
-		dAtA[i+0] = uint8(_fv)
+		binary.LittleEndian.PutUint32(dAtA[i:], math.Float32bits(m.FloatValue))
 		i--
 		dAtA[i] = 21 /*field=2, wireType=32bit, (2<<3)|5 (21)*/
 	}
@@ -954,19 +910,13 @@ func (m *AllTypes) marshalToSizedBufferVT(dAtA []byte) int {
 	}
 	if m.Fixed32Value != 0 {
 		i -= 4
-		dAtA[i+3] = uint8(m.Fixed32Value >> 24)
-		dAtA[i+2] = uint8(m.Fixed32Value >> 16)
-		dAtA[i+1] = uint8(m.Fixed32Value >> 8)
-		dAtA[i+0] = uint8(m.Fixed32Value)
+		binary.LittleEndian.PutUint32(dAtA[i:], m.Fixed32Value)
 		i--
 		dAtA[i] = 77 /*field=9, wireType=32bit, (9<<3)|5 (77)*/
 	}
 	if m.Sfixed32Value != 0 {
 		i -= 4
-		dAtA[i+3] = uint8(uint32(m.Sfixed32Value) >> 24)
-		dAtA[i+2] = uint8(uint32(m.Sfixed32Value) >> 16)
-		dAtA[i+1] = uint8(uint32(m.Sfixed32Value) >> 8)
-		dAtA[i+0] = uint8(uint32(m.Sfixed32Value))
+		binary.LittleEndian.PutUint32(dAtA[i:], uint32(m.Sfixed32Value))
 		i--
 		dAtA[i] = 93 /*field=11, wireType=32bit, (11<<3)|5 (93)*/
 	}

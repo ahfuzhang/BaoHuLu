@@ -3,6 +3,7 @@
 package protobuf
 
 import (
+	"encoding/binary"
 	"math"
 	"math/bits"
 	"unsafe"
@@ -12,6 +13,7 @@ import (
 
 // Keep field-dependent imports valid for every message shape.
 var (
+	_ = binary.LittleEndian
 	_ = math.Float32bits
 	_ = bits.Len64
 	_ = unsafe.Pointer(nil)

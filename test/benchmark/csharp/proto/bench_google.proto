@@ -1,0 +1,78 @@
+// Copy of ../../proto/bench.proto for Google.Protobuf (Grpc.Tools) code generation.
+// Only the C# namespace option differs; keep the messages identical.
+syntax = "proto3";
+
+package benchmark;
+
+option csharp_namespace = "BenchCs.GoogleProtobuf";
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_ACTIVE = 1;
+  STATUS_DISABLED = 2;
+}
+
+message Child {
+  // @varName=ChildID
+  // @jsonName=childid
+  int32 child_id = 1;
+  string ChildName = 2;
+}
+
+// ValueTypes contains only scalar and enum fields.
+message ValueTypes {
+  double DoubleValue = 1;
+  float FloatValue = 2;
+  int32 Int32Value = 3;
+  int64 Int64Value = 4;
+  uint32 Uint32Value = 5;
+  uint64 Uint64Value = 6;
+  sint32 Sint32Value = 7;
+  sint64 Sint64Value = 8;
+  fixed32 Fixed32Value = 9;
+  fixed64 Fixed64Value = 10;
+  sfixed32 Sfixed32Value = 11;
+  sfixed64 Sfixed64Value = 12;
+  bool BoolValue = 13;
+  Status Status = 16;
+}
+
+// AllTypes exercises every protobuf wire type and all supported map key types.
+message AllTypes {
+  double DoubleValue = 1;
+  float FloatValue = 2;
+  int32 Int32Value = 3;
+  int64 Int64Value = 4;
+  uint32 Uint32Value = 5;
+  uint64 Uint64Value = 6;
+  sint32 Sint32Value = 7;
+  sint64 Sint64Value = 8;
+  fixed32 Fixed32Value = 9;
+  fixed64 Fixed64Value = 10;
+  sfixed32 Sfixed32Value = 11;
+  sfixed64 Sfixed64Value = 12;
+  bool BoolValue = 13;
+  string StringValue = 14;
+  bytes BytesValue = 15;
+  Status Status = 16;
+  Child Child = 17;
+  repeated int32 Numbers = 18;
+  repeated string Tags = 19;
+  map<string, int32> Scores = 20;
+  map<int32, int32> m1 = 1000;
+  map<int64, int32> m2 = 1001;
+  map<uint32, int32> m3 = 1002;
+  map<uint64, int32> m4 = 1003;
+  map<sint32, int32> m5 = 1004;
+  map<sint64, int32> m6 = 1005;
+  map<fixed32, int32> m7 = 1006;
+  map<fixed64, int32> m8 = 1007;
+  map<sfixed32, int32> m9 = 1008;
+  map<sfixed64, int32> m10 = 1009;
+  map<string, ValueTypes> values = 1010;
+  AllTypes next = 1011;
+  map<uint64, AllTypes> children = 1012;
+  map<string, bytes> m13 = 1102;
+  map<string, Status> m14 = 1103;
+  int32 big_tag = 536870911;
+}

@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>BaoHuLu.CSharpBench</AssemblyName>
+    <RootNamespace>BenchCs</RootNamespace>
+    <Optimize>true</Optimize>
+    <TieredPGO>true</TieredPGO>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <NoWarn>$(NoWarn);CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8625;CS0618;NU1903;NU1902</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
+    <!-- BaoHuLu C# runtime -->
+    <PackageReference Include="QiWa.Common" Version="0.2.3" />
+    <!-- Protobuf -->
+    <PackageReference Include="Google.Protobuf" Version="3.37.1" />
+    <PackageReference Include="Grpc.Tools" Version="2.86.0" PrivateAssets="all" />
+    <PackageReference Include="protobuf-net" Version="3.4.68" />
+    <PackageReference Include="protobuf-net.BuildTools" Version="3.3.8" PrivateAssets="all" />
+    <PackageReference Include="LightProto" Version="1.4.1" />
+    <!-- JSON -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="SpanJson" Version="4.2.1" />
+    <PackageReference Include="Utf8Json" Version="1.3.7" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Google.Protobuf message types: BenchCs.GoogleProtobuf -->
+    <Protobuf Include="proto/bench_google.proto" GrpcServices="None" />
+    <!-- protobuf-net message types (protogen source generator): BenchCs.ProtobufNet -->
+    <AdditionalFiles Include="proto/bench_pbnet.proto" />
+    <!-- Canonical payloads shared with the Go suite (like go:embed) -->
+    <EmbeddedResource Include="../internal/benchdata/data/*.json;../internal/benchdata/data/*.pb" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

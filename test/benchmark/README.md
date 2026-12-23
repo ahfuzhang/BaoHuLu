@@ -12,6 +12,13 @@
 - `reports/charts/*.svg`：8 个维度的柱状图
 - `reports/raw/`：原始 `go test -bench` 输出和 native simdjson JSONL 输出
 
+以上为 darwin/arm64（Apple M5 Ultra）的结果。Linux/amd64（Intel Core Ultra 7 265KF，全程绑定 E-core）
+的同结构报告放在 `reports_linux_amd64_<YYYYMMDD_HHMM>/` 目录下（目录名为运行时间），例如：
+
+- [`reports_linux_amd64_20261223_1351/`](reports_linux_amd64_20261223_1351/global.md)：基线（`ac71629`）
+- [`reports_linux_amd64_20261223_1403/`](reports_linux_amd64_20261223_1403/global.md)：fixed64/32/double 编码优化后（`1fa9ff9`）
+- [`reports_linux_amd64_20261223_1429/`](reports_linux_amd64_20261223_1429/global.md)：Protobuf 解码 tag/varint 内联优化后（`3c9109b`）
+
 ## 目录结构
 
 ```text
@@ -165,6 +172,32 @@ go test ./go_faster_jx -run '^$' -bench . -benchmem -benchtime=1s -count=3
 
 ```bash
 go test ./...
+```
+
+### Linux 上绑定 CPU 运行（大小核机器）
+
+`--cpus` 会在脚本启动时调用 `sched_setaffinity`，所有 `go test` 测试进程和 native simdjson 进程都继承该亲和性；
+`--reports-dir`（`--output-dir` 的别名）指定报告输出目录（相对 `test/benchmark`）。Intel 混合架构上 `/sys/devices/cpu_atom/cpus` 给出 E-core 列表，
+报告会记录绑定的 CPU、核心类型、GOMAXPROCS、cpufreq governor 和运行前后的 loadavg。Linux 报告的生成命令：
+
+```bash
+cat /sys/devices/cpu_atom/cpus          # E-core 列表，本机为 8-19
+GOTOOLCHAIN=go1.27.5 python3 scripts/bench_report.py \
+  --cpus 8-19 --reports-dir reports_linux_amd64_$(date +%Y%m%d_%H%M) --benchtime 1s --count 5
+```
+
+如果 `clang++` 报 `'cassert' file not found`，说明 clang 选中了未安装 libstdc++ 头文件的 GCC 版本
+（例如 Ubuntu 24.04 上选中 GCC 14、但只装了 GCC 13 的头文件），可以通过 `CXXFLAGS` 指定 GCC 安装目录
+（报告中会记录实际使用的 `CXXFLAGS`）：
+
+```bash
+export CXXFLAGS="-O3 -std=c++17 -march=native -DNDEBUG -DSIMDJSON_EXCEPTIONS=0 --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13"
+```
+
+只重新渲染 Linux 报告：
+
+```bash
+python3 scripts/bench_report.py --report-only --reports-dir reports_linux_amd64_20261223_1429
 ```
 
 ### 重新生成 canonical 数据

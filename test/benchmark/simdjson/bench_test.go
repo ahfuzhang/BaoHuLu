@@ -31,7 +31,7 @@ func BenchmarkAllTypes_JSONDecode(b *testing.B) {
 	}
 	var sum uint64
 	var count int
-	if err := walkIter(pj.Iter(), &sum, &count); err != nil {
+	if err := walkParsed(pj, &sum, &count); err != nil {
 		b.Fatal(err)
 	}
 	b.SetBytes(int64(len(data)))
@@ -44,7 +44,7 @@ func BenchmarkAllTypes_JSONDecode(b *testing.B) {
 		}
 		sum = 0
 		count = 0
-		if err := walkIter(pj.Iter(), &sum, &count); err != nil {
+		if err := walkParsed(pj, &sum, &count); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -63,7 +63,7 @@ func BenchmarkValueTypes_JSONDecode(b *testing.B) {
 	}
 	var sum uint64
 	var count int
-	if err := walkIter(pj.Iter(), &sum, &count); err != nil {
+	if err := walkParsed(pj, &sum, &count); err != nil {
 		b.Fatal(err)
 	}
 	b.SetBytes(int64(len(data)))
@@ -76,11 +76,24 @@ func BenchmarkValueTypes_JSONDecode(b *testing.B) {
 		}
 		sum = 0
 		count = 0
-		if err := walkIter(pj.Iter(), &sum, &count); err != nil {
+		if err := walkParsed(pj, &sum, &count); err != nil {
 			b.Fatal(err)
 		}
 	}
 	benchSink = sum ^ uint64(count)
+}
+
+// walkParsed visits every root document in pj. A fresh Iter from pj.Iter() is
+// positioned before the first tape entry, so it must be advanced before its
+// Type() is meaningful.
+func walkParsed(pj *simdjson.ParsedJson, sum *uint64, count *int) error {
+	it := pj.Iter()
+	for it.Advance() != simdjson.TypeNone {
+		if err := walkIter(it, sum, count); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func walkIter(it simdjson.Iter, sum *uint64, count *int) error {
@@ -175,7 +188,7 @@ func TestSimdJSONGoParse(t *testing.T) {
 	}
 	var sum uint64
 	var count int
-	if err := walkIter(pj.Iter(), &sum, &count); err != nil {
+	if err := walkParsed(pj, &sum, &count); err != nil {
 		t.Fatal(err)
 	}
 	if sum == 0 || count == 0 {

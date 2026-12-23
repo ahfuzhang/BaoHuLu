@@ -3,6 +3,7 @@
 package protobuf
 
 import (
+	"encoding/binary"
 	"fmt"
 	"io"
 	"math"
@@ -13,6 +14,7 @@ import (
 
 // Keep field-dependent imports valid for every message shape.
 var (
+	_ = binary.LittleEndian
 	_ = fmt.Errorf
 	_ = io.ErrUnexpectedEOF
 	_ = math.Float32bits
@@ -45,7 +47,15 @@ func (r *ReadonlyValueTypes) fromProtobuf(in []byte, depth int) error {
 	for len(in) > 0 {
 		var fieldNum int
 		var wt utils.WireType
-		fieldNum, wt, in, err = utils.ConsumeTag(in)
+		if _c := in[0]; _c < 0x80 {
+			fieldNum, wt = int(_c>>3), utils.WireType(_c&7)
+			in = in[1:]
+		} else if len(in) > 1 && in[1] < 0x80 {
+			fieldNum, wt = int(_c&0x7f)>>3|int(in[1])<<4, utils.WireType(_c&7)
+			in = in[2:]
+		} else {
+			fieldNum, wt, in, err = utils.ConsumeTag(in) // 字段号 >= 2048 或数据有误，很少见
+		}
 		// [安全加固] tag 后面必须还有值：任何 wire type 的值都至少 1 字节（group 不支持，会在 SkipField 报错）。
 		// 不检查时，像 []byte{0x18} 这样只有 tag 的输入会让 utils 的读函数访问 b[0] 而 panic。
 		// ConsumeTag 出错时返回的 rest 一定为空，所以这一个分支同时处理了它的错误，热路径上没有多出判断。
@@ -60,144 +70,316 @@ func (r *ReadonlyValueTypes) fromProtobuf(in []byte, depth int) error {
 			if wt != utils.WireType64bit {
 				return fmt.Errorf("proto: wrong wireType = %d for field DoubleValue", wt)
 			}
-			r.DoubleValue, in, err = utils.ReadDouble(in)
-			if err != nil {
-				return err
+			if len(in) < 8 {
+				return io.ErrUnexpectedEOF
 			}
+			r.DoubleValue = math.Float64frombits(binary.LittleEndian.Uint64(in))
+			in = in[8:]
 		case ValueTypesInt64ValueTag: // Int64Value
 			if wt == utils.WireTypeVarint {
-				r.Int64Value, in, err = utils.ReadInt64(in)
+				_v := uint64(in[0])
+				if _v < 0x80 {
+					in = in[1:]
+				} else {
+					_v &= 0x7f
+					_i := 1
+					for _s := uint(7); ; _s += 7 {
+						if _i >= len(in) {
+							return io.ErrUnexpectedEOF
+						}
+						if _s >= 64 {
+							return fmt.Errorf("proto: varint overflow")
+						}
+						_vb := in[_i]
+						_i++
+						_v |= uint64(_vb&0x7f) << _s
+						if _vb < 0x80 {
+							break
+						}
+					}
+					in = in[_i:]
+				}
+				r.Int64Value = int64(_v)
 			} else if wt == utils.WireType64bit {
-				var _fv uint64
-				_fv, in, err = utils.ReadFixed64(in)
-				r.Int64Value = int64(_fv)
+				if len(in) < 8 {
+					return io.ErrUnexpectedEOF
+				}
+				r.Int64Value = int64(binary.LittleEndian.Uint64(in))
+				in = in[8:]
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field Int64Value", wt)
 			}
-			if err != nil {
-				return err
-			}
 		case ValueTypesUint64ValueTag: // Uint64Value
 			if wt == utils.WireTypeVarint {
-				r.Uint64Value, in, err = utils.ReadUint64(in)
+				_v := uint64(in[0])
+				if _v < 0x80 {
+					in = in[1:]
+				} else {
+					_v &= 0x7f
+					_i := 1
+					for _s := uint(7); ; _s += 7 {
+						if _i >= len(in) {
+							return io.ErrUnexpectedEOF
+						}
+						if _s >= 64 {
+							return fmt.Errorf("proto: varint overflow")
+						}
+						_vb := in[_i]
+						_i++
+						_v |= uint64(_vb&0x7f) << _s
+						if _vb < 0x80 {
+							break
+						}
+					}
+					in = in[_i:]
+				}
+				r.Uint64Value = _v
 			} else if wt == utils.WireType64bit {
-				r.Uint64Value, in, err = utils.ReadFixed64(in)
+				if len(in) < 8 {
+					return io.ErrUnexpectedEOF
+				}
+				r.Uint64Value = binary.LittleEndian.Uint64(in)
+				in = in[8:]
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field Uint64Value", wt)
 			}
-			if err != nil {
-				return err
-			}
 		case ValueTypesSint64ValueTag: // Sint64Value
 			if wt == utils.WireTypeVarint {
-				r.Sint64Value, in, err = utils.ReadSint64(in)
+				_v := uint64(in[0])
+				if _v < 0x80 {
+					in = in[1:]
+				} else {
+					_v &= 0x7f
+					_i := 1
+					for _s := uint(7); ; _s += 7 {
+						if _i >= len(in) {
+							return io.ErrUnexpectedEOF
+						}
+						if _s >= 64 {
+							return fmt.Errorf("proto: varint overflow")
+						}
+						_vb := in[_i]
+						_i++
+						_v |= uint64(_vb&0x7f) << _s
+						if _vb < 0x80 {
+							break
+						}
+					}
+					in = in[_i:]
+				}
+				r.Sint64Value = int64(_v>>1 ^ -(_v & 1))
 			} else if wt == utils.WireType64bit {
-				var _fv uint64
-				_fv, in, err = utils.ReadFixed64(in)
-				r.Sint64Value = int64(_fv)
+				if len(in) < 8 {
+					return io.ErrUnexpectedEOF
+				}
+				r.Sint64Value = int64(binary.LittleEndian.Uint64(in))
+				in = in[8:]
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field Sint64Value", wt)
-			}
-			if err != nil {
-				return err
 			}
 		case ValueTypesFixed64ValueTag: // Fixed64Value
 			if wt != utils.WireType64bit {
 				return fmt.Errorf("proto: wrong wireType = %d for field Fixed64Value", wt)
 			}
-			r.Fixed64Value, in, err = utils.ReadFixed64(in)
-			if err != nil {
-				return err
+			if len(in) < 8 {
+				return io.ErrUnexpectedEOF
 			}
+			r.Fixed64Value = binary.LittleEndian.Uint64(in)
+			in = in[8:]
 		case ValueTypesSfixed64ValueTag: // Sfixed64Value
 			if wt != utils.WireType64bit {
 				return fmt.Errorf("proto: wrong wireType = %d for field Sfixed64Value", wt)
 			}
-			r.Sfixed64Value, in, err = utils.ReadSfixed64(in)
-			if err != nil {
-				return err
+			if len(in) < 8 {
+				return io.ErrUnexpectedEOF
 			}
+			r.Sfixed64Value = int64(binary.LittleEndian.Uint64(in))
+			in = in[8:]
 		case ValueTypesFloatValueTag: // FloatValue
 			if wt != utils.WireType32bit {
 				return fmt.Errorf("proto: wrong wireType = %d for field FloatValue", wt)
 			}
-			r.FloatValue, in, err = utils.ReadFloat(in)
-			if err != nil {
-				return err
+			if len(in) < 4 {
+				return io.ErrUnexpectedEOF
 			}
+			r.FloatValue = math.Float32frombits(binary.LittleEndian.Uint32(in))
+			in = in[4:]
 		case ValueTypesInt32ValueTag: // Int32Value
 			if wt == utils.WireTypeVarint {
-				r.Int32Value, in, err = utils.ReadInt32(in)
+				_v := uint64(in[0])
+				if _v < 0x80 {
+					in = in[1:]
+				} else {
+					_v &= 0x7f
+					_i := 1
+					for _s := uint(7); ; _s += 7 {
+						if _i >= len(in) {
+							return io.ErrUnexpectedEOF
+						}
+						if _s >= 64 {
+							return fmt.Errorf("proto: varint overflow")
+						}
+						_vb := in[_i]
+						_i++
+						_v |= uint64(_vb&0x7f) << _s
+						if _vb < 0x80 {
+							break
+						}
+					}
+					in = in[_i:]
+				}
+				r.Int32Value = int32(_v)
 			} else if wt == utils.WireType32bit {
-				var _fv uint32
-				_fv, in, err = utils.ReadFixed32(in)
-				r.Int32Value = int32(_fv)
+				if len(in) < 4 {
+					return io.ErrUnexpectedEOF
+				}
+				r.Int32Value = int32(binary.LittleEndian.Uint32(in))
+				in = in[4:]
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field Int32Value", wt)
 			}
-			if err != nil {
-				return err
-			}
 		case ValueTypesUint32ValueTag: // Uint32Value
 			if wt == utils.WireTypeVarint {
-				r.Uint32Value, in, err = utils.ReadUint32(in)
+				_v := uint64(in[0])
+				if _v < 0x80 {
+					in = in[1:]
+				} else {
+					_v &= 0x7f
+					_i := 1
+					for _s := uint(7); ; _s += 7 {
+						if _i >= len(in) {
+							return io.ErrUnexpectedEOF
+						}
+						if _s >= 64 {
+							return fmt.Errorf("proto: varint overflow")
+						}
+						_vb := in[_i]
+						_i++
+						_v |= uint64(_vb&0x7f) << _s
+						if _vb < 0x80 {
+							break
+						}
+					}
+					in = in[_i:]
+				}
+				r.Uint32Value = uint32(_v)
 			} else if wt == utils.WireType32bit {
-				r.Uint32Value, in, err = utils.ReadFixed32(in)
+				if len(in) < 4 {
+					return io.ErrUnexpectedEOF
+				}
+				r.Uint32Value = binary.LittleEndian.Uint32(in)
+				in = in[4:]
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field Uint32Value", wt)
 			}
-			if err != nil {
-				return err
-			}
 		case ValueTypesSint32ValueTag: // Sint32Value
 			if wt == utils.WireTypeVarint {
-				r.Sint32Value, in, err = utils.ReadSint32(in)
+				_v := uint64(in[0])
+				if _v < 0x80 {
+					in = in[1:]
+				} else {
+					_v &= 0x7f
+					_i := 1
+					for _s := uint(7); ; _s += 7 {
+						if _i >= len(in) {
+							return io.ErrUnexpectedEOF
+						}
+						if _s >= 64 {
+							return fmt.Errorf("proto: varint overflow")
+						}
+						_vb := in[_i]
+						_i++
+						_v |= uint64(_vb&0x7f) << _s
+						if _vb < 0x80 {
+							break
+						}
+					}
+					in = in[_i:]
+				}
+				r.Sint32Value = int32(uint32(_v)>>1 ^ -(uint32(_v) & 1))
 			} else if wt == utils.WireType32bit {
 				// This is only compatibility decoding logic; there is no risk.
 				// Note: the RewriteDatatype feature may make the binary format incompatible with code generated by other tools, so the data cannot be decoded
-				var _fv uint32
-				_fv, in, err = utils.ReadFixed32(in)
-				r.Sint32Value = int32(_fv)
+				if len(in) < 4 {
+					return io.ErrUnexpectedEOF
+				}
+				r.Sint32Value = int32(binary.LittleEndian.Uint32(in))
+				in = in[4:]
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field Sint32Value", wt)
-			}
-			if err != nil {
-				return err
 			}
 		case ValueTypesFixed32ValueTag: // Fixed32Value
 			if wt != utils.WireType32bit {
 				return fmt.Errorf("proto: wrong wireType = %d for field Fixed32Value", wt)
 			}
-			r.Fixed32Value, in, err = utils.ReadFixed32(in)
-			if err != nil {
-				return err
+			if len(in) < 4 {
+				return io.ErrUnexpectedEOF
 			}
+			r.Fixed32Value = binary.LittleEndian.Uint32(in)
+			in = in[4:]
 		case ValueTypesSfixed32ValueTag: // Sfixed32Value
 			if wt != utils.WireType32bit {
 				return fmt.Errorf("proto: wrong wireType = %d for field Sfixed32Value", wt)
 			}
-			r.Sfixed32Value, in, err = utils.ReadSfixed32(in)
-			if err != nil {
-				return err
+			if len(in) < 4 {
+				return io.ErrUnexpectedEOF
 			}
+			r.Sfixed32Value = int32(binary.LittleEndian.Uint32(in))
+			in = in[4:]
 		case ValueTypesStatusTag: // Status
 			if wt != utils.WireTypeVarint {
 				return fmt.Errorf("proto: wrong wireType = %d for field Status", wt)
 			}
-			var ev int32
-			ev, in, err = utils.ReadInt32(in)
-			if err != nil {
-				return err
+			_v := uint64(in[0])
+			if _v < 0x80 {
+				in = in[1:]
+			} else {
+				_v &= 0x7f
+				_i := 1
+				for _s := uint(7); ; _s += 7 {
+					if _i >= len(in) {
+						return io.ErrUnexpectedEOF
+					}
+					if _s >= 64 {
+						return fmt.Errorf("proto: varint overflow")
+					}
+					_vb := in[_i]
+					_i++
+					_v |= uint64(_vb&0x7f) << _s
+					if _vb < 0x80 {
+						break
+					}
+				}
+				in = in[_i:]
 			}
-			r.Status = Status(ev)
+			r.Status = Status(int32(_v))
 		case ValueTypesBoolValueTag: // BoolValue
 			if wt != utils.WireTypeVarint {
 				return fmt.Errorf("proto: wrong wireType = %d for field BoolValue", wt)
 			}
-			r.BoolValue, in, err = utils.ReadBool(in)
-			if err != nil {
-				return err
+			_v := uint64(in[0])
+			if _v < 0x80 {
+				in = in[1:]
+			} else {
+				_v &= 0x7f
+				_i := 1
+				for _s := uint(7); ; _s += 7 {
+					if _i >= len(in) {
+						return io.ErrUnexpectedEOF
+					}
+					if _s >= 64 {
+						return fmt.Errorf("proto: varint overflow")
+					}
+					_vb := in[_i]
+					_i++
+					_v |= uint64(_vb&0x7f) << _s
+					if _vb < 0x80 {
+						break
+					}
+				}
+				in = in[_i:]
 			}
+			r.BoolValue = _v != 0
 		default:
 			// [安全加固] 字段号必须在 1..2^29-1 之间（protobuf 规范，protobuf-go 同样拒绝）。
 			// 只在未知字段分支检查，已知字段不经过这里，没有额外开销。

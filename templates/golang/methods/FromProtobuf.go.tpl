@@ -8,10 +8,17 @@
   3. 内存放大：取消固定预分配，改为按真实出现的元素个数分配（见 partials/protobuf.tpl 的 pbCountRun）。
   4. wire type：map entry 的 key/value 按“字段号 + wire type”匹配；repeated 标量同时支持 packed 与非 packed 编码，
      其他 wire type 直接报错，避免把整数当长度、把长度当整数的类型混淆。
+  5. 定长字段（fixed32/fixed64/sfixed32/sfixed64/float/double，以及整数字段的 32bit/64bit 兼容分支）：
+     不调用 utils.ReadFixed32/64（超出内联预算，每个字段一次函数调用），而是先检查剩余长度，
+     不足时返回 io.ErrUnexpectedEOF，再用 binary.LittleEndian.Uint32/Uint64 直接读取（见 partials/protobuf.tpl 的 pbFixedRead）。
+  6. tag 与 varint 字段（int32/int64/uint32/uint64/sint32/sint64/bool/enum）：仿照 vtprotobuf 的 UnmarshalVT，
+     在生成阶段展开解码代码，不调用 utils.ConsumeTag / utils.ReadVarint 等函数（见 partials/protobuf.tpl 的 pbTag、pbVarint）。
+     只有字段号 >= 2048 的 tag 仍走 utils.ConsumeTag；string/bytes/message 等长度前缀字段仍使用 utils。
 */ -}}
 {{template "partials/header.go.tpl" .}}
 
 import (
+	"encoding/binary"
 	"fmt"
 	"io"
 	"math"
@@ -25,6 +32,7 @@ import (
 
 // Keep field-dependent imports valid for every message shape.
 var (
+	_ = binary.LittleEndian
 	_ = fmt.Errorf
 	_ = io.ErrUnexpectedEOF
 	_ = math.Float32bits
@@ -77,7 +85,7 @@ func (r *Readonly{{$goName}}) fromProtobuf(in []byte, depth int) error {
 	for len(in) > 0 {
 		var fieldNum int
 		var wt utils.WireType
-		fieldNum, wt, in, err = utils.ConsumeTag(in)
+{{template "pbTag" (dict "Buf" "in" "Num" "fieldNum" "Wt" "wt" "I" "\t\t")}}
 		// [安全加固] tag 后面必须还有值：任何 wire type 的值都至少 1 字节（group 不支持，会在 SkipField 报错）。
 		// 不检查时，像 []byte{0x18} 这样只有 tag 的输入会让 utils 的读函数访问 b[0] 而 panic。
 		// ConsumeTag 出错时返回的 rest 一定为空，所以这一个分支同时处理了它的错误，热路径上没有多出判断。
@@ -133,7 +141,7 @@ func (r *Readonly{{$goName}}) fromProtobuf(in []byte, depth int) error {
 			for len(entryData) > 0 {
 				var efn int
 				var ewt utils.WireType
-				efn, ewt, entryData, err = utils.ConsumeTag(entryData)
+{{template "pbTag" (dict "Buf" "entryData" "Num" "efn" "Wt" "ewt" "I" "\t\t\t\t")}}
 				// [安全加固] 同主循环：tag 后必须还有值，并合并处理 ConsumeTag 的错误。
 				if len(entryData) == 0 {
 					if err == nil {
@@ -143,10 +151,22 @@ func (r *Readonly{{$goName}}) fromProtobuf(in []byte, depth int) error {
 				}
 				// [安全加固] 按“字段号 + wire type”一起匹配，wire type 不符的 key/value 当作未知字段跳过（与 protobuf-go 一致），
 				// 不会再把 varint 当长度、把长度当整数读。合并在同一个 switch 里，没有额外分支。
-				// efn 来自 ConsumeTag，不超过 2^61-1，左移 3 位不会回绕成 8..23 之间的值，不会误匹配。
+				// efn 来自 tag 解码，不超过 2^61-1，左移 3 位不会回绕成 8..23 之间的值，不会误匹配。
 				switch efn<<3 | int(ewt) {
 				case 1<<3 | {{$keyWT}}: // key
+					{{- if pbFixedSize .MapKey}}
+					if len(entryData) < {{pbFixedSize .MapKey}} {
+						err = io.ErrUnexpectedEOF
+						break
+					}
+					mKey = {{pbFixedRead .MapKey "entryData"}}
+					entryData = entryData[{{pbFixedSize .MapKey}}:]
+					{{- else if pbIsVarint .MapKey}}
+{{template "pbVarint" (dict "Buf" "entryData" "I" "\t\t\t\t\t")}}
+					mKey = {{pbVarintConv .MapKey "_v"}}
+					{{- else}}
 					mKey, entryData, err = {{readFunc .MapKey}}(entryData)
+					{{- end}}
 					{{- if eq .MapKey "string"}}
 					mKey = r.strArena.PutString(mKey) // The string must be copied; otherwise, Reset() may cause the string content to be set to \0.
 					{{- end}}
@@ -159,11 +179,18 @@ func (r *Readonly{{$goName}}) fromProtobuf(in []byte, depth int) error {
 					}
 					err = r._{{.Name}}Arr[_mValIdx].fromProtobufWithArena(_subBytes, r.strArena, depth+1) // reuse parent message's arena
 					{{- else if mapValIsEnum .MapVal}}
-					{
-						var _ev int32
-						_ev, entryData, err = utils.ReadInt32(entryData)
-						mVal = {{mapValGoType .MapVal}}(_ev)
+{{template "pbVarint" (dict "Buf" "entryData" "I" "\t\t\t\t\t")}}
+					mVal = {{mapValGoType .MapVal}}(int32(_v))
+					{{- else if pbIsVarint .MapVal}}
+{{template "pbVarint" (dict "Buf" "entryData" "I" "\t\t\t\t\t")}}
+					mVal = {{pbVarintConv .MapVal "_v"}}
+					{{- else if pbFixedSize .MapVal}}
+					if len(entryData) < {{pbFixedSize .MapVal}} {
+						err = io.ErrUnexpectedEOF
+						break
 					}
+					mVal = {{pbFixedRead .MapVal "entryData"}}
+					entryData = entryData[{{pbFixedSize .MapVal}}:]
 					{{- else}}
 					mVal, entryData, err = {{readFunc .MapVal}}(entryData)
 					{{- if eq .MapVal "string"}}
@@ -225,21 +252,31 @@ func (r *Readonly{{$goName}}) fromProtobuf(in []byte, depth int) error {
 				if cap(r.{{.Name}})-len(r.{{.Name}}) < _n {
 					r.{{.Name}} = append(make({{.ReaderType}}, 0, len(r.{{.Name}})+max(_n, len(r.{{.Name}}))), r.{{.Name}}...)
 				}
+				{{- if pbFixedSize .Type}}
+				// 长度已校验为 {{pbFixedSize .Type}} 的整数倍，循环条件同时保证读取不越界。
+				for len(packedData) >= {{pbFixedSize .Type}} {
+					r.{{.Name}} = append(r.{{.Name}}, {{pbFixedRead .Type "packedData"}})
+					packedData = packedData[{{pbFixedSize .Type}}:]
+				}
+				{{- else}}
 				for len(packedData) > 0 {
-					var pv {{mapKeyGoType .Type}}
-					pv, packedData, err = {{readFunc .Type}}(packedData)
-					if err != nil {
-						return err
-					}
+{{template "pbVarint" (dict "Buf" "packedData" "I" "\t\t\t\t\t")}}
+					pv := {{pbVarintConv .Type "_v"}} // 先赋值再 append：放在调用参数里时 gofmt 的空格规则不同
 					r.{{.Name}} = append(r.{{.Name}}, pv)
 				}
+				{{- end}}
 			} else if wt == {{protoWireType .Type}} {
-				var pv {{mapKeyGoType .Type}}
-				pv, in, err = {{readFunc .Type}}(in)
-				if err != nil {
-					return err
+				{{- if pbFixedSize .Type}}
+				if len(in) < {{pbFixedSize .Type}} {
+					return io.ErrUnexpectedEOF
 				}
+				r.{{.Name}} = append(r.{{.Name}}, {{pbFixedRead .Type "in"}})
+				in = in[{{pbFixedSize .Type}}:]
+				{{- else}}
+{{template "pbVarint" (dict "Buf" "in" "I" "\t\t\t\t")}}
+				pv := {{pbVarintConv .Type "_v"}}
 				r.{{.Name}} = append(r.{{.Name}}, pv)
+				{{- end}}
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field {{.Name}}", wt)
 			}
@@ -302,123 +339,101 @@ func (r *Readonly{{$goName}}) fromProtobuf(in []byte, depth int) error {
 				return err
 			}
 {{- else if .IsDecimal}}
-			var _rawDouble{{.Name}} float64
-			_rawDouble{{.Name}}, in, err = utils.ReadDouble(in)
-			if err != nil {
-				return err
+			if len(in) < 8 {
+				return io.ErrUnexpectedEOF
 			}
+			_rawDouble{{.Name}} := {{pbFixedRead "double" "in"}}
+			in = in[8:]
 			r.{{.Name}} = decimal.MustNew(int64(math.Round(_rawDouble{{.Name}}*math.Pow10({{.DecimalRound}}))), {{.DecimalRound}})
-{{- else if eq .Type "double"}}
-			r.{{.Name}}, in, err = utils.ReadDouble(in)
-			if err != nil {
-				return err
+{{- else if pbFixedSize .Type}}
+			if len(in) < {{pbFixedSize .Type}} {
+				return io.ErrUnexpectedEOF
 			}
-{{- else if eq .Type "float"}}
-			r.{{.Name}}, in, err = utils.ReadFloat(in)
-			if err != nil {
-				return err
-			}
-{{- else if eq .Type "fixed32"}}
-			r.{{.Name}}, in, err = utils.ReadFixed32(in)
-			if err != nil {
-				return err
-			}
-{{- else if eq .Type "fixed64"}}
-			r.{{.Name}}, in, err = utils.ReadFixed64(in)
-			if err != nil {
-				return err
-			}
-{{- else if eq .Type "sfixed32"}}
-			r.{{.Name}}, in, err = utils.ReadSfixed32(in)
-			if err != nil {
-				return err
-			}
-{{- else if eq .Type "sfixed64"}}
-			r.{{.Name}}, in, err = utils.ReadSfixed64(in)
-			if err != nil {
-				return err
-			}
+			r.{{.Name}} = {{pbFixedRead .Type "in"}}
+			in = in[{{pbFixedSize .Type}}:]
 {{- else if eq .Type "sint32"}}
 			if wt == utils.WireTypeVarint {
-				r.{{.Name}}, in, err = utils.ReadSint32(in)
+{{template "pbVarint" (dict "Buf" "in" "I" "\t\t\t\t")}}
+				r.{{.Name}} = {{pbVarintConv "sint32" "_v"}}
 			} else if wt == utils.WireType32bit {
 				// This is only compatibility decoding logic; there is no risk.
 				// Note: the RewriteDatatype feature may make the binary format incompatible with code generated by other tools, so the data cannot be decoded
-				var _fv uint32
-				_fv, in, err = utils.ReadFixed32(in)
-				r.{{.Name}} = int32(_fv)
+				if len(in) < 4 {
+					return io.ErrUnexpectedEOF
+				}
+				r.{{.Name}} = int32(binary.LittleEndian.Uint32(in))
+				in = in[4:]
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field {{.Name}}", wt)
-			}
-			if err != nil {
-				return err
 			}
 {{- else if eq .Type "sint64"}}
 			if wt == utils.WireTypeVarint {
-				r.{{.Name}}, in, err = utils.ReadSint64(in)
+{{template "pbVarint" (dict "Buf" "in" "I" "\t\t\t\t")}}
+				r.{{.Name}} = {{pbVarintConv "sint64" "_v"}}
 			} else if wt == utils.WireType64bit {
-				var _fv uint64
-				_fv, in, err = utils.ReadFixed64(in)
-				r.{{.Name}} = int64(_fv)
+				if len(in) < 8 {
+					return io.ErrUnexpectedEOF
+				}
+				r.{{.Name}} = int64(binary.LittleEndian.Uint64(in))
+				in = in[8:]
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field {{.Name}}", wt)
-			}
-			if err != nil {
-				return err
 			}
 {{- else if eq .Type "int32"}}
 			if wt == utils.WireTypeVarint {
-				r.{{.Name}}, in, err = utils.ReadInt32(in)
+{{template "pbVarint" (dict "Buf" "in" "I" "\t\t\t\t")}}
+				r.{{.Name}} = {{pbVarintConv "int32" "_v"}}
 			} else if wt == utils.WireType32bit {
-				var _fv uint32
-				_fv, in, err = utils.ReadFixed32(in)
-				r.{{.Name}} = int32(_fv)
+				if len(in) < 4 {
+					return io.ErrUnexpectedEOF
+				}
+				r.{{.Name}} = int32(binary.LittleEndian.Uint32(in))
+				in = in[4:]
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field {{.Name}}", wt)
-			}
-			if err != nil {
-				return err
 			}
 {{- else if eq .Type "int64"}}
 			if wt == utils.WireTypeVarint {
-				r.{{.Name}}, in, err = utils.ReadInt64(in)
+{{template "pbVarint" (dict "Buf" "in" "I" "\t\t\t\t")}}
+				r.{{.Name}} = {{pbVarintConv "int64" "_v"}}
 			} else if wt == utils.WireType64bit {
-				var _fv uint64
-				_fv, in, err = utils.ReadFixed64(in)
-				r.{{.Name}} = int64(_fv)
+				if len(in) < 8 {
+					return io.ErrUnexpectedEOF
+				}
+				r.{{.Name}} = int64(binary.LittleEndian.Uint64(in))
+				in = in[8:]
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field {{.Name}}", wt)
-			}
-			if err != nil {
-				return err
 			}
 {{- else if eq .Type "uint32"}}
 			if wt == utils.WireTypeVarint {
-				r.{{.Name}}, in, err = utils.ReadUint32(in)
+{{template "pbVarint" (dict "Buf" "in" "I" "\t\t\t\t")}}
+				r.{{.Name}} = {{pbVarintConv "uint32" "_v"}}
 			} else if wt == utils.WireType32bit {
-				r.{{.Name}}, in, err = utils.ReadFixed32(in)
+				if len(in) < 4 {
+					return io.ErrUnexpectedEOF
+				}
+				r.{{.Name}} = binary.LittleEndian.Uint32(in)
+				in = in[4:]
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field {{.Name}}", wt)
-			}
-			if err != nil {
-				return err
 			}
 {{- else if eq .Type "uint64"}}
 			if wt == utils.WireTypeVarint {
-				r.{{.Name}}, in, err = utils.ReadUint64(in)
+{{template "pbVarint" (dict "Buf" "in" "I" "\t\t\t\t")}}
+				r.{{.Name}} = {{pbVarintConv "uint64" "_v"}}
 			} else if wt == utils.WireType64bit {
-				r.{{.Name}}, in, err = utils.ReadFixed64(in)
+				if len(in) < 8 {
+					return io.ErrUnexpectedEOF
+				}
+				r.{{.Name}} = binary.LittleEndian.Uint64(in)
+				in = in[8:]
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field {{.Name}}", wt)
 			}
-			if err != nil {
-				return err
-			}
 {{- else if eq .Type "bool"}}
-			r.{{.Name}}, in, err = utils.ReadBool(in)
-			if err != nil {
-				return err
-			}
+{{template "pbVarint" (dict "Buf" "in" "I" "\t\t\t")}}
+			r.{{.Name}} = _v != 0
 {{- else if eq .Type "string"}}
 			r.{{.Name}}, in, err = utils.ReadString(in)
 			if err != nil {
@@ -432,12 +447,8 @@ func (r *Readonly{{$goName}}) fromProtobuf(in []byte, depth int) error {
 			}
 			r.{{.Name}} = r.strArena.PutBytes(r.{{.Name}}) // The string must be copied; otherwise, Reset() may cause the string content to be set to \0.
 {{- else}}
-			var ev int32
-			ev, in, err = utils.ReadInt32(in)
-			if err != nil {
-				return err
-			}
-			r.{{.Name}} = {{.ReaderType}}(ev)
+{{template "pbVarint" (dict "Buf" "in" "I" "\t\t\t")}}
+			r.{{.Name}} = {{.ReaderType}}(int32(_v))
 {{- end}}
 {{- end}}
 		default:

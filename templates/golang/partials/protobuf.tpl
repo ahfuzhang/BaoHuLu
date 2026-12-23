@@ -66,3 +66,85 @@
 				}
 {{- end}}
 {{- end}}
+
+{{- /*
+  pbFixedSize / pbFixedRead：定长字段（fixed32/fixed64/sfixed32/sfixed64/float/double）的内联读取。
+
+  utils.ReadFixed32/ReadFixed64 的内联开销（99）超过 Go 的预算（80），每读一个定长字段都是一次真正的函数调用。
+  生成代码里直接写“检查长度 + binary.LittleEndian.Uint32/Uint64 + 切片前移”，编译器在 len 检查之后能证明
+  不会越界，最终只有一条 load 指令，没有函数调用，也没有额外的边界检查。
+
+  用法（调用方必须先检查长度，否则会越界 panic）：
+      if len(in) < {{pbFixedSize .Type}} { return io.ErrUnexpectedEOF }
+      r.X = {{pbFixedRead .Type "in"}}
+      in = in[{{pbFixedSize .Type}}:]
+*/ -}}
+{{define "fn/pbFixedSize"}}{{- $t := index .Args 0 -}}{{- if eq $t "double" "fixed64" "sfixed64" -}}{{return 8}}{{- else if eq $t "float" "fixed32" "sfixed32" -}}{{return 4}}{{- else -}}{{return 0}}{{- end -}}{{end}}
+{{define "fn/pbFixedRead"}}{{- $t := index .Args 0 -}}{{- $b := index .Args 1 -}}
+{{- if eq $t "double" -}}math.Float64frombits(binary.LittleEndian.Uint64({{$b}}))
+{{- else if eq $t "float" -}}math.Float32frombits(binary.LittleEndian.Uint32({{$b}}))
+{{- else if eq $t "fixed64" -}}binary.LittleEndian.Uint64({{$b}})
+{{- else if eq $t "fixed32" -}}binary.LittleEndian.Uint32({{$b}})
+{{- else if eq $t "sfixed64" -}}int64(binary.LittleEndian.Uint64({{$b}}))
+{{- else if eq $t "sfixed32" -}}int32(binary.LittleEndian.Uint32({{$b}}))
+{{- end -}}{{end}}
+
+{{- /*
+  pbTag / pbVarint：在生成阶段展开 tag 和 varint 的解码（仿照 vtprotobuf 的 UnmarshalVT），不调用 utils。
+
+  utils.ConsumeTag / utils.ReadVarint 都超出 Go 的内联预算，每读一个 tag、一个 varint 都是一次函数调用，
+  ValueTypes 这种只有标量的小 message 有约 60% 的时间花在这两个调用上。
+  另外，字段多的 message 的 fromProtobuf 很容易超过 Go 的“大函数”阈值（约 5000 个节点），
+  此后编译器只内联开销 ≤ 20 的函数，utils.ReadInt32 等也不再内联；在模板里直接展开，就不依赖编译器的内联决策。
+
+  参数：dict "Buf" 缓冲区变量名 "I" 每行的缩进（若干 \t）；pbTag 另外需要 "Num" 字段号变量名、"Wt" wire type 变量名。
+  前提：调用处必须已经保证 len(Buf) > 0（主循环 / map entry 循环的条件、tag 之后的长度检查都保证了这一点）。
+  错误直接 return：截断返回 io.ErrUnexpectedEOF，超过 10 字节的 varint 返回 overflow 错误。
+*/ -}}
+{{define "pbTag"}}{{$i := .I}}{{$b := .Buf}}{{$i}}if _c := {{$b}}[0]; _c < 0x80 {
+{{$i}}	{{.Num}}, {{.Wt}} = int(_c>>3), utils.WireType(_c&7)
+{{$i}}	{{$b}} = {{$b}}[1:]
+{{$i}}} else if len({{$b}}) > 1 && {{$b}}[1] < 0x80 {
+{{$i}}	{{.Num}}, {{.Wt}} = int(_c&0x7f)>>3|int({{$b}}[1])<<4, utils.WireType(_c&7)
+{{$i}}	{{$b}} = {{$b}}[2:]
+{{$i}}} else {
+{{$i}}	{{.Num}}, {{.Wt}}, {{$b}}, err = utils.ConsumeTag({{$b}}) // 字段号 >= 2048 或数据有误，很少见
+{{$i}}}{{end}}
+
+{{- /* pbVarint：把 Buf 开头的 varint 读到新变量 _v（uint64），并把 Buf 前移；之后由调用方用 pbVarintConv 转换类型。 */ -}}
+{{define "pbVarint"}}{{$i := .I}}{{$b := .Buf}}{{$i}}_v := uint64({{$b}}[0])
+{{$i}}if _v < 0x80 {
+{{$i}}	{{$b}} = {{$b}}[1:]
+{{$i}}} else {
+{{$i}}	_v &= 0x7f
+{{$i}}	_i := 1
+{{$i}}	for _s := uint(7); ; _s += 7 {
+{{$i}}		if _i >= len({{$b}}) {
+{{$i}}			return io.ErrUnexpectedEOF
+{{$i}}		}
+{{$i}}		if _s >= 64 {
+{{$i}}			return fmt.Errorf("proto: varint overflow")
+{{$i}}		}
+{{$i}}		_vb := {{$b}}[_i]
+{{$i}}		_i++
+{{$i}}		_v |= uint64(_vb&0x7f) << _s
+{{$i}}		if _vb < 0x80 {
+{{$i}}			break
+{{$i}}		}
+{{$i}}	}
+{{$i}}	{{$b}} = {{$b}}[_i:]
+{{$i}}}{{end}}
+
+{{- /* pbIsVarint：标量类型是否按 varint 编码（不含 enum，enum 由调用方单独处理）。 */ -}}
+{{define "fn/pbIsVarint"}}{{return (eq (index .Args 0) "int32" "int64" "uint32" "uint64" "sint32" "sint64" "bool")}}{{end}}
+
+{{- /* pbVarintConv：把 uint64 变量（第二个参数）转换成标量类型（第一个参数）的值的表达式，zigzag 与 utils.ReadSint32/64 一致。 */ -}}
+{{define "fn/pbVarintConv"}}{{- $t := index .Args 0 -}}{{- $v := index .Args 1 -}}
+{{- if eq $t "int32" -}}int32({{$v}})
+{{- else if eq $t "int64" -}}int64({{$v}})
+{{- else if eq $t "uint32" -}}uint32({{$v}})
+{{- else if eq $t "uint64" -}}{{$v}}
+{{- else if eq $t "sint32" -}}int32(uint32({{$v}})>>1 ^ -(uint32({{$v}}) & 1))
+{{- else if eq $t "sint64" -}}int64({{$v}}>>1 ^ -({{$v}} & 1))
+{{- else if eq $t "bool" -}}{{$v}} != 0
+{{- end -}}{{end}}

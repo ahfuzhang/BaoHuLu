@@ -3,6 +3,7 @@
 package protobuf
 
 import (
+	"encoding/binary"
 	"fmt"
 	"io"
 	"math"
@@ -13,6 +14,7 @@ import (
 
 // Keep field-dependent imports valid for every message shape.
 var (
+	_ = binary.LittleEndian
 	_ = fmt.Errorf
 	_ = io.ErrUnexpectedEOF
 	_ = math.Float32bits
@@ -48,7 +50,15 @@ func (r *ReadonlyChild) fromProtobuf(in []byte, depth int) error {
 	for len(in) > 0 {
 		var fieldNum int
 		var wt utils.WireType
-		fieldNum, wt, in, err = utils.ConsumeTag(in)
+		if _c := in[0]; _c < 0x80 {
+			fieldNum, wt = int(_c>>3), utils.WireType(_c&7)
+			in = in[1:]
+		} else if len(in) > 1 && in[1] < 0x80 {
+			fieldNum, wt = int(_c&0x7f)>>3|int(in[1])<<4, utils.WireType(_c&7)
+			in = in[2:]
+		} else {
+			fieldNum, wt, in, err = utils.ConsumeTag(in) // 字段号 >= 2048 或数据有误，很少见
+		}
 		// [安全加固] tag 后面必须还有值：任何 wire type 的值都至少 1 字节（group 不支持，会在 SkipField 报错）。
 		// 不检查时，像 []byte{0x18} 这样只有 tag 的输入会让 utils 的读函数访问 b[0] 而 panic。
 		// ConsumeTag 出错时返回的 rest 一定为空，所以这一个分支同时处理了它的错误，热路径上没有多出判断。
@@ -70,16 +80,37 @@ func (r *ReadonlyChild) fromProtobuf(in []byte, depth int) error {
 			r.ChildName = r.strArena.PutString(r.ChildName) // The string must be copied; otherwise, Reset() may cause the string content to be set to \0.
 		case ChildChildIDTag: // ChildID
 			if wt == utils.WireTypeVarint {
-				r.ChildID, in, err = utils.ReadInt32(in)
+				_v := uint64(in[0])
+				if _v < 0x80 {
+					in = in[1:]
+				} else {
+					_v &= 0x7f
+					_i := 1
+					for _s := uint(7); ; _s += 7 {
+						if _i >= len(in) {
+							return io.ErrUnexpectedEOF
+						}
+						if _s >= 64 {
+							return fmt.Errorf("proto: varint overflow")
+						}
+						_vb := in[_i]
+						_i++
+						_v |= uint64(_vb&0x7f) << _s
+						if _vb < 0x80 {
+							break
+						}
+					}
+					in = in[_i:]
+				}
+				r.ChildID = int32(_v)
 			} else if wt == utils.WireType32bit {
-				var _fv uint32
-				_fv, in, err = utils.ReadFixed32(in)
-				r.ChildID = int32(_fv)
+				if len(in) < 4 {
+					return io.ErrUnexpectedEOF
+				}
+				r.ChildID = int32(binary.LittleEndian.Uint32(in))
+				in = in[4:]
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field ChildID", wt)
-			}
-			if err != nil {
-				return err
 			}
 		default:
 			// [安全加固] 字段号必须在 1..2^29-1 之间（protobuf 规范，protobuf-go 同样拒绝）。

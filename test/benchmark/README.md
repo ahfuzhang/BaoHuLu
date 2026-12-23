@@ -12,6 +12,10 @@
 - `reports/charts/*.svg`：8 个维度的柱状图
 - `reports/raw/`：原始 `go test -bench` 输出和 native simdjson JSONL 输出
 
+C# 版本（BaoHuLu C# 生成代码 vs System.Text.Json / Newtonsoft.Json / SpanJson / Utf8Json /
+Google.Protobuf / protobuf-net / LightProto）位于 [`csharp/`](csharp/)，使用同一份 canonical 输入和
+同样的 8 个维度，报告见 [`csharp/reports/global.md`](csharp/reports/global.md)。
+
 ## 目录结构
 
 ```text
@@ -47,7 +51,8 @@ test/benchmark/
 │       └── run.sh               # 下载 single-header、编译并运行
 ├── cmd/gendata/                 # 重新生成 canonical 数据并做一致性校验
 ├── scripts/bench_report.py      # 运行 benchmark、解析结果、生成 Markdown/SVG
-└── reports/
+├── reports/
+└── csharp/                      # C# 版 benchmark 套件（BenchmarkDotNet），见 csharp/README.md
 ```
 
 ## 测试库

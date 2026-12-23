@@ -1,0 +1,19 @@
+# command: go test ./encoding_json_v2 -run ^$ -bench . -benchmem -benchtime 1s -count 3
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/encoding_json_v2
+cpu: Apple M5 Ultra
+BenchmarkAllTypes_JSONEncode-36      	    4794	    248959 ns/op	 515.08 MB/s	  134500 B/op	      89 allocs/op
+BenchmarkAllTypes_JSONEncode-36      	    4768	    251272 ns/op	 510.34 MB/s	  135708 B/op	      89 allocs/op
+BenchmarkAllTypes_JSONEncode-36      	    4857	    248777 ns/op	 515.46 MB/s	  135869 B/op	      89 allocs/op
+BenchmarkValueTypes_JSONEncode-36    	 3064909	       389.9 ns/op	 594.98 MB/s	     352 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-36    	 3049783	       396.9 ns/op	 584.58 MB/s	     352 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-36    	 3040486	       391.6 ns/op	 592.46 MB/s	     352 B/op	       2 allocs/op
+BenchmarkAllTypes_JSONDecode-36      	    2197	    541733 ns/op	 236.71 MB/s	  283602 B/op	    1966 allocs/op
+BenchmarkAllTypes_JSONDecode-36      	    2238	    542103 ns/op	 236.55 MB/s	  283598 B/op	    1966 allocs/op
+BenchmarkAllTypes_JSONDecode-36      	    2178	    538858 ns/op	 237.97 MB/s	  283603 B/op	    1966 allocs/op
+BenchmarkValueTypes_JSONDecode-36    	 2058474	       579.5 ns/op	 400.33 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-36    	 2065142	       583.3 ns/op	 397.76 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-36    	 2054151	       586.3 ns/op	 395.67 MB/s	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/encoding_json_v2	18.691s

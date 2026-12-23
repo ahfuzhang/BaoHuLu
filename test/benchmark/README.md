@@ -1,0 +1,248 @@
+# BaoHuLu 序列化/反序列化性能对比
+
+本目录是 `doc/compare.md` 要求的独立 benchmark 套件，用于对比 BaoHuLu 与 JSON / protobuf
+生态中的常用库。所有库都在同一份 canonical 输入上测试 `AllTypes` 与 `ValueTypes` 两种消息，
+覆盖 2 种格式 × 2 种操作 = 8 个核心维度。
+
+最终结果、排行榜、柱图和每个库的详细报告在 [`reports/`](reports/) 下：
+
+- [`reports/global.md`](reports/global.md)：全局报告（环境、口径、排行榜、柱图、结论）
+- `reports/<library>.md`：每个库的单独报告
+- [`reports/results.json`](reports/results.json)：标准化结果（中位数、原始样本、环境）
+- `reports/charts/*.svg`：8 个维度的柱状图
+- `reports/raw/`：原始 `go test -bench` 输出和 native simdjson JSONL 输出
+
+## 目录结构
+
+```text
+test/benchmark/
+├── proto/
+│   ├── bench.proto              # BaoHuLu + google protobuf/vtproto/fastpb 共用
+│   └── bench_gogo.proto         # gogo/protobuf 独立 package，避免注册冲突
+├── gen/
+│   ├── baohulu/                 # BaoHuLu 生成代码
+│   ├── protobuf/                # google.golang.org/protobuf + vtproto + fastpb
+│   ├── gogo/                    # gogo/protobuf 生成代码
+│   └── easyjson/                # easyjson 模型与生成代码
+├── internal/
+│   ├── benchdata/               # 共享的 AllTypes/ValueTypes 数据与构造函数
+│   ├── benchutil/               # JSON 语义相等校验
+│   └── jxcodec/                 # go-faster/jx 的 schema 专用手写编解码器
+├── baohulu/                     # 每个待测库一个目录，内含 bench_test.go
+├── encoding_json/
+├── encoding_json_v2/
+├── sonic/
+├── goccy_go_json/
+├── json_iterator/
+├── segmentio_encoding_json/
+├── go_faster_jx/
+├── easyjson/
+├── google_protobuf/
+├── vtprotobuf/
+├── cloudwego_fastpb/
+├── gogo_protobuf/
+├── simdjson/                    # minio/simdjson-go + native C++ simdjson
+│   └── native/
+│       ├── main.cpp             # C++ simdjson DOM/on-demand benchmark
+│       └── run.sh               # 下载 single-header、编译并运行
+├── cmd/gendata/                 # 重新生成 canonical 数据并做一致性校验
+├── scripts/bench_report.py      # 运行 benchmark、解析结果、生成 Markdown/SVG
+└── reports/
+```
+
+## 测试库
+
+| 库 | 版本 | 覆盖维度 |
+|---|---|---|
+| BaoHuLu | 当前工作区 | JSON + Protobuf（8 个维度） |
+| encoding/json | Go 1.27.5 stdlib | JSON |
+| encoding/json/v2 | Go 1.27.5 stdlib | JSON |
+| bytedance/sonic | v1.16.0 | JSON |
+| goccy/go-json | v0.12.0 | JSON |
+| json-iterator/go | v1.1.12 | JSON（默认 ConfigDefault） |
+| segmentio/encoding/json | v0.5.4 | JSON |
+| go-faster/jx | v1.2.0 | JSON（通过 `internal/jxcodec` 手写 schema 专用编解码） |
+| mailru/easyjson | v0.9.2 | JSON |
+| google.golang.org/protobuf | v1.36.11 | Protobuf |
+| planetscale/vtprotobuf | v0.6.0 | Protobuf |
+| cloudwego/fastpb | v0.0.6 | Protobuf |
+| gogo/protobuf | v1.3.2（protoc-gen-gofast v1.3.2） | Protobuf |
+| simdjson | minio/simdjson-go v0.4.5 + C++ simdjson v5.5.0 | JSON decode（解析 + 全量遍历） |
+
+## 指标与数据口径
+
+核心指标是每秒处理字节数（MB/s）：
+
+```text
+MB/s = payload_bytes × 10^9 ÷ ns_per_op ÷ 10^6
+```
+
+其中 `payload_bytes` 是 canonical 输入文件的大小，`ns_per_op` 是多次运行的 ns/op 中位数。
+同时报告：
+
+- `MB/s`：每秒处理字节数（核心指标，十进制 MB）
+- `ops/sec`：每秒处理次数
+- `ns/op`：每次操作耗时
+- `B/op`：每次操作分配字节数
+- `allocs/op`：每次操作分配次数
+- `相对 BaoHuLu`：本库 MB/s ÷ BaoHuLu MB/s
+
+Canonical 输入由 `cmd/gendata` 生成并嵌入 `internal/benchdata/data/`：
+
+| 消息 | JSON 字节 | Protobuf 字节 |
+|---|---:|---:|
+| AllTypes | 128,234 | 80,839 |
+| ValueTypes | 232 | 59 |
+
+`AllTypes` 包含全部 protobuf wire type、多个 101 项 map/slice（覆盖全部 map key 类型）、含转义字符的字符串、bytes、
+枚举、嵌套消息、递归字段和大字段号；`ValueTypes` 只包含标量/枚举字段。
+
+## 运行方式
+
+环境要求：
+
+- Go 1.27.5（`go.mod` 使用 Go 1.27；`encoding/json/v2` 需要该版本）
+- Python 3（报告脚本只用标准库）
+- 运行 native simdjson 时需要 `clang++`、`curl`、`unzip`，以及首次下载 single-header 的网络
+
+在仓库根目录执行：
+
+```bash
+cd test/benchmark
+export PATH=/tmp/go1.27.5/bin:$PATH   # 如果 go 不在 PATH 中
+```
+
+运行全部库并生成报告：
+
+```bash
+python3 scripts/bench_report.py --benchtime 1s --count 3
+```
+
+只运行某个库（可重复 `--only`）：
+
+```bash
+python3 scripts/bench_report.py --only baohulu --only vtprotobuf --benchtime 1s --count 3
+```
+
+不重新跑 benchmark，只根据 `reports/results.json` 重新渲染报告和 SVG：
+
+```bash
+python3 scripts/bench_report.py --report-only
+```
+
+跳过 native C++ simdjson（例如没有 clang++ 时）：
+
+```bash
+python3 scripts/bench_report.py --skip-native
+```
+
+单独运行某个 Go benchmark 包：
+
+```bash
+go test ./baohulu -run '^$' -bench . -benchmem -benchtime=1s -count=3
+go test ./go_faster_jx -run '^$' -bench . -benchmem -benchtime=1s -count=3
+```
+
+运行所有一致性/round-trip 测试：
+
+```bash
+go test ./...
+```
+
+### 重新生成 canonical 数据
+
+`cmd/gendata` 会用 BaoHuLu 生成 JSON/Protobuf，并校验：
+
+- BaoHuLu 与 google protobuf 的 wire 语义一致且字节长度相同；
+- BaoHuLu 能重新解析自己生成的 JSON，且语义 round-trip 相等。
+
+```bash
+cd test/benchmark
+go run ./cmd/gendata
+```
+
+> 注意：map 迭代顺序不确定，重新生成后 `AllTypes.json` 中 map 的排列可能变化；
+> 仓库中提交的是生成好的固定数据，benchmark 报告都基于这份数据。生成后可再运行
+> `go test ./...` 确认所有库的语义一致性。
+
+### 重新生成生成代码
+
+本套件使用的工具：
+
+- BaoHuLu：仓库根目录的 `./build/hulu`（可用 `make build` 构建）
+- protoc 插件：`protoc-gen-go`、`protoc-gen-go-vtproto`、`protoc-gen-fastpb`、`protoc-gen-gofast`
+- easyjson CLI
+
+示例（插件在 `PATH` 中）：
+
+```bash
+# BaoHuLu
+./build/hulu -src=test/benchmark/proto/bench.proto \
+  -template.dir=builtin:golang -out=test/benchmark/gen/baohulu
+
+# google protobuf + vtprotobuf + fastpb（在 test/benchmark 下执行）
+cd test/benchmark
+protoc -I proto \
+  --go_out=gen/protobuf --go_opt=paths=source_relative \
+  --go-vtproto_out=gen/protobuf \
+  --go-vtproto_opt=paths=source_relative,features=marshal+unmarshal+size \
+  --fastpb_opt=paths=source_relative --fastpb_out=gen/protobuf \
+  proto/bench.proto
+
+# gogo/protobuf
+protoc -I proto \
+  --gofast_out=paths=source_relative:gen/gogo \
+  proto/bench_gogo.proto
+
+# easyjson
+cd test/benchmark/gen/easyjson && easyjson -all model.go
+```
+
+> `gen/baohulu` 的 Go package 名为 `protobuf`（由 proto 的 `go_package` 决定），
+> benchmark 中通过 import alias `bhl` 引用；google protobuf 生成的代码通过 alias `pb` 引用。
+
+## Native C++ simdjson
+
+`minio/simdjson-go` 只支持 amd64 AVX2+CLMUL；在 arm64 主机上会跳过。为了覆盖真实的
+simdjson 性能，`simdjson/native/` 提供 C++ benchmark：
+
+```bash
+./simdjson/native/run.sh --samples 3 --duration-ms 1000
+```
+
+脚本首次运行会下载 simdjson v5.5.0 的 single-header 到 `simdjson/native/.cache/`，
+用 `clang++ -O3 -std=c++17 -march=native -DNDEBUG -DSIMDJSON_EXCEPTIONS=0` 编译到
+`simdjson/native/build/simdjson_bench`。`.cache/` 和 `build/` 已被 `.gitignore` 忽略。
+
+输出三种模式：
+
+- `dom-walk`：DOM parse + 遍历所有键/标量，作为全局榜单的主指标；
+- `dom-parse`：只做 DOM parse（附录）；
+- `ondemand-walk`：on-demand iterate + 遍历（附录）。
+
+simdjson 是校验型 JSON 解析器，不提供 JSON 编码器，也不把字段物化成 Go struct；
+因此它的 JSON decode 数字代表“解析并读取全部值”的成本，不是等价的 Go struct 解码。
+
+## 公平性与注意事项
+
+- **共享输入**：所有库都读取同一份嵌入的 canonical JSON / Protobuf 数据，编码输入也是
+  同一份 `AllTypes` / `ValueTypes` 模型。
+- **复用 buffer**：JSON encode 优先使用各库的复用 buffer / append API；easyjson 使用复用
+  `jwriter.Writer`，BaoHuLu 使用 `ToJSON(buf[:0])`。反射库的 `Marshal` 返回新切片，
+  其分配版行为见各库附录（easyjson、BaoHuLu 提供显式的 `*EncodeAlloc` 对照）。
+- **Protobuf encode 的 size 计算**：主指标调用各库的安全复用 buffer API，并把必需的 size
+  计算计入计时：`BaoHuLu.ToProtobuf`、`google MarshalAppend`、`vtprotobuf.MarshalToVT`、
+  `gogo.MarshalTo`、`fastpb.Size + FastWrite`。低层 `MarshalToSizedBuffer` 不作为主指标。
+- **Decode 目标重置**：BaoHuLu 复用同一个 `Readonly*` 对象，并在每次解码后调用 `Reset()`；
+  `Reset()` 清空 map/slice 但保留底层容量和 parser cache，同时释放字符串 arena（下次解码重新创建）。
+  其它库每个迭代使用零值结构体。BaoHuLu 的复用是其 API 设计的一部分，不是遗漏 reset；
+  AllTypes Protobuf decode 的 allocs/op 优势主要来自 map/slice 容量和 parser cache 的复用。
+- **Map 顺序**：Go map 迭代顺序不确定，protobuf/JSON 输出字节顺序可能不同；各库测试用
+  `proto.Equal` 或 JSON 语义比较校验，不比较原始字节顺序。
+- **JSON 转义差异**：`go-faster/jx`、`bytedance/sonic`、`json-iterator/go`、`easyjson`
+  会把 `\b` / `\f` 写成 `\u0008` / `\u000c`，导致 `AllTypes` 输出比 canonical 多 24 字节；
+  语义一致性测试通过，报告中的 MB/s 统一按 canonical payload 大小计算。
+- **simdjson 非等价解码**：C++ simdjson 不物化 Go struct，且主指标包含全量 DOM 遍历，
+  以避免只测 parse-only 而高估；它与 Go 解码器的比较需要结合这一语义差异阅读。
+- **结果可复现性**：benchmark 结果与 CPU、Go 版本、编译器和系统负载有关。报告记录运行环境，
+  并使用 `-count=3` 的中位数；在不同机器上复跑时数字会变化，但方法一致。

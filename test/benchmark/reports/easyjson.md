@@ -1,0 +1,60 @@
+# mailru/easyjson 性能报告
+
+返回 [全局报告](global.md)。
+
+| 项目 | 内容 |
+|---|---|
+| 库 | mailru/easyjson |
+| 版本 | v0.9.2 |
+| 语言 | Go |
+| 仓库 | https://github.com/mailru/easyjson |
+| 测试目录 | `test/benchmark/easyjson` |
+| 调用 API | easyjson 生成的 `MarshalEasyJSON` / `UnmarshalJSON`；编码主指标复用 `jwriter.Writer` 与 buffer |
+
+## 实现说明
+
+easyjson 通过代码生成消除反射，生成的 `MarshalEasyJSON` 直接写入 `jwriter.Writer`，`UnmarshalJSON` 使用 `jlexer.Lexer` 扫描字段。本 benchmark 的模型在 `gen/easyjson`，由 easyjson 0.9.2 生成；编码主指标复用 `jwriter.Writer` 和调用方 buffer，分配版 `MarshalJSON` 放在附录。
+
+## 核心结果（8 个维度）
+
+| 维度 | 数据字节 | MB/s | ops/sec | ns/op | B/op | allocs/op | 相对 BaoHuLu |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| AllTypes JSON encode | 128,234 | 1,143.15 | 8,915 | 112,176.00 | 1,215 | 13 | 0.74× |
+| AllTypes JSON decode | 128,234 | 359.47 | 2,803 | 356,728.00 | 271,250 | 2,506 | 0.62× |
+| ValueTypes JSON encode | 232 | 1,065.69 | 4,593,477 | 217.70 | 576 | 3 | 0.41× |
+| ValueTypes JSON decode | 232 | 699.64 | 3,015,682 | 331.60 | 0 | 0 | 0.78× |
+| AllTypes Protobuf encode | 80,839 | — | — | — | — | — | —（仅支持 JSON） |
+| AllTypes Protobuf decode | 80,839 | — | — | — | — | — | —（仅支持 JSON） |
+| ValueTypes Protobuf encode | 59 | — | — | — | — | — | —（仅支持 JSON） |
+| ValueTypes Protobuf decode | 59 | — | — | — | — | — | —（仅支持 JSON） |
+
+> MB/s = 数据字节 ÷ (ns/op) × 10^9 ÷ 10^6；相对 BaoHuLu = 本库 MB/s ÷ BaoHuLu MB/s，`>1.00×` 表示本库更快。
+
+## 与 BaoHuLu 的对比
+
+本库在所有已测维度上都没有超过 BaoHuLu。
+
+### 低于 BaoHuLu 的维度
+
+- **AllTypes JSON encode**：本库 1,143.15 MB/s，BaoHuLu 1,538.96 MB/s，本库为 BaoHuLu 的 **0.74×**。
+- **AllTypes JSON decode**：本库 359.47 MB/s，BaoHuLu 575.42 MB/s，本库为 BaoHuLu 的 **0.62×**。
+- **ValueTypes JSON encode**：本库 1,065.69 MB/s，BaoHuLu 2,604.40 MB/s，本库为 BaoHuLu 的 **0.41×**。
+- **ValueTypes JSON decode**：本库 699.64 MB/s，BaoHuLu 898.53 MB/s，本库为 BaoHuLu 的 **0.78×**。
+
+代码生成使 easyjson 的编码明显快于反射库，但 AllTypes 编码仍因 `jwriter` 分块/池化产生约 13 allocs/op；解码需要为 map 和嵌套指针分配，约 2,506 allocs/op，因此复杂结构明显慢于 BaoHuLu 的 `Readonly*` + `Reset()` 复用方案。
+
+## 附录：额外 benchmark
+
+| Benchmark | MB/s | ops/sec | ns/op | B/op | allocs/op |
+|---|---:|---:|---:|---:|---:|
+| `AllTypes_JSONEncodeAlloc` | 1,027.79 | 8,015 | 124,767.00 | 136,021 | 14 |
+| `ValueTypes_JSONEncodeAlloc` | 879.12 | 3,789,314 | 263.90 | 816 | 4 |
+
+## 复现方式
+
+```bash
+cd test/benchmark
+go test ./easyjson -run '^$' -bench . -benchmem -benchtime=1s -count=3
+```
+
+完整测试数据见 [results.json](results.json)；原始输出见 [`raw/`](raw/)。

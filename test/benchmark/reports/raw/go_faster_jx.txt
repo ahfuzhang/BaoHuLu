@@ -1,0 +1,19 @@
+# command: go test ./go_faster_jx -run ^$ -bench . -benchmem -benchtime 1s -count 3
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/go_faster_jx
+cpu: Apple M5 Ultra
+BenchmarkAllTypes_JSONEncode-36      	    6950	    169937 ns/op	 754.60 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONEncode-36      	    7110	    171669 ns/op	 746.98 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONEncode-36      	    6710	    168149 ns/op	 762.62 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONEncode-36    	 5086671	       236.9 ns/op	 979.41 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONEncode-36    	 5072728	       240.0 ns/op	 966.79 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONEncode-36    	 5045130	       239.9 ns/op	 967.03 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONDecode-36      	    6514	    183899 ns/op	 697.31 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONDecode-36      	    6559	    186482 ns/op	 687.65 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONDecode-36      	    5883	    186316 ns/op	 688.26 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-36    	 5444854	       222.9 ns/op	1040.98 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-36    	 5410314	       223.5 ns/op	1038.23 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-36    	 5489000	       219.1 ns/op	1058.86 MB/s	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/go_faster_jx	16.883s

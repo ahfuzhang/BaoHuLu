@@ -101,99 +101,67 @@
 
 ### Benchmark 数据
 
-#### golang
+将 BaoHuLu 与 13 个 Go 的 JSON/protobuf 库（encoding/json、encoding/json/v2、bytedance/sonic、goccy/go-json、json-iterator、segmentio/encoding/json、go-faster/jx、easyjson、google.golang.org/protobuf、vtprotobuf、gogo/protobuf、cloudwego/fastpb、simdjson）在两种消息上进行对比：
 
-<table border=1>
-<tr>
-<td colspan=2> &nbsp; </td>
-<td colspan=2 align="center">Linux Amd64<br/>Intel 4.5GHz</td>
-<td colspan=2 align="center">MacOS Arm64<br/>macbook m2</td>
-</tr>
-<tr>
-  <td colspan=2> &nbsp; </td>
-  <td> 64kb json<br/>(All types)</td>
-  <td> 232 bytes json<br/>(Value type only)</td>
-  <td> 64kb json<br/>(All types)</td>
-  <td> 232 bytes json<br/>(Value type only)</td>
-</tr>
-<tr>
-  <td rowspan=2>JSON<br/></td>
-  <td>encode</td>
-  <td>1.68 GB/s<br>0 allocs/op<br>13068 times/s</td>
-  <td>3.05 GB/s<br>0 allocs/op<br>13157380 times/s</td>
-  <td>966.77 MB/s<br>0 allocs/op<br>7539 times/s</td>
-  <td>1.89 GB/s<br>0 allocs/op<br>8153138 times/s</td>
-</tr>
-<tr>
-  <td>decode</td>
-  <td>466.12 MB/s<br>62 allocs/op<br>3635 times/s</td>
-  <td>964.24 MB/s<br>0 allocs/op<br>4156190 times/s</td>
-  <td>409.16 MB/s<br>62 allocs/op<br>3191 times/s</td>
-  <td>577.07 MB/s<br>0 allocs/op<br>2487367 times/s</td>
-</tr>
-<tr>
-  <td rowspan=2>JSON<br/>(对比 encoding/json)</td>
-  <td>encode</td>
-  <td><span style="color:red">+948.4%</span></td>
-  <td><span style="color:red">+647.1%</span></td>
-  <td><span style="color:red">+561.6%</span></td>
-  <td><span style="color:red">+450.6%</span></td>
-</tr>
-<tr>
-  <td>decode</td>
-  <td><span style="color:red">+222.1%</span></td>
-  <td><span style="color:red">+294.7%</span></td>
-  <td><span style="color:red">+224.4%</span></td>
-  <td><span style="color:red">+231.9%</span></td>
-</tr>
-<tr>
-  <td rowspan=2>JSON<br/>(对比 encoding/json/v2)</td>
-  <td>encode</td>
-  <td><span style="color:red">+342.9%</span></td>
-  <td><span style="color:red">+707.1%</span></td>
-  <td><span style="color:red">+206.5%</span></td>
-  <td><span style="color:red">+465.8%</span></td>
-</tr>
-<tr>
-  <td>decode</td>
-  <td><span style="color:red">+174.8%</span></td>
-  <td><span style="color:red">+239.2%</span></td>
-  <td><span style="color:red">+167.1%</span></td>
-  <td><span style="color:red">+173.4%</span></td>
-</tr>
-<tr>
-  <td rowspan=2>JSON<br/>(对比 bytedance/sonic)</td>
-  <td>encode</td>
-  <td><span style="color:red">+58.7%</span></td>
-  <td><span style="color:red">+158.2%</span></td>
-  <td><span style="color:red">+182.8%</span></td>
-  <td><span style="color:red">+343.0%</span></td>
-</tr>
-<tr>
-  <td>decode</td>
-  <td><span style="color:red">+20.5%</span></td>
-  <td><span style="color:red">+53.0%</span></td>
-  <td><span style="color:green">-3.9%</span></td>
-  <td><span style="color:red">+50.7%</span></td>
-</tr>
-<tr>
-  <td rowspan=2>Protobuf<br/></td>
-  <td>encode</td>
-  <td>1.24 GB/s<br>0 allocs/op<br>15368 times/s</td>
-  <td>1.95 GB/s<br>0 allocs/op<br>33098481 times/s</td>
-  <td>826.31 MB/s<br>0 allocs/op<br>10222 times/s</td>
-  <td>1.52 GB/s<br>0 allocs/op<br>25728175 times/s</td>
-</tr>
-<tr>
-  <td>decode</td>
-  <td>606.00 MB/s<br>66 allocs/op<br>7497 times/s</td>
-  <td>1.38 GB/s<br>0 allocs/op<br>23325147 times/s</td>
-  <td>596.86 MB/s<br>66 allocs/op<br>7384 times/s</td>
-  <td>788.86 MB/s<br>0 allocs/op<br>13370589 times/s</td>
-</tr>
-</table>
+| 消息 | JSON 字节 | Protobuf 字节 | 说明 |
+|---|---:|---:|---|
+| AllTypes | 128,234 | 80,839 | 包含所有 protobuf wire type、覆盖全部 map key 类型的 101 项 map/slice、含转义字符的字符串、bytes、枚举、嵌套消息和递归字段 |
+| ValueTypes | 232 | 59 | 只包含标量/枚举字段 |
 
-#### C#, Linux + amd64
+核心指标为每秒处理字节数（MB/s，越高越好），图中高亮的 BaoHuLu 为基线。simdjson 一行为 C++ simdjson v5.5.0（DOM parse + 全量遍历），不物化 Go 结构体。Benchmark 代码：[test/benchmark](./test/benchmark)。
+
+#### Linux + amd64
+
+* CPU：Intel Core Ultra 7 265KF，绑定 E 核 `8-19`，GOMAXPROCS=12
+* 系统：Linux 6.14，Go 1.27.5
+* 完整报告（数据表格、内存分配、超过 BaoHuLu 的库及原因分析）：[global.md](./test/benchmark/reports_linux_amd64_20261223_1429/global.md)
+
+##### JSON
+
+![AllTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_encode.svg)
+
+![AllTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_decode.svg)
+
+![ValueTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_encode.svg)
+
+![ValueTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_decode.svg)
+
+##### Protobuf
+
+![AllTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_encode.svg)
+
+![AllTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_decode.svg)
+
+![ValueTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_encode.svg)
+
+![ValueTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_decode.svg)
+
+<details>
+<summary>每秒处理次数 ops/s 柱图（Linux + amd64）</summary>
+
+##### JSON
+
+![AllTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_encode_ops.svg)
+
+![AllTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_decode_ops.svg)
+
+![ValueTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_encode_ops.svg)
+
+![ValueTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_decode_ops.svg)
+
+##### Protobuf
+
+![AllTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_encode_ops.svg)
+
+![AllTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_decode_ops.svg)
+
+![ValueTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_encode_ops.svg)
+
+![ValueTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_decode_ops.svg)
+
+</details>
+
+##### C#
 
 <table border=1>
 <tr>
@@ -224,6 +192,32 @@
   <td><span style="color:red">+242%</span></td>
 </tr>
 </table>
+
+#### macOS + arm64
+
+* CPU：Apple M5 Ultra，通过 `taskpolicy -t 0 -l 0` 提升到 P 核 QoS，GOMAXPROCS=12
+* 系统：macOS（Darwin 27.2），Go 1.27.5
+* 完整报告（数据表格、内存分配、超过 BaoHuLu 的库及原因分析）：[global.md](./test/benchmark/reports_macos_m5_ultra_20261223_1449/global.md)
+
+##### JSON
+
+![AllTypes JSON encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_json_encode.svg)
+
+![AllTypes JSON decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_json_decode.svg)
+
+![ValueTypes JSON encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_json_encode.svg)
+
+![ValueTypes JSON decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_json_decode.svg)
+
+##### Protobuf
+
+![AllTypes Protobuf encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_protobuf_encode.svg)
+
+![AllTypes Protobuf decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_protobuf_decode.svg)
+
+![ValueTypes Protobuf encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_protobuf_encode.svg)
+
+![ValueTypes Protobuf decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_protobuf_decode.svg)
 
 See: [doc/Performance](./doc/Performance_cn.md)
 

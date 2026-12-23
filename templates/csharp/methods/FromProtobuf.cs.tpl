@@ -14,6 +14,9 @@
   5. 读失败一律返回错误：原来 map entry 里读失败是 break 后带着默认值继续，定长读取不检查返回值。
   6. packed：只在 packed 数据的范围内解码；定长元素的总长度必须是元素大小的整数倍。repeated 枚举同时支持 packed
      （proto3 默认编码）和逐个元素两种编码。
+  7. 定长字段（fixed32/sfixed32/float、fixed64/sfixed64/double）用 System.Buffers.Binary.BinaryPrimitives 按小端读取，
+     不再逐字节拼接。BinaryPrimitives 在 span 长度不足时会抛异常，所以读取之前先检查“剩余字节 >= 4/8”，
+     不足时返回错误。读位置始终满足 0 <= pos <= Length，所以 Length - pos 不会溢出，Slice(pos) 也不会越界。
 */ -}}
 {{with .Msg}}
 {{- $goName := .GoName}}
@@ -108,13 +111,13 @@ public partial struct Readonly{{$goName}}
                                     _entKey{{.Name}} = Encoding.UTF8.GetString(_entBin{{.Name}}.Slice(_ep{{.Name}}, (int)_ksl{{.Name}}));
                                     _ep{{.Name}} += (int)_ksl{{.Name}};
 {{- else if or (eq .MapKey "fixed32") (eq .MapKey "sfixed32")}}
-                                    if (!TryReadFixed32(_entBin{{.Name}}, _ep{{.Name}}, out uint _kf32{{.Name}}))
+                                    if (_entBin{{.Name}}.Length - _ep{{.Name}} < 4)
                                         { _errMsg = "bad map {{.Name}} key"; goto Fail; }
-                                    _entKey{{.Name}} = ({{.MapKeyCS}})_kf32{{.Name}}; _ep{{.Name}} += 4;
+                                    _entKey{{.Name}} = BinaryPrimitives.Read{{if eq .MapKey "sfixed32"}}Int32{{else}}UInt32{{end}}LittleEndian(_entBin{{.Name}}.Slice(_ep{{.Name}})); _ep{{.Name}} += 4;
 {{- else if or (eq .MapKey "fixed64") (eq .MapKey "sfixed64")}}
-                                    if (!TryReadFixed64(_entBin{{.Name}}, _ep{{.Name}}, out ulong _kf64{{.Name}}))
+                                    if (_entBin{{.Name}}.Length - _ep{{.Name}} < 8)
                                         { _errMsg = "bad map {{.Name}} key"; goto Fail; }
-                                    _entKey{{.Name}} = ({{.MapKeyCS}})_kf64{{.Name}}; _ep{{.Name}} += 8;
+                                    _entKey{{.Name}} = BinaryPrimitives.Read{{if eq .MapKey "sfixed64"}}Int64{{else}}UInt64{{end}}LittleEndian(_entBin{{.Name}}.Slice(_ep{{.Name}})); _ep{{.Name}} += 8;
 {{- else}}
                                     if (!TryReadVarint(_entBin{{.Name}}, _ep{{.Name}}, out ulong _kv{{.Name}}, out int _kvb{{.Name}}))
                                         { _errMsg = "bad map {{.Name}} key"; goto Fail; }
@@ -152,21 +155,13 @@ public partial struct Readonly{{$goName}}
 {{- end}}
                                     _ep{{.Name}} += (int)_vl{{.Name}};
 {{- else if or (eq .MapVal "float") (eq .MapVal "fixed32") (eq .MapVal "sfixed32")}}
-                                    if (!TryReadFixed32(_entBin{{.Name}}, _ep{{.Name}}, out uint _vf32{{.Name}}))
+                                    if (_entBin{{.Name}}.Length - _ep{{.Name}} < 4)
                                         { _errMsg = "bad map {{.Name}} value"; goto Fail; }
-{{- if eq .MapVal "float"}}
-                                    _entVal{{.Name}} = BitConverter.UInt32BitsToSingle(_vf32{{.Name}}); _ep{{.Name}} += 4;
-{{- else}}
-                                    _entVal{{.Name}} = ({{.MapValCS}})_vf32{{.Name}}; _ep{{.Name}} += 4;
-{{- end}}
+                                    _entVal{{.Name}} = BinaryPrimitives.Read{{if eq .MapVal "float"}}Single{{else if eq .MapVal "sfixed32"}}Int32{{else}}UInt32{{end}}LittleEndian(_entBin{{.Name}}.Slice(_ep{{.Name}})); _ep{{.Name}} += 4;
 {{- else if or (eq .MapVal "double") (eq .MapVal "fixed64") (eq .MapVal "sfixed64")}}
-                                    if (!TryReadFixed64(_entBin{{.Name}}, _ep{{.Name}}, out ulong _vf64{{.Name}}))
+                                    if (_entBin{{.Name}}.Length - _ep{{.Name}} < 8)
                                         { _errMsg = "bad map {{.Name}} value"; goto Fail; }
-{{- if eq .MapVal "double"}}
-                                    _entVal{{.Name}} = BitConverter.UInt64BitsToDouble(_vf64{{.Name}}); _ep{{.Name}} += 8;
-{{- else}}
-                                    _entVal{{.Name}} = ({{.MapValCS}})_vf64{{.Name}}; _ep{{.Name}} += 8;
-{{- end}}
+                                    _entVal{{.Name}} = BinaryPrimitives.Read{{if eq .MapVal "double"}}Double{{else if eq .MapVal "sfixed64"}}Int64{{else}}UInt64{{end}}LittleEndian(_entBin{{.Name}}.Slice(_ep{{.Name}})); _ep{{.Name}} += 8;
 {{- else}}
                                     if (!TryReadVarint(_entBin{{.Name}}, _ep{{.Name}}, out ulong _vv{{.Name}}, out int _vvb{{.Name}}))
                                         { _errMsg = "bad map {{.Name}} value"; goto Fail; }
@@ -207,37 +202,22 @@ public partial struct Readonly{{$goName}}
                             // [安全加固] 只在 packed 数据范围内解码，最后一个元素不会越界读到后面的字段。
                             var _pk{{.Name}} = binary.Slice(_pos, (int)_plen{{.Name}});
                             _pos += (int)_plen{{.Name}};
-{{- if .IsFixed32}}
-                            // [安全加固] 定长 4 字节：总长度不是 4 的整数倍就是坏数据，一开始就拒绝；之后的读取不会失败。
-                            if ((_pk{{.Name}}.Length & 3) != 0)
-                                { _errMsg = "bad packed {{.Name}}: length is not a multiple of 4"; goto Fail; }
-                            _{{.Name}}List.EnsureCapacity(_{{.Name}}List.Count + (_pk{{.Name}}.Length >> 2));
-                            for (int _pi{{.Name}} = 0; _pi{{.Name}} < _pk{{.Name}}.Length; _pi{{.Name}} += 4)
+{{- if or .IsFixed32 .IsFixed64}}
+{{- $width := 4}}{{if .IsFixed64}}{{$width = 8}}{{end}}
+                            // [安全加固] 定长 {{$width}} 字节：总长度不是 {{$width}} 的整数倍就是坏数据，一开始就拒绝；
+                            // 通过检查后每个元素都完整地落在 _pk{{.Name}} 范围内，下面的读取不会越界。
+                            if ((_pk{{.Name}}.Length & {{if .IsFixed64}}7{{else}}3{{end}}) != 0)
+                                { _errMsg = "bad packed {{.Name}}: length is not a multiple of {{$width}}"; goto Fail; }
+                            if (BitConverter.IsLittleEndian)
                             {
-                                TryReadFixed32(_pk{{.Name}}, _pi{{.Name}}, out uint _pf32{{.Name}});
-{{- if eq .Type "float"}}
-                                _{{.Name}}List.Add(BitConverter.UInt32BitsToSingle(_pf32{{.Name}}));
-{{- else if eq .Type "sfixed32"}}
-                                _{{.Name}}List.Add((int)_pf32{{.Name}});
-{{- else}}
-                                _{{.Name}}List.Add(_pf32{{.Name}});
-{{- end}}
+                                // 小端主机上 wire 格式就是元素的内存布局：整块追加（内部是 memmove，不要求对齐）。
+                                _{{.Name}}List.AddRange(System.Runtime.InteropServices.MemoryMarshal.Cast<byte, {{.ElemTypeCS}}>(_pk{{.Name}}));
                             }
-{{- else if .IsFixed64}}
-                            // [安全加固] 定长 8 字节：总长度不是 8 的整数倍就是坏数据，一开始就拒绝；之后的读取不会失败。
-                            if ((_pk{{.Name}}.Length & 7) != 0)
-                                { _errMsg = "bad packed {{.Name}}: length is not a multiple of 8"; goto Fail; }
-                            _{{.Name}}List.EnsureCapacity(_{{.Name}}List.Count + (_pk{{.Name}}.Length >> 3));
-                            for (int _pi{{.Name}} = 0; _pi{{.Name}} < _pk{{.Name}}.Length; _pi{{.Name}} += 8)
+                            else
                             {
-                                TryReadFixed64(_pk{{.Name}}, _pi{{.Name}}, out ulong _pf64{{.Name}});
-{{- if eq .Type "double"}}
-                                _{{.Name}}List.Add(BitConverter.UInt64BitsToDouble(_pf64{{.Name}}));
-{{- else if eq .Type "sfixed64"}}
-                                _{{.Name}}List.Add((long)_pf64{{.Name}});
-{{- else}}
-                                _{{.Name}}List.Add(_pf64{{.Name}});
-{{- end}}
+                                _{{.Name}}List.EnsureCapacity(_{{.Name}}List.Count + (_pk{{.Name}}.Length >> {{if .IsFixed64}}3{{else}}2{{end}}));
+                                for (int _pi{{.Name}} = 0; _pi{{.Name}} < _pk{{.Name}}.Length; _pi{{.Name}} += {{$width}})
+                                    _{{.Name}}List.Add(BinaryPrimitives.Read{{if eq .Type "float"}}Single{{else if eq .Type "double"}}Double{{else if eq .Type "fixed32"}}UInt32{{else if eq .Type "sfixed32"}}Int32{{else if eq .Type "fixed64"}}UInt64{{else}}Int64{{end}}LittleEndian(_pk{{.Name}}.Slice(_pi{{.Name}})));
                             }
 {{- else}}
                             int _pi{{.Name}} = 0;
@@ -261,25 +241,13 @@ public partial struct Readonly{{$goName}}
                         else if (_wireType == {{if .IsFixed32}}WireType32Bit{{else if .IsFixed64}}WireType64Bit{{else}}WireTypeVarint{{end}})
                         { // non-packed single element
 {{- if .IsFixed32}}
-                            if (!TryReadFixed32(binary, _pos, out uint _npf32{{.Name}}))
+                            if (binary.Length - _pos < 4)
                                 { _errMsg = "bad fixed32 {{.Name}}"; goto Fail; }
-{{- if eq .Type "float"}}
-                            _{{.Name}}List.Add(BitConverter.UInt32BitsToSingle(_npf32{{.Name}})); _pos += 4;
-{{- else if eq .Type "sfixed32"}}
-                            _{{.Name}}List.Add((int)_npf32{{.Name}}); _pos += 4;
-{{- else}}
-                            _{{.Name}}List.Add(_npf32{{.Name}}); _pos += 4;
-{{- end}}
+                            _{{.Name}}List.Add(BinaryPrimitives.Read{{if eq .Type "float"}}Single{{else if eq .Type "sfixed32"}}Int32{{else}}UInt32{{end}}LittleEndian(binary.Slice(_pos))); _pos += 4;
 {{- else if .IsFixed64}}
-                            if (!TryReadFixed64(binary, _pos, out ulong _npf64{{.Name}}))
+                            if (binary.Length - _pos < 8)
                                 { _errMsg = "bad fixed64 {{.Name}}"; goto Fail; }
-{{- if eq .Type "double"}}
-                            _{{.Name}}List.Add(BitConverter.UInt64BitsToDouble(_npf64{{.Name}})); _pos += 8;
-{{- else if eq .Type "sfixed64"}}
-                            _{{.Name}}List.Add((long)_npf64{{.Name}}); _pos += 8;
-{{- else}}
-                            _{{.Name}}List.Add(_npf64{{.Name}}); _pos += 8;
-{{- end}}
+                            _{{.Name}}List.Add(BinaryPrimitives.Read{{if eq .Type "double"}}Double{{else if eq .Type "sfixed64"}}Int64{{else}}UInt64{{end}}LittleEndian(binary.Slice(_pos))); _pos += 8;
 {{- else if .IsBool}}
                             if (!TryReadVarint(binary, _pos, out ulong _npbool{{.Name}}, out int _npboolb{{.Name}}))
                                 { _errMsg = "bad bool {{.Name}}"; goto Fail; }
@@ -358,25 +326,19 @@ public partial struct Readonly{{$goName}}
                     {
                         if (_wireType != WireType32Bit)
                             { _errMsg = "wrong wire type for field {{.Name}}"; goto Fail; }
-                        if (!TryReadFixed32(binary, _pos, out uint _f32v{{.Name}}))
+                        if (binary.Length - _pos < 4)
                             { _errMsg = "bad fixed32 {{.Name}}"; goto Fail; }
-{{- if eq .Type "float"}}
-                        this.{{.Name}} = BitConverter.UInt32BitsToSingle(_f32v{{.Name}});
-{{- else if eq .Type "sfixed32"}}
-                        this.{{.Name}} = (int)_f32v{{.Name}};
-{{- else}}
-                        this.{{.Name}} = _f32v{{.Name}};
-{{- end}}
+                        this.{{.Name}} = BinaryPrimitives.Read{{if eq .Type "float"}}Single{{else if eq .Type "sfixed32"}}Int32{{else}}UInt32{{end}}LittleEndian(binary.Slice(_pos));
                         _pos += 4;
                     }
 {{- else if .IsDecimal}}
                     {
                         if (_wireType != WireType64Bit)
                             { _errMsg = "wrong wire type for field {{.Name}}"; goto Fail; }
-                        if (!TryReadFixed64(binary, _pos, out ulong _f64v{{.Name}}))
+                        if (binary.Length - _pos < 8)
                             { _errMsg = "bad fixed64 {{.Name}}"; goto Fail; }
                         // [安全加固] (decimal)double 对 NaN、Infinity 和超过 decimal 范围的值会抛 OverflowException，先拒绝。
-                        double _f64d{{.Name}} = BitConverter.UInt64BitsToDouble(_f64v{{.Name}});
+                        double _f64d{{.Name}} = BinaryPrimitives.ReadDoubleLittleEndian(binary.Slice(_pos));
                         if (!(Math.Abs(_f64d{{.Name}}) < 7.9e28))
                             { _errMsg = "decimal {{.Name}} out of range"; goto Fail; }
                         this.{{.Name}} = Math.Round((decimal)_f64d{{.Name}}, {{.DecimalRound}}, MidpointRounding.AwayFromZero);
@@ -386,15 +348,9 @@ public partial struct Readonly{{$goName}}
                     {
                         if (_wireType != WireType64Bit)
                             { _errMsg = "wrong wire type for field {{.Name}}"; goto Fail; }
-                        if (!TryReadFixed64(binary, _pos, out ulong _f64v{{.Name}}))
+                        if (binary.Length - _pos < 8)
                             { _errMsg = "bad fixed64 {{.Name}}"; goto Fail; }
-{{- if eq .Type "double"}}
-                        this.{{.Name}} = BitConverter.UInt64BitsToDouble(_f64v{{.Name}});
-{{- else if eq .Type "sfixed64"}}
-                        this.{{.Name}} = (long)_f64v{{.Name}};
-{{- else}}
-                        this.{{.Name}} = _f64v{{.Name}};
-{{- end}}
+                        this.{{.Name}} = BinaryPrimitives.Read{{if eq .Type "double"}}Double{{else if eq .Type "sfixed64"}}Int64{{else}}UInt64{{end}}LittleEndian(binary.Slice(_pos));
                         _pos += 8;
                     }
 {{- else if .IsBool}}

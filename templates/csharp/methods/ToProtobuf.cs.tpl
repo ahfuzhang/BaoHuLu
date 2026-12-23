@@ -280,16 +280,24 @@ public partial struct {{$goName}}
                 WriteVarint(ref buf, _kv{{.Name}}.Key ? 1UL : 0UL);
 {{- else if eq .MapKey "fixed32"}}
                 WriteTag(ref buf, 1, WireType32Bit);
-                WriteFixed32(ref buf, _kv{{.Name}}.Key);
+                buf.Extend(4);
+                BinaryPrimitives.WriteUInt32LittleEndian(buf.Data.AsSpan(buf.Length), _kv{{.Name}}.Key);
+                buf.Length += 4;
 {{- else if eq .MapKey "sfixed32"}}
                 WriteTag(ref buf, 1, WireType32Bit);
-                WriteFixed32(ref buf, (uint)_kv{{.Name}}.Key);
+                buf.Extend(4);
+                BinaryPrimitives.WriteInt32LittleEndian(buf.Data.AsSpan(buf.Length), _kv{{.Name}}.Key);
+                buf.Length += 4;
 {{- else if eq .MapKey "fixed64"}}
                 WriteTag(ref buf, 1, WireType64Bit);
-                WriteFixed64(ref buf, _kv{{.Name}}.Key);
+                buf.Extend(8);
+                BinaryPrimitives.WriteUInt64LittleEndian(buf.Data.AsSpan(buf.Length), _kv{{.Name}}.Key);
+                buf.Length += 8;
 {{- else if eq .MapKey "sfixed64"}}
                 WriteTag(ref buf, 1, WireType64Bit);
-                WriteFixed64(ref buf, (ulong)_kv{{.Name}}.Key);
+                buf.Extend(8);
+                BinaryPrimitives.WriteInt64LittleEndian(buf.Data.AsSpan(buf.Length), _kv{{.Name}}.Key);
+                buf.Length += 8;
 {{- else if eq .MapKey "sint32"}}
                 WriteTag(ref buf, 1, WireTypeVarint);
                 WriteVarint(ref buf, ZigZagEncode32(_kv{{.Name}}.Key));
@@ -320,22 +328,34 @@ public partial struct {{$goName}}
                 WriteBytes(ref buf, _kv{{.Name}}.Value ?? Array.Empty<byte>());
 {{- else if eq .MapVal "double"}}
                 WriteTag(ref buf, 2, WireType64Bit);
-                WriteFixed64(ref buf, BitConverter.DoubleToUInt64Bits(_kv{{.Name}}.Value));
+                buf.Extend(8);
+                BinaryPrimitives.WriteDoubleLittleEndian(buf.Data.AsSpan(buf.Length), _kv{{.Name}}.Value);
+                buf.Length += 8;
 {{- else if eq .MapVal "float"}}
                 WriteTag(ref buf, 2, WireType32Bit);
-                WriteFixed32(ref buf, BitConverter.SingleToUInt32Bits(_kv{{.Name}}.Value));
+                buf.Extend(4);
+                BinaryPrimitives.WriteSingleLittleEndian(buf.Data.AsSpan(buf.Length), _kv{{.Name}}.Value);
+                buf.Length += 4;
 {{- else if eq .MapVal "fixed32"}}
                 WriteTag(ref buf, 2, WireType32Bit);
-                WriteFixed32(ref buf, _kv{{.Name}}.Value);
+                buf.Extend(4);
+                BinaryPrimitives.WriteUInt32LittleEndian(buf.Data.AsSpan(buf.Length), _kv{{.Name}}.Value);
+                buf.Length += 4;
 {{- else if eq .MapVal "sfixed32"}}
                 WriteTag(ref buf, 2, WireType32Bit);
-                WriteFixed32(ref buf, (uint)_kv{{.Name}}.Value);
+                buf.Extend(4);
+                BinaryPrimitives.WriteInt32LittleEndian(buf.Data.AsSpan(buf.Length), _kv{{.Name}}.Value);
+                buf.Length += 4;
 {{- else if eq .MapVal "fixed64"}}
                 WriteTag(ref buf, 2, WireType64Bit);
-                WriteFixed64(ref buf, _kv{{.Name}}.Value);
+                buf.Extend(8);
+                BinaryPrimitives.WriteUInt64LittleEndian(buf.Data.AsSpan(buf.Length), _kv{{.Name}}.Value);
+                buf.Length += 8;
 {{- else if eq .MapVal "sfixed64"}}
                 WriteTag(ref buf, 2, WireType64Bit);
-                WriteFixed64(ref buf, (ulong)_kv{{.Name}}.Value);
+                buf.Extend(8);
+                BinaryPrimitives.WriteInt64LittleEndian(buf.Data.AsSpan(buf.Length), _kv{{.Name}}.Value);
+                buf.Length += 8;
 {{- else if eq .MapVal "sint32"}}
                 WriteTag(ref buf, 2, WireTypeVarint);
                 WriteVarint(ref buf, ZigZagEncode32(_kv{{.Name}}.Value));
@@ -355,16 +375,28 @@ public partial struct {{$goName}}
         if ({{.Name}} != null && {{.Name}}.Count > 0)
         {
 {{- if .IsPackable}}
-{{- if .IsFixed32}}
+{{- if or .IsFixed32 .IsFixed64}}
+{{- $width := 4}}{{if .IsFixed64}}{{$width = 8}}{{end}}
             WriteTag(ref buf, {{$goName}}Tags.Tag{{.Name}}, WireTypeLenDelim);
-            WriteVarint(ref buf, (ulong)({{.Name}}.Count * 4));
-            foreach (var _pv{{.Name}} in {{.Name}})
-                WriteFixed32(ref buf, {{if eq .Type "float"}}BitConverter.SingleToUInt32Bits(_pv{{.Name}}){{else if eq .Type "sfixed32"}}(uint)_pv{{.Name}}{{else}}_pv{{.Name}}{{end}});
-{{- else if .IsFixed64}}
-            WriteTag(ref buf, {{$goName}}Tags.Tag{{.Name}}, WireTypeLenDelim);
-            WriteVarint(ref buf, (ulong)({{.Name}}.Count * 8));
-            foreach (var _pv{{.Name}} in {{.Name}})
-                WriteFixed64(ref buf, {{if eq .Type "double"}}BitConverter.DoubleToUInt64Bits(_pv{{.Name}}){{else if eq .Type "sfixed64"}}(ulong)_pv{{.Name}}{{else}}_pv{{.Name}}{{end}});
+            int _plen{{.Name}} = {{.Name}}.Count * {{$width}};
+            WriteVarint(ref buf, (ulong)_plen{{.Name}});
+            buf.Extend(_plen{{.Name}});
+            Span<byte> _pdst{{.Name}} = buf.Data.AsSpan(buf.Length, _plen{{.Name}});
+            if (BitConverter.IsLittleEndian)
+            {
+                // The in-memory layout of the elements already is the little-endian wire format.
+                System.Runtime.InteropServices.MemoryMarshal.AsBytes(System.Runtime.InteropServices.CollectionsMarshal.AsSpan({{.Name}})).CopyTo(_pdst{{.Name}});
+            }
+            else
+            {
+                int _poff{{.Name}} = 0;
+                foreach (var _pv{{.Name}} in {{.Name}})
+                {
+                    BinaryPrimitives.Write{{if eq .Type "float"}}Single{{else if eq .Type "double"}}Double{{else if eq .Type "fixed32"}}UInt32{{else if eq .Type "sfixed32"}}Int32{{else if eq .Type "fixed64"}}UInt64{{else}}Int64{{end}}LittleEndian(_pdst{{.Name}}.Slice(_poff{{.Name}}), _pv{{.Name}});
+                    _poff{{.Name}} += {{$width}};
+                }
+            }
+            buf.Length += _plen{{.Name}};
 {{- else if .IsBool}}
             WriteTag(ref buf, {{$goName}}Tags.Tag{{.Name}}, WireTypeLenDelim);
             WriteVarint(ref buf, (ulong){{.Name}}.Count);
@@ -468,31 +500,37 @@ public partial struct {{$goName}}
         if ({{.Name}} != {{csDefault .WriterType}})
         {
             WriteTag(ref buf, {{$goName}}Tags.Tag{{.Name}}, WireType32Bit);
+            buf.Extend(4);
 {{- if eq .Type "float"}}
-            WriteFixed32(ref buf, BitConverter.SingleToUInt32Bits({{.Name}}));
+            BinaryPrimitives.WriteSingleLittleEndian(buf.Data.AsSpan(buf.Length), {{.Name}});
 {{- else if eq .Type "sfixed32"}}
-            WriteFixed32(ref buf, (uint){{.Name}});
+            BinaryPrimitives.WriteInt32LittleEndian(buf.Data.AsSpan(buf.Length), {{.Name}});
 {{- else}}
-            WriteFixed32(ref buf, {{.Name}});
+            BinaryPrimitives.WriteUInt32LittleEndian(buf.Data.AsSpan(buf.Length), {{.Name}});
 {{- end}}
+            buf.Length += 4;
         }
 {{- else if .IsDecimal}}
         if ({{.Name}} != 0m)
         {
             WriteTag(ref buf, {{$goName}}Tags.Tag{{.Name}}, WireType64Bit);
-            WriteFixed64(ref buf, BitConverter.DoubleToUInt64Bits((double)Math.Round({{.Name}}, {{.DecimalRound}}, MidpointRounding.AwayFromZero)));
+            buf.Extend(8);
+            BinaryPrimitives.WriteDoubleLittleEndian(buf.Data.AsSpan(buf.Length), (double)Math.Round({{.Name}}, {{.DecimalRound}}, MidpointRounding.AwayFromZero));
+            buf.Length += 8;
         }
 {{- else if .IsFixed64}}
         if ({{.Name}} != {{csDefault .WriterType}})
         {
             WriteTag(ref buf, {{$goName}}Tags.Tag{{.Name}}, WireType64Bit);
+            buf.Extend(8);
 {{- if eq .Type "double"}}
-            WriteFixed64(ref buf, BitConverter.DoubleToUInt64Bits({{.Name}}));
+            BinaryPrimitives.WriteDoubleLittleEndian(buf.Data.AsSpan(buf.Length), {{.Name}});
 {{- else if eq .Type "sfixed64"}}
-            WriteFixed64(ref buf, (ulong){{.Name}});
+            BinaryPrimitives.WriteInt64LittleEndian(buf.Data.AsSpan(buf.Length), {{.Name}});
 {{- else}}
-            WriteFixed64(ref buf, {{.Name}});
+            BinaryPrimitives.WriteUInt64LittleEndian(buf.Data.AsSpan(buf.Length), {{.Name}});
 {{- end}}
+            buf.Length += 8;
         }
 {{- else if .IsSint32}}
         if ({{.Name}} != 0)

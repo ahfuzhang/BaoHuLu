@@ -99,99 +99,67 @@ For more implemented features, see: [TODO](./doc/TODO.md)
 
 ### Benchmark Data
 
-#### golang
+BaoHuLu is compared against 13 Go JSON/protobuf libraries (encoding/json, encoding/json/v2, bytedance/sonic, goccy/go-json, json-iterator, segmentio/encoding/json, go-faster/jx, easyjson, google.golang.org/protobuf, vtprotobuf, gogo/protobuf, cloudwego/fastpb, simdjson) on two messages:
 
-<table border=1>
-<tr>
-<td colspan=2> &nbsp; </td>
-<td colspan=2 align="center">Linux Amd64<br/>Intel 4.5GHz</td>
-<td colspan=2 align="center">MacOS Arm64<br/>macbook m2</td>
-</tr>
-<tr>
-  <td colspan=2> &nbsp; </td>
-  <td> 64kb json<br/>(All types)</td>
-  <td> 232 bytes json<br/>(Value type only)</td>
-  <td> 64kb json<br/>(All types)</td>
-  <td> 232 bytes json<br/>(Value type only)</td>
-</tr>
-<tr>
-  <td rowspan=2>JSON<br/></td>
-  <td>encode</td>
-  <td>1.68 GB/s<br>0 allocs/op<br>13068 times/s</td>
-  <td>3.05 GB/s<br>0 allocs/op<br>13157380 times/s</td>
-  <td>966.77 MB/s<br>0 allocs/op<br>7539 times/s</td>
-  <td>1.89 GB/s<br>0 allocs/op<br>8153138 times/s</td>
-</tr>
-<tr>
-  <td>decode</td>
-  <td>466.12 MB/s<br>62 allocs/op<br>3635 times/s</td>
-  <td>964.24 MB/s<br>0 allocs/op<br>4156190 times/s</td>
-  <td>409.16 MB/s<br>62 allocs/op<br>3191 times/s</td>
-  <td>577.07 MB/s<br>0 allocs/op<br>2487367 times/s</td>
-</tr>
-<tr>
-  <td rowspan=2>JSON<br/>(vs encoding/json)</td>
-  <td>encode</td>
-  <td><span style="color:red">+948.4%</span></td>
-  <td><span style="color:red">+647.1%</span></td>
-  <td><span style="color:red">+561.6%</span></td>
-  <td><span style="color:red">+450.6%</span></td>
-</tr>
-<tr>
-  <td>decode</td>
-  <td><span style="color:red">+222.1%</span></td>
-  <td><span style="color:red">+294.7%</span></td>
-  <td><span style="color:red">+224.4%</span></td>
-  <td><span style="color:red">+231.9%</span></td>
-</tr>
-<tr>
-  <td rowspan=2>JSON<br/>(vs encoding/json/v2)</td>
-  <td>encode</td>
-  <td><span style="color:red">+342.9%</span></td>
-  <td><span style="color:red">+707.1%</span></td>
-  <td><span style="color:red">+206.5%</span></td>
-  <td><span style="color:red">+465.8%</span></td>
-</tr>
-<tr>
-  <td>decode</td>
-  <td><span style="color:red">+174.8%</span></td>
-  <td><span style="color:red">+239.2%</span></td>
-  <td><span style="color:red">+167.1%</span></td>
-  <td><span style="color:red">+173.4%</span></td>
-</tr>
-<tr>
-  <td rowspan=2>JSON<br/>(vs bytedance/sonic)</td>
-  <td>encode</td>
-  <td><span style="color:red">+58.7%</span></td>
-  <td><span style="color:red">+158.2%</span></td>
-  <td><span style="color:red">+182.8%</span></td>
-  <td><span style="color:red">+343.0%</span></td>
-</tr>
-<tr>
-  <td>decode</td>
-  <td><span style="color:red">+20.5%</span></td>
-  <td><span style="color:red">+53.0%</span></td>
-  <td><span style="color:green">-3.9%</span></td>
-  <td><span style="color:red">+50.7%</span></td>
-</tr>
-<tr>
-  <td rowspan=2>Protobuf<br/></td>
-  <td>encode</td>
-  <td>1.24 GB/s<br>0 allocs/op<br>15368 times/s</td>
-  <td>1.95 GB/s<br>0 allocs/op<br>33098481 times/s</td>
-  <td>826.31 MB/s<br>0 allocs/op<br>10222 times/s</td>
-  <td>1.52 GB/s<br>0 allocs/op<br>25728175 times/s</td>
-</tr>
-<tr>
-  <td>decode</td>
-  <td>606.00 MB/s<br>66 allocs/op<br>7497 times/s</td>
-  <td>1.38 GB/s<br>0 allocs/op<br>23325147 times/s</td>
-  <td>596.86 MB/s<br>66 allocs/op<br>7384 times/s</td>
-  <td>788.86 MB/s<br>0 allocs/op<br>13370589 times/s</td>
-</tr>
-</table>
+| Message | JSON bytes | Protobuf bytes | Description |
+|---|---:|---:|---|
+| AllTypes | 128,234 | 80,839 | All protobuf wire types, 101-entry maps/slices covering every map key type, escaped strings, bytes, enums, nested and recursive messages |
+| ValueTypes | 232 | 59 | Scalar and enum fields only |
 
-#### C#, Linux + amd64
+The main metric is throughput (MB/s, higher is better); BaoHuLu is highlighted as the baseline. The simdjson row is C++ simdjson v5.5.0 (DOM parse + full traversal) and does not materialize Go structs. Benchmark code: [test/benchmark](./test/benchmark).
+
+#### Linux + amd64
+
+* CPU: Intel Core Ultra 7 265KF, pinned to E-cores `8-19`, GOMAXPROCS=12
+* OS: Linux 6.14, Go 1.27.5
+* Full report (tables, allocations, analysis of libraries that beat BaoHuLu): [global.md](./test/benchmark/reports_linux_amd64_20261223_1429/global.md)
+
+##### JSON
+
+![AllTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_encode.svg)
+
+![AllTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_decode.svg)
+
+![ValueTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_encode.svg)
+
+![ValueTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_decode.svg)
+
+##### Protobuf
+
+![AllTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_encode.svg)
+
+![AllTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_decode.svg)
+
+![ValueTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_encode.svg)
+
+![ValueTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_decode.svg)
+
+<details>
+<summary>Ops/s charts (Linux + amd64)</summary>
+
+##### JSON
+
+![AllTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_encode_ops.svg)
+
+![AllTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_decode_ops.svg)
+
+![ValueTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_encode_ops.svg)
+
+![ValueTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_decode_ops.svg)
+
+##### Protobuf
+
+![AllTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_encode_ops.svg)
+
+![AllTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_decode_ops.svg)
+
+![ValueTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_encode_ops.svg)
+
+![ValueTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_decode_ops.svg)
+
+</details>
+
+##### C#
 
 <table border=1>
 <tr>
@@ -222,6 +190,32 @@ For more implemented features, see: [TODO](./doc/TODO.md)
   <td><span style="color:red">+242%</span></td>
 </tr>
 </table>
+
+#### macOS + arm64
+
+* CPU: Apple M5 Ultra, P-core QoS via `taskpolicy -t 0 -l 0`, GOMAXPROCS=12
+* OS: macOS (Darwin 27.2), Go 1.27.5
+* Full report (tables, allocations, analysis of libraries that beat BaoHuLu): [global.md](./test/benchmark/reports_macos_m5_ultra_20261223_1449/global.md)
+
+##### JSON
+
+![AllTypes JSON encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_json_encode.svg)
+
+![AllTypes JSON decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_json_decode.svg)
+
+![ValueTypes JSON encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_json_encode.svg)
+
+![ValueTypes JSON decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_json_decode.svg)
+
+##### Protobuf
+
+![AllTypes Protobuf encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_protobuf_encode.svg)
+
+![AllTypes Protobuf decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_protobuf_decode.svg)
+
+![ValueTypes Protobuf encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_protobuf_encode.svg)
+
+![ValueTypes Protobuf decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_protobuf_decode.svg)
 
 See: [doc/Performance](./doc/Performance.md)
 

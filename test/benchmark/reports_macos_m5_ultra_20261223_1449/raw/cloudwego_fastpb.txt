@@ -1,0 +1,26 @@
+# command: GOMAXPROCS=12 taskpolicy -t 0 -l 0 go test ./cloudwego_fastpb -run ^$ -bench . -benchmem -benchtime 1s -count 3
+# cpu_binding: taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=12
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/cloudwego_fastpb
+cpu: Apple M5 Ultra
+BenchmarkAllTypes_ProtobufEncode-12           	   10768	    108896 ns/op	 742.35 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncode-12           	   10000	    110202 ns/op	 733.55 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncode-12           	   10000	    110910 ns/op	 728.87 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-12         	30516943	        38.24 ns/op	1542.71 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-12         	31907008	        38.05 ns/op	1550.44 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-12         	31959163	        37.63 ns/op	1567.82 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufDecode-12           	    5833	    192919 ns/op	 419.03 MB/s	  290499 B/op	    2524 allocs/op
+BenchmarkAllTypes_ProtobufDecode-12           	    6218	    192786 ns/op	 419.32 MB/s	  290498 B/op	    2524 allocs/op
+BenchmarkAllTypes_ProtobufDecode-12           	    6322	    192437 ns/op	 420.08 MB/s	  290498 B/op	    2524 allocs/op
+BenchmarkValueTypes_ProtobufDecode-12         	21743216	        56.10 ns/op	1051.77 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufDecode-12         	19199704	        62.36 ns/op	 946.17 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufDecode-12         	19518356	        62.12 ns/op	 949.71 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-12      	    9842	    116110 ns/op	 696.23 MB/s	   81920 B/op	       1 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-12      	   10000	    116251 ns/op	 695.38 MB/s	   81920 B/op	       1 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-12      	   10000	    115189 ns/op	 701.80 MB/s	   81920 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-12    	27592575	        44.49 ns/op	1326.17 MB/s	      64 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-12    	26680501	        44.79 ns/op	1317.28 MB/s	      64 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-12    	27163198	        44.52 ns/op	1325.14 MB/s	      64 B/op	       1 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/cloudwego_fastpb	22.874s

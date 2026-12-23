@@ -12,6 +12,13 @@
 - `reports/charts/*.svg`：8 个维度的柱状图
 - `reports/raw/`：原始 `go test -bench` 输出和 native simdjson JSONL 输出
 
+以上为 darwin/arm64（Apple M5 Ultra）的结果。Linux/amd64（Intel Core Ultra 7 265KF，全程绑定 E-core）
+的同结构报告放在 `reports_linux_amd64_<YYYYMMDD_HHMM>/` 目录下（目录名为运行时间），例如：
+
+- [`reports_linux_amd64_20261223_1351/`](reports_linux_amd64_20261223_1351/global.md)：基线（`ac71629`）
+- [`reports_linux_amd64_20261223_1403/`](reports_linux_amd64_20261223_1403/global.md)：fixed64/32/double 编码优化后（`1fa9ff9`）
+- [`reports_linux_amd64_20261223_1429/`](reports_linux_amd64_20261223_1429/global.md)：Protobuf 解码 tag/varint 内联优化后（`3c9109b`）
+
 C# 版本（BaoHuLu C# 生成代码 vs System.Text.Json / Newtonsoft.Json / SpanJson / Utf8Json /
 Google.Protobuf / protobuf-net / LightProto）位于 [`csharp/`](csharp/)，使用同一份 canonical 输入和
 同样的 8 个维度，报告见 [`csharp/reports/global.md`](csharp/reports/global.md)。
@@ -123,16 +130,34 @@ export PATH=/tmp/go1.27.5/bin:$PATH   # 如果 go 不在 PATH 中
 python3 scripts/bench_report.py --benchtime 1s --count 3
 ```
 
+在 macOS Apple Silicon（P 核 + E 核）上，建议显式启用 P 核优先绑定，并把结果写到带时间戳的独立目录：
+
+```bash
+TS=$(date +%Y%m%d_%H%M)
+python3 scripts/bench_report.py \
+  --benchtime 1s \
+  --count 3 \
+  --bind-pcores on \
+  --output-dir "reports_macos_m5_ultra_${TS}"
+```
+
+`--bind-pcores` 支持 `auto`（默认）、`on`、`off`。macOS 没有公开的硬 CPU affinity API，因此脚本在 Apple Silicon 上使用
+`taskpolicy -t 0 -l 0` 将进程提升到最高 latency/throughput QoS（调度器优先放到 P 核），并为 Go benchmark 设置
+`GOMAXPROCS=<P 核数>`。核数来自 `hw.perflevel0.logicalcpu`（P 核）与 `hw.perflevel1.logicalcpu`（E 核）；
+在 M5 Ultra 上为 12 P 核 + 24 E 核，实际 `perflevel0` 的名称是 `Super`。`--output-dir` 支持绝对路径或相对
+`test/benchmark` 的路径，报告、`results.json`、raw 输出和 SVG 都会写入该目录。
+
 只运行某个库（可重复 `--only`）：
 
 ```bash
 python3 scripts/bench_report.py --only baohulu --only vtprotobuf --benchtime 1s --count 3
 ```
 
-不重新跑 benchmark，只根据 `reports/results.json` 重新渲染报告和 SVG：
+不重新跑 benchmark，只根据 `<output-dir>/results.json` 重新渲染报告和 SVG：
 
 ```bash
 python3 scripts/bench_report.py --report-only
+python3 scripts/bench_report.py --report-only --output-dir "reports_macos_m5_ultra_20261223_1449"
 ```
 
 跳过 native C++ simdjson（例如没有 clang++ 时）：
@@ -152,6 +177,32 @@ go test ./go_faster_jx -run '^$' -bench . -benchmem -benchtime=1s -count=3
 
 ```bash
 go test ./...
+```
+
+### Linux 上绑定 CPU 运行（大小核机器）
+
+`--cpus` 会在脚本启动时调用 `sched_setaffinity`，所有 `go test` 测试进程和 native simdjson 进程都继承该亲和性；
+`--reports-dir`（`--output-dir` 的别名）指定报告输出目录（相对 `test/benchmark`）。Intel 混合架构上 `/sys/devices/cpu_atom/cpus` 给出 E-core 列表，
+报告会记录绑定的 CPU、核心类型、GOMAXPROCS、cpufreq governor 和运行前后的 loadavg。Linux 报告的生成命令：
+
+```bash
+cat /sys/devices/cpu_atom/cpus          # E-core 列表，本机为 8-19
+GOTOOLCHAIN=go1.27.5 python3 scripts/bench_report.py \
+  --cpus 8-19 --reports-dir reports_linux_amd64_$(date +%Y%m%d_%H%M) --benchtime 1s --count 5
+```
+
+如果 `clang++` 报 `'cassert' file not found`，说明 clang 选中了未安装 libstdc++ 头文件的 GCC 版本
+（例如 Ubuntu 24.04 上选中 GCC 14、但只装了 GCC 13 的头文件），可以通过 `CXXFLAGS` 指定 GCC 安装目录
+（报告中会记录实际使用的 `CXXFLAGS`）：
+
+```bash
+export CXXFLAGS="-O3 -std=c++17 -march=native -DNDEBUG -DSIMDJSON_EXCEPTIONS=0 --gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13"
+```
+
+只重新渲染 Linux 报告：
+
+```bash
+python3 scripts/bench_report.py --report-only --reports-dir reports_linux_amd64_20261223_1429
 ```
 
 ### 重新生成 canonical 数据

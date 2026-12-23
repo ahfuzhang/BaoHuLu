@@ -1,0 +1,27 @@
+# command: go test ./segmentio_encoding_json -run ^$ -bench . -benchmem -benchtime 1s -count 5
+goos: linux
+goarch: amd64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/segmentio_encoding_json
+cpu: Intel(R) Core(TM) Ultra 7 265KF
+BenchmarkAllTypes_JSONEncode-12      	    1260	    936333 ns/op	 136.95 MB/s	  308483 B/op	    8354 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    1274	    937590 ns/op	 136.77 MB/s	  308076 B/op	    8354 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    1261	    939297 ns/op	 136.52 MB/s	  308072 B/op	    8354 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    1256	    941719 ns/op	 136.17 MB/s	  308476 B/op	    8354 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    1254	    939659 ns/op	 136.47 MB/s	  308476 B/op	    8354 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 5559547	       215.5 ns/op	1076.66 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 5661622	       215.6 ns/op	1076.28 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 5611482	       214.8 ns/op	1080.27 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 5528101	       215.7 ns/op	1075.52 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 5568207	       214.6 ns/op	1080.91 MB/s	     240 B/op	       1 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1917	    614715 ns/op	 208.61 MB/s	  286074 B/op	    2607 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1935	    611317 ns/op	 209.77 MB/s	  286074 B/op	    2607 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1935	    614000 ns/op	 208.85 MB/s	  286075 B/op	    2607 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1968	    610802 ns/op	 209.94 MB/s	  286074 B/op	    2607 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1939	    615628 ns/op	 208.30 MB/s	  286074 B/op	    2607 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 4500204	       266.0 ns/op	 872.07 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 4505150	       266.2 ns/op	 871.56 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 4513831	       266.4 ns/op	 870.86 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 4505730	       266.2 ns/op	 871.55 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 4496992	       266.2 ns/op	 871.42 MB/s	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/segmentio_encoding_json	27.153s

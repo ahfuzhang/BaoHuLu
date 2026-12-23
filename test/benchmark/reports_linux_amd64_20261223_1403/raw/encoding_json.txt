@@ -1,0 +1,27 @@
+# command: go test ./encoding_json -run ^$ -bench . -benchmem -benchtime 1s -count 5
+goos: linux
+goarch: amd64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/encoding_json
+cpu: Intel(R) Core(TM) Ultra 7 265KF
+BenchmarkAllTypes_JSONEncode-12      	    1381	    856746 ns/op	 149.68 MB/s	  427859 B/op	    3878 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    1423	    854459 ns/op	 150.08 MB/s	  427852 B/op	    3878 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    1413	    856103 ns/op	 149.79 MB/s	  427844 B/op	    3878 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    1390	    860873 ns/op	 148.96 MB/s	  427844 B/op	    3878 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    1413	    860732 ns/op	 148.98 MB/s	  427845 B/op	    3878 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 2182813	       548.8 ns/op	 422.75 MB/s	     352 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 2188062	       550.5 ns/op	 421.41 MB/s	     352 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 2174646	       551.5 ns/op	 420.69 MB/s	     352 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 2177467	       550.7 ns/op	 421.30 MB/s	     352 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 2170772	       549.6 ns/op	 422.16 MB/s	     352 B/op	       2 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1232	    959852 ns/op	 133.60 MB/s	  283247 B/op	    1966 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1252	    959008 ns/op	 133.72 MB/s	  283247 B/op	    1966 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1268	    961102 ns/op	 133.42 MB/s	  283252 B/op	    1966 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1254	    960791 ns/op	 133.47 MB/s	  283254 B/op	    1966 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1257	    962527 ns/op	 133.23 MB/s	  283249 B/op	    1966 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1000000	      1048 ns/op	 221.43 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1000000	      1047 ns/op	 221.49 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1000000	      1046 ns/op	 221.72 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1000000	      1047 ns/op	 221.62 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1000000	      1050 ns/op	 220.85 MB/s	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/encoding_json	27.080s

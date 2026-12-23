@@ -1,0 +1,17 @@
+# command: go test ./simdjson -run ^$ -bench . -benchmem -benchtime 1s -count 5
+goos: linux
+goarch: amd64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/simdjson
+cpu: Intel(R) Core(TM) Ultra 7 265KF
+BenchmarkAllTypes_JSONDecode-12      	    2870	    410350 ns/op	 312.50 MB/s	   28324 B/op	     356 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    2869	    410049 ns/op	 312.73 MB/s	   28321 B/op	     356 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    2880	    410462 ns/op	 312.41 MB/s	   28321 B/op	     356 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    2880	    408074 ns/op	 314.24 MB/s	   28322 B/op	     356 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    2901	    410213 ns/op	 312.60 MB/s	   28322 B/op	     356 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1429335	       839.7 ns/op	 276.29 MB/s	     192 B/op	       3 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1427284	       841.1 ns/op	 275.83 MB/s	     192 B/op	       3 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1423365	       841.3 ns/op	 275.75 MB/s	     192 B/op	       3 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1424547	       842.3 ns/op	 275.44 MB/s	     192 B/op	       3 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1421269	       842.0 ns/op	 275.54 MB/s	     192 B/op	       3 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/simdjson	16.389s

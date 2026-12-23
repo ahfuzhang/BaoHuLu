@@ -21,8 +21,8 @@
 |---|---:|---:|---:|---:|---:|---:|---:|
 | AllTypes JSON encode | 128,234 | 430.84 | 3,360 | 297,634.00 | 154,837 | 269 | 0.28× |
 | AllTypes JSON decode | 128,234 | 263.07 | 2,051 | 487,449.00 | 478,100 | 16,335 | 0.46× |
-| ValueTypes JSON encode | 232 | 348.98 | 1,504,212 | 664.80 | 240 | 1 | 0.14× |
-| ValueTypes JSON decode | 232 | 427.26 | 1,841,621 | 543.00 | 208 | 14 | 0.47× |
+| ValueTypes JSON encode | 232 | 348.98 | 1,504,212 | 664.80 | 240 | 1 | 0.13× |
+| ValueTypes JSON decode | 232 | 427.26 | 1,841,621 | 543.00 | 208 | 14 | 0.48× |
 | AllTypes Protobuf encode | 80,839 | — | — | — | — | — | —（仅支持 JSON） |
 | AllTypes Protobuf decode | 80,839 | — | — | — | — | — | —（仅支持 JSON） |
 | ValueTypes Protobuf encode | 59 | — | — | — | — | — | —（仅支持 JSON） |
@@ -36,10 +36,10 @@
 
 ### 低于 BaoHuLu 的维度
 
-- **AllTypes JSON encode**：本库 430.84 MB/s，BaoHuLu 1,524.09 MB/s，本库为 BaoHuLu 的 **0.28×**。
-- **AllTypes JSON decode**：本库 263.07 MB/s，BaoHuLu 575.12 MB/s，本库为 BaoHuLu 的 **0.46×**。
-- **ValueTypes JSON encode**：本库 348.98 MB/s，BaoHuLu 2,566.66 MB/s，本库为 BaoHuLu 的 **0.14×**。
-- **ValueTypes JSON decode**：本库 427.26 MB/s，BaoHuLu 906.25 MB/s，本库为 BaoHuLu 的 **0.47×**。
+- **AllTypes JSON encode**：本库 430.84 MB/s，BaoHuLu 1,538.96 MB/s，本库为 BaoHuLu 的 **0.28×**。
+- **AllTypes JSON decode**：本库 263.07 MB/s，BaoHuLu 575.42 MB/s，本库为 BaoHuLu 的 **0.46×**。
+- **ValueTypes JSON encode**：本库 348.98 MB/s，BaoHuLu 2,604.40 MB/s，本库为 BaoHuLu 的 **0.13×**。
+- **ValueTypes JSON decode**：本库 427.26 MB/s，BaoHuLu 898.53 MB/s，本库为 BaoHuLu 的 **0.48×**。
 
 对 AllTypes 的 map 和嵌套结构，默认配置仍产生大量分配（解码约 16,335 allocs/op）；这是其默认兼容路径与代码生成方案的主要差距。
 

@@ -21,7 +21,7 @@ Go 标准库反射式 JSON 编解码器。通过 `reflect` 遍历结构体字段
 |---|---:|---:|---:|---:|---:|---:|---:|
 | AllTypes JSON encode | 128,234 | 217.37 | 1,695 | 589,937.00 | 440,219 | 3,879 | 0.14× |
 | AllTypes JSON decode | 128,234 | 196.42 | 1,532 | 652,864.00 | 283,605 | 1,966 | 0.34× |
-| ValueTypes JSON encode | 232 | 582.62 | 2,511,301 | 398.20 | 352 | 2 | 0.23× |
+| ValueTypes JSON encode | 232 | 582.62 | 2,511,301 | 398.20 | 352 | 2 | 0.22× |
 | ValueTypes JSON decode | 232 | 336.82 | 1,451,800 | 688.80 | 0 | 0 | 0.37× |
 | AllTypes Protobuf encode | 80,839 | — | — | — | — | — | —（仅支持 JSON） |
 | AllTypes Protobuf decode | 80,839 | — | — | — | — | — | —（仅支持 JSON） |
@@ -36,10 +36,10 @@ Go 标准库反射式 JSON 编解码器。通过 `reflect` 遍历结构体字段
 
 ### 低于 BaoHuLu 的维度
 
-- **AllTypes JSON encode**：本库 217.37 MB/s，BaoHuLu 1,524.09 MB/s，本库为 BaoHuLu 的 **0.14×**。
-- **AllTypes JSON decode**：本库 196.42 MB/s，BaoHuLu 575.12 MB/s，本库为 BaoHuLu 的 **0.34×**。
-- **ValueTypes JSON encode**：本库 582.62 MB/s，BaoHuLu 2,566.66 MB/s，本库为 BaoHuLu 的 **0.23×**。
-- **ValueTypes JSON decode**：本库 336.82 MB/s，BaoHuLu 906.25 MB/s，本库为 BaoHuLu 的 **0.37×**。
+- **AllTypes JSON encode**：本库 217.37 MB/s，BaoHuLu 1,538.96 MB/s，本库为 BaoHuLu 的 **0.14×**。
+- **AllTypes JSON decode**：本库 196.42 MB/s，BaoHuLu 575.42 MB/s，本库为 BaoHuLu 的 **0.34×**。
+- **ValueTypes JSON encode**：本库 582.62 MB/s，BaoHuLu 2,604.40 MB/s，本库为 BaoHuLu 的 **0.22×**。
+- **ValueTypes JSON decode**：本库 336.82 MB/s，BaoHuLu 898.53 MB/s，本库为 BaoHuLu 的 **0.37×**。
 
 通用反射路径在 AllTypes 的 15 个 map、101 项 map/slice 和嵌套消息上产生大量分配（编码约 3,879 allocs/op，解码约 1,966 allocs/op），因此吞吐显著低于代码生成/专用扫描器方案。
 

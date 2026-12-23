@@ -13,6 +13,11 @@ var (
 	benchSinkInt int
 )
 
+// Encode benchmarks pass a caller-owned buffer and reuse it with buf[:0] so
+// the timed loop measures serialization without per-iteration buffer growth.
+// Decode benchmarks reuse one Readonly* object and call Reset() after each
+// decode so the object is ready for the next iteration.
+
 // ── JSON encode ──────────────────────────────────────────────────────────────
 
 func BenchmarkAllTypes_JSONEncode(b *testing.B) {
@@ -54,12 +59,12 @@ func BenchmarkAllTypes_JSONDecode(b *testing.B) {
 	b.ReportAllocs()
 	var r bhl.ReadonlyAllTypes
 	for i := 0; i < b.N; i++ {
-		r.Reset()
 		if err := r.FromJSON(data); err != nil {
 			b.Fatal(err)
 		}
+		benchSinkInt = int(r.Int32Value)
+		r.Reset()
 	}
-	benchSinkInt = int(r.Int32Value)
 }
 
 func BenchmarkValueTypes_JSONDecode(b *testing.B) {
@@ -69,12 +74,12 @@ func BenchmarkValueTypes_JSONDecode(b *testing.B) {
 	b.ReportAllocs()
 	var r bhl.ReadonlyValueTypes
 	for i := 0; i < b.N; i++ {
-		r.Reset()
 		if err := r.FromJSON(data); err != nil {
 			b.Fatal(err)
 		}
+		benchSinkInt = int(r.Int32Value)
+		r.Reset()
 	}
-	benchSinkInt = int(r.Int32Value)
 }
 
 // ── Protobuf encode ──────────────────────────────────────────────────────────
@@ -118,12 +123,12 @@ func BenchmarkAllTypes_ProtobufDecode(b *testing.B) {
 	b.ReportAllocs()
 	var r bhl.ReadonlyAllTypes
 	for i := 0; i < b.N; i++ {
-		r.Reset()
 		if err := r.FromProtobuf(data); err != nil {
 			b.Fatal(err)
 		}
+		benchSinkInt = int(r.Int32Value)
+		r.Reset()
 	}
-	benchSinkInt = int(r.Int32Value)
 }
 
 func BenchmarkValueTypes_ProtobufDecode(b *testing.B) {
@@ -133,12 +138,12 @@ func BenchmarkValueTypes_ProtobufDecode(b *testing.B) {
 	b.ReportAllocs()
 	var r bhl.ReadonlyValueTypes
 	for i := 0; i < b.N; i++ {
-		r.Reset()
 		if err := r.FromProtobuf(data); err != nil {
 			b.Fatal(err)
 		}
+		benchSinkInt = int(r.Int32Value)
+		r.Reset()
 	}
-	benchSinkInt = int(r.Int32Value)
 }
 
 // ── Allocating encode variants (appendix) ────────────────────────────────────
@@ -221,6 +226,90 @@ func BenchmarkValueTypes_ProtobufEncodeAppend(b *testing.B) {
 }
 
 // ── Verification ─────────────────────────────────────────────────────────────
+
+// TestReuseReadonly verifies the exact reuse pattern used by the decode
+// benchmarks: decode repeatedly with the same Readonly object and Reset()
+// after each use.
+func TestReuseReadonly(t *testing.T) {
+	allJSON := benchdata.AllTypesJSON()
+	allPB := benchdata.AllTypesPB()
+	valuesJSON := benchdata.ValueTypesJSON()
+	valuesPB := benchdata.ValueTypesPB()
+
+	var all bhl.ReadonlyAllTypes
+	for i := 0; i < 3; i++ {
+		if err := all.FromJSON(allJSON); err != nil {
+			t.Fatalf("AllTypes JSON decode #%d: %v", i, err)
+		}
+		if err := benchutil.EqualJSON(all.Clone(nil).ToJSON(nil), allJSON); err != nil {
+			t.Fatalf("AllTypes JSON decode #%d differs: %v", i, err)
+		}
+		all.Reset()
+
+		if err := all.FromProtobuf(allPB); err != nil {
+			t.Fatalf("AllTypes protobuf decode #%d: %v", i, err)
+		}
+		if err := benchutil.EqualJSON(all.Clone(nil).ToJSON(nil), allJSON); err != nil {
+			t.Fatalf("AllTypes protobuf decode #%d differs: %v", i, err)
+		}
+		all.Reset()
+	}
+
+	var values bhl.ReadonlyValueTypes
+	for i := 0; i < 3; i++ {
+		if err := values.FromJSON(valuesJSON); err != nil {
+			t.Fatalf("ValueTypes JSON decode #%d: %v", i, err)
+		}
+		if err := benchutil.EqualJSON(values.Clone(nil).ToJSON(nil), valuesJSON); err != nil {
+			t.Fatalf("ValueTypes JSON decode #%d differs: %v", i, err)
+		}
+		values.Reset()
+
+		if err := values.FromProtobuf(valuesPB); err != nil {
+			t.Fatalf("ValueTypes protobuf decode #%d: %v", i, err)
+		}
+		if err := benchutil.EqualJSON(values.Clone(nil).ToJSON(nil), valuesJSON); err != nil {
+			t.Fatalf("ValueTypes protobuf decode #%d differs: %v", i, err)
+		}
+		values.Reset()
+	}
+}
+
+// TestEncodeReusesBuffer verifies that passing a caller-owned buffer back via
+// buf[:0] does not reallocate when the capacity is already sufficient.
+func TestEncodeReusesBuffer(t *testing.T) {
+	all := benchdata.NewAllTypes()
+	allJSON := all.ToJSON(nil)
+	buf := make([]byte, 0, len(allJSON))
+	buf = all.ToJSON(buf[:0])
+	if err := benchutil.EqualJSON(buf, allJSON); err != nil {
+		t.Fatalf("AllTypes JSON encode with reused buffer differs: %v", err)
+	}
+	initialCap := cap(buf)
+	buf = all.ToJSON(buf[:0])
+	if cap(buf) != initialCap {
+		t.Fatalf("AllTypes JSON reused buffer grew from %d to %d", initialCap, cap(buf))
+	}
+
+	allPB := all.ToProtobuf(nil)
+	pbBuf := make([]byte, 0, len(allPB))
+	pbBuf = all.ToProtobuf(pbBuf[:0])
+	initialPBCap := cap(pbBuf)
+	pbBuf = all.ToProtobuf(pbBuf[:0])
+	if cap(pbBuf) != initialPBCap {
+		t.Fatalf("AllTypes protobuf reused buffer grew from %d to %d", initialPBCap, cap(pbBuf))
+	}
+
+	values := benchdata.NewValueTypes()
+	valuesJSON := values.ToJSON(nil)
+	vBuf := make([]byte, 0, len(valuesJSON))
+	vBuf = values.ToJSON(vBuf[:0])
+	initialVCap := cap(vBuf)
+	vBuf = values.ToJSON(vBuf[:0])
+	if cap(vBuf) != initialVCap {
+		t.Fatalf("ValueTypes JSON reused buffer grew from %d to %d", initialVCap, cap(vBuf))
+	}
+}
 
 func TestJSONRoundTrip(t *testing.T) {
 	srcAll := benchdata.NewAllTypes()

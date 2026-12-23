@@ -23,10 +23,10 @@
 | AllTypes JSON decode | 128,234 | — | — | — | — | — | —（仅支持 protobuf） |
 | ValueTypes JSON encode | 232 | — | — | — | — | — | —（仅支持 protobuf） |
 | ValueTypes JSON decode | 232 | — | — | — | — | — | —（仅支持 protobuf） |
-| AllTypes Protobuf encode | 80,839 | 1,054.61 | 13,046 | 76,653.00 | 3,072 | 3 | 0.84× |
-| AllTypes Protobuf decode | 80,839 | 530.91 | 6,567 | 152,265.00 | 283,850 | 2,506 | 0.58× |
-| ValueTypes Protobuf encode | 59 | 4,844.01 | 82,101,806 | 12.18 | 0 | 0 | 1.43× |
-| ValueTypes Protobuf decode | 59 | 3,268.70 | 55,401,662 | 18.05 | 0 | 0 | 1.83× |
+| AllTypes Protobuf encode | 80,839 | 1,054.61 | 13,046 | 76,653.00 | 3,072 | 3 | 0.85× |
+| AllTypes Protobuf decode | 80,839 | 530.91 | 6,567 | 152,265.00 | 283,850 | 2,506 | 0.57× |
+| ValueTypes Protobuf encode | 59 | 4,844.01 | 82,101,806 | 12.18 | 0 | 0 | 1.44× |
+| ValueTypes Protobuf decode | 59 | 3,268.70 | 55,401,662 | 18.05 | 0 | 0 | 1.79× |
 
 > MB/s = 数据字节 ÷ (ns/op) × 10^9 ÷ 10^6；相对 BaoHuLu = 本库 MB/s ÷ BaoHuLu MB/s，`>1.00×` 表示本库更快。
 
@@ -34,17 +34,17 @@
 
 ### 超过 BaoHuLu 的维度
 
-- **ValueTypes Protobuf encode**：本库 4,844.01 MB/s，BaoHuLu 3,379.15 MB/s，本库快 **1.43×**。
+- **ValueTypes Protobuf encode**：本库 4,844.01 MB/s，BaoHuLu 3,375.29 MB/s，本库快 **1.44×**。
   - 原因：gogo 生成的 backward-fill 编码器同样使用 `binary.LittleEndian` 写 fixed 字段，并生成直接、无反射的 varint 编码；它和 vtprotobuf 一样比 BaoHuLu 的逐字节 fixed 字段写入更紧凑。两者都包含 size 计算并复用 buffer，纯标量消息的指令差异占主导。
-- **ValueTypes Protobuf decode**：本库 3,268.70 MB/s，BaoHuLu 1,785.17 MB/s，本库快 **1.83×**。
+- **ValueTypes Protobuf decode**：本库 3,268.70 MB/s，BaoHuLu 1,824.37 MB/s，本库快 **1.79×**。
   - 原因：gogo 的 `Unmarshal` 生成单个字段号 switch，直接读取 fixed/varint 字段，避免 BaoHuLu `FromProtobuf` 中辅助函数调用和 wire type 兼容分支带来的固定开销。
 
 ### 低于 BaoHuLu 的维度
 
-- **AllTypes Protobuf encode**：本库 1,054.61 MB/s，BaoHuLu 1,262.75 MB/s，本库为 BaoHuLu 的 **0.84×**。
-- **AllTypes Protobuf decode**：本库 530.91 MB/s，BaoHuLu 922.69 MB/s，本库为 BaoHuLu 的 **0.58×**。
+- **AllTypes Protobuf encode**：本库 1,054.61 MB/s，BaoHuLu 1,233.83 MB/s，本库为 BaoHuLu 的 **0.85×**。
+- **AllTypes Protobuf decode**：本库 530.91 MB/s，BaoHuLu 924.55 MB/s，本库为 BaoHuLu 的 **0.57×**。
 
-gogo 的 ValueTypes 编解码生成代码与 vtprotobuf 类似，纯标量消息上超过 BaoHuLu；但 AllTypes 的 packed repeated `Numbers` 生成代码在每次递归编码时执行 `make([]byte, len(Numbers)*10)`，导致 3 allocs/op、约 3 KB/op，编码落后于 BaoHuLu。AllTypes 解码也缺少 map/arena 复用（约 2,506 allocs/op）。
+gogo 的 ValueTypes 编解码生成代码与 vtprotobuf 类似，纯标量消息上超过 BaoHuLu；但 AllTypes 的 packed repeated `Numbers` 生成代码在每次递归编码时执行 `make([]byte, len(Numbers)*10)`，导致 3 allocs/op、约 3 KB/op，编码落后于 BaoHuLu。AllTypes 解码也缺少 BaoHuLu 的 `Readonly*` + `Reset()` 复用（约 2,506 allocs/op）。
 
 ## 附录：额外 benchmark
 

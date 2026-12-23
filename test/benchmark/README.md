@@ -233,9 +233,10 @@ simdjson 是校验型 JSON 解析器，不提供 JSON 编码器，也不把字�
 - **Protobuf encode 的 size 计算**：主指标调用各库的安全复用 buffer API，并把必需的 size
   计算计入计时：`BaoHuLu.ToProtobuf`、`google MarshalAppend`、`vtprotobuf.MarshalToVT`、
   `gogo.MarshalTo`、`fastpb.Size + FastWrite`。低层 `MarshalToSizedBuffer` 不作为主指标。
-- **Decode 目标重置**：BaoHuLu 使用 `Readonly*` + `Reset()`（清空 map 但保留容量和 arena），
+- **Decode 目标重置**：BaoHuLu 复用同一个 `Readonly*` 对象，并在每次解码后调用 `Reset()`；
+  `Reset()` 清空 map/slice 但保留底层容量和 parser cache，同时释放字符串 arena（下次解码重新创建）。
   其它库每个迭代使用零值结构体。BaoHuLu 的复用是其 API 设计的一部分，不是遗漏 reset；
-  AllTypes Protobuf decode 的 allocs/op 优势主要来自这里。
+  AllTypes Protobuf decode 的 allocs/op 优势主要来自 map/slice 容量和 parser cache 的复用。
 - **Map 顺序**：Go map 迭代顺序不确定，protobuf/JSON 输出字节顺序可能不同；各库测试用
   `proto.Equal` 或 JSON 语义比较校验，不比较原始字节顺序。
 - **JSON 转义差异**：`go-faster/jx`、`bytedance/sonic`、`json-iterator/go`、`easyjson`

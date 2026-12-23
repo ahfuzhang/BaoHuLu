@@ -21,8 +21,8 @@
 |---|---:|---:|---:|---:|---:|---:|---:|
 | AllTypes JSON encode | 128,234 | 394.06 | 3,073 | 325,418.00 | 136,149 | 2 | 0.26× |
 | AllTypes JSON decode | 128,234 | 422.28 | 3,293 | 303,674.00 | 294,106 | 2,521 | 0.73× |
-| ValueTypes JSON encode | 232 | 1,946.31 | 8,389,262 | 119.20 | 240 | 1 | 0.76× |
-| ValueTypes JSON decode | 232 | 1,723.63 | 7,429,421 | 134.60 | 0 | 0 | 1.90× |
+| ValueTypes JSON encode | 232 | 1,946.31 | 8,389,262 | 119.20 | 240 | 1 | 0.75× |
+| ValueTypes JSON decode | 232 | 1,723.63 | 7,429,421 | 134.60 | 0 | 0 | 1.92× |
 | AllTypes Protobuf encode | 80,839 | — | — | — | — | — | —（仅支持 JSON） |
 | AllTypes Protobuf decode | 80,839 | — | — | — | — | — | —（仅支持 JSON） |
 | ValueTypes Protobuf encode | 59 | — | — | — | — | — | —（仅支持 JSON） |
@@ -34,14 +34,14 @@
 
 ### 超过 BaoHuLu 的维度
 
-- **ValueTypes JSON decode**：本库 1,723.63 MB/s，BaoHuLu 906.25 MB/s，本库快 **1.90×**。
+- **ValueTypes JSON decode**：本库 1,723.63 MB/s，BaoHuLu 898.53 MB/s，本库快 **1.92×**。
   - 原因：goccy/go-json 对 14 个标量字段的简单结构体走直接字节扫描/反射缓存路径，不需要像 BaoHuLu 那样先把整个 JSON 解析成 `fastjson` 的 Value/Object 缓存再第二遍 `Object.Visit` 写字段；同时该用例 0 allocs/op，固定开销更低。
 
 ### 低于 BaoHuLu 的维度
 
-- **AllTypes JSON encode**：本库 394.06 MB/s，BaoHuLu 1,524.09 MB/s，本库为 BaoHuLu 的 **0.26×**。
-- **AllTypes JSON decode**：本库 422.28 MB/s，BaoHuLu 575.12 MB/s，本库为 BaoHuLu 的 **0.73×**。
-- **ValueTypes JSON encode**：本库 1,946.31 MB/s，BaoHuLu 2,566.66 MB/s，本库为 BaoHuLu 的 **0.76×**。
+- **AllTypes JSON encode**：本库 394.06 MB/s，BaoHuLu 1,538.96 MB/s，本库为 BaoHuLu 的 **0.26×**。
+- **AllTypes JSON decode**：本库 422.28 MB/s，BaoHuLu 575.42 MB/s，本库为 BaoHuLu 的 **0.73×**。
+- **ValueTypes JSON encode**：本库 1,946.31 MB/s，BaoHuLu 2,604.40 MB/s，本库为 BaoHuLu 的 **0.75×**。
 
 ValueTypes 解码是 goccy 的强项：14 个标量字段可以直接扫描写入，0 allocs/op，快于 BaoHuLu 先构建 `fastjson` AST 再访问字段的路径。但 AllTypes 的 15 个 map、嵌套对象和大量 key 仍需要约 2,521 allocs/op，复杂结构优势不如 BaoHuLu。
 

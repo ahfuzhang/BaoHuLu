@@ -19,7 +19,7 @@ Go 标准库下一代 JSON API（`encoding/json/v2`）。在 Go 1.27.5 中默认
 
 | 维度 | 数据字节 | MB/s | ops/sec | ns/op | B/op | allocs/op | 相对 BaoHuLu |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| AllTypes JSON encode | 128,234 | 515.08 | 4,017 | 248,959.00 | 135,708 | 89 | 0.34× |
+| AllTypes JSON encode | 128,234 | 515.08 | 4,017 | 248,959.00 | 135,708 | 89 | 0.33× |
 | AllTypes JSON decode | 128,234 | 236.71 | 1,846 | 541,733.00 | 283,602 | 1,966 | 0.41× |
 | ValueTypes JSON encode | 232 | 592.44 | 2,553,626 | 391.60 | 352 | 2 | 0.23× |
 | ValueTypes JSON decode | 232 | 397.74 | 1,714,384 | 583.30 | 0 | 0 | 0.44× |
@@ -36,10 +36,10 @@ Go 标准库下一代 JSON API（`encoding/json/v2`）。在 Go 1.27.5 中默认
 
 ### 低于 BaoHuLu 的维度
 
-- **AllTypes JSON encode**：本库 515.08 MB/s，BaoHuLu 1,524.09 MB/s，本库为 BaoHuLu 的 **0.34×**。
-- **AllTypes JSON decode**：本库 236.71 MB/s，BaoHuLu 575.12 MB/s，本库为 BaoHuLu 的 **0.41×**。
-- **ValueTypes JSON encode**：本库 592.44 MB/s，BaoHuLu 2,566.66 MB/s，本库为 BaoHuLu 的 **0.23×**。
-- **ValueTypes JSON decode**：本库 397.74 MB/s，BaoHuLu 906.25 MB/s，本库为 BaoHuLu 的 **0.44×**。
+- **AllTypes JSON encode**：本库 515.08 MB/s，BaoHuLu 1,538.96 MB/s，本库为 BaoHuLu 的 **0.33×**。
+- **AllTypes JSON decode**：本库 236.71 MB/s，BaoHuLu 575.42 MB/s，本库为 BaoHuLu 的 **0.41×**。
+- **ValueTypes JSON encode**：本库 592.44 MB/s，BaoHuLu 2,604.40 MB/s，本库为 BaoHuLu 的 **0.23×**。
+- **ValueTypes JSON decode**：本库 397.74 MB/s，BaoHuLu 898.53 MB/s，本库为 BaoHuLu 的 **0.44×**。
 
 AllTypes 编码比 encoding/json v1 快很多，但仍有约 89 allocs/op 和 ~135 KB/op；AllTypes 解码仍约 1,966 allocs/op。ValueTypes 只含标量，固定反射开销占比高，与 BaoHuLu 的直接生成代码仍有差距。
 

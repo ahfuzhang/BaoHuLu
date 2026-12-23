@@ -22,7 +22,7 @@ segmentio/encoding 的 JSON 子包，使用手写扫描器和反射解码缓存�
 | AllTypes JSON encode | 128,234 | 211.40 | 1,649 | 606,581.00 | 313,071 | 8,354 | 0.14× |
 | AllTypes JSON decode | 128,234 | 296.61 | 2,313 | 432,333.00 | 286,074 | 2,607 | 0.52× |
 | ValueTypes JSON encode | 232 | 1,448.19 | 6,242,197 | 160.20 | 240 | 1 | 0.56× |
-| ValueTypes JSON decode | 232 | 1,175.87 | 5,068,424 | 197.30 | 0 | 0 | 1.30× |
+| ValueTypes JSON decode | 232 | 1,175.87 | 5,068,424 | 197.30 | 0 | 0 | 1.31× |
 | AllTypes Protobuf encode | 80,839 | — | — | — | — | — | —（仅支持 JSON） |
 | AllTypes Protobuf decode | 80,839 | — | — | — | — | — | —（仅支持 JSON） |
 | ValueTypes Protobuf encode | 59 | — | — | — | — | — | —（仅支持 JSON） |
@@ -34,14 +34,14 @@ segmentio/encoding 的 JSON 子包，使用手写扫描器和反射解码缓存�
 
 ### 超过 BaoHuLu 的维度
 
-- **ValueTypes JSON decode**：本库 1,175.87 MB/s，BaoHuLu 906.25 MB/s，本库快 **1.30×**。
+- **ValueTypes JSON decode**：本库 1,175.87 MB/s，BaoHuLu 898.53 MB/s，本库快 **1.31×**。
   - 原因：segmentio/encoding/json 的手写扫描器配合反射字段缓存，可以直接把 232 字节 JSON 写入 14 个标量字段，避免 BaoHuLu 的 `fastjson` AST 构建和第二次遍历；小消息上固定开销更低。
 
 ### 低于 BaoHuLu 的维度
 
-- **AllTypes JSON encode**：本库 211.40 MB/s，BaoHuLu 1,524.09 MB/s，本库为 BaoHuLu 的 **0.14×**。
-- **AllTypes JSON decode**：本库 296.61 MB/s，BaoHuLu 575.12 MB/s，本库为 BaoHuLu 的 **0.52×**。
-- **ValueTypes JSON encode**：本库 1,448.19 MB/s，BaoHuLu 2,566.66 MB/s，本库为 BaoHuLu 的 **0.56×**。
+- **AllTypes JSON encode**：本库 211.40 MB/s，BaoHuLu 1,538.96 MB/s，本库为 BaoHuLu 的 **0.14×**。
+- **AllTypes JSON decode**：本库 296.61 MB/s，BaoHuLu 575.42 MB/s，本库为 BaoHuLu 的 **0.52×**。
+- **ValueTypes JSON encode**：本库 1,448.19 MB/s，BaoHuLu 2,604.40 MB/s，本库为 BaoHuLu 的 **0.56×**。
 
 ValueTypes 解码可以利用其手写扫描器获得很好的吞吐；但 AllTypes 的复杂 map/嵌套结构仍需要约 2,607 allocs/op，编码也因反射和 map 处理产生约 8,354 allocs/op。
 

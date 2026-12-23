@@ -81,14 +81,15 @@ LIBRARIES: list[dict[str, Any]] = [
         "implementation": (
             "BaoHuLu 是 schema 驱动的 Go 代码生成器。JSON 编码直接向调用方 buffer append，"
             "不经过反射；JSON 解码使用内置的 `fastjson` parser/AST，并通过 `Readonly*` 对象复用 "
-            "parser cache、map 容量和字符串 arena。Protobuf 编码根据消息形状选择路径：不含 map/嵌套 "
-            "message 的消息使用 backward-fill（`ToProtobufVT`），含 map/嵌套 message 的消息使用 forward "
-            "append（`ToProtobufByAppend`）；Protobuf 解码同样使用 `Readonly*` + arena，并在 `Reset()` "
-            "中清空 map 但保留底层容量。"
+            "parser cache 以及 map/slice 的底层容量（`Reset()` 会释放 `strArena`，下次解码重新创建）。"
+            "Protobuf 编码根据消息形状选择路径：不含 map/嵌套 message 的消息使用 backward-fill "
+            "（`ToProtobufVT`），含 map/嵌套 message 的消息使用 forward append（`ToProtobufByAppend`）；"
+            "Protobuf 解码同样使用 `Readonly*` 复用 parser cache 和 map/slice 容量，并在 `Reset()` 中清空 map。"
         ),
         "performance_notes": (
             "BaoHuLu 在 JSON 编码、AllTypes Protobuf 编码/解码上表现突出，尤其是 AllTypes Protobuf "
-            "解码利用 map/arena 复用把分配控制在 62 allocs/op，远低于通用生成器的数千次分配。"
+            "解码利用 `Readonly*` + `Reset()` 复用 map/slice 容量和 parser cache，把分配控制在 62 allocs/op"
+            "（B/op 中约 60%–70% 来自每次 `Reset()` 后重建的字符串 arena），远低于通用生成器的数千次分配。"
             "在纯标量 ValueTypes 的 Protobuf 编码/解码上，生成代码的通用安全/兼容检查和逐字节 fixed "
             "字段写入带来了额外开销，因此落后于 vtprotobuf/gogo。"
         ),
@@ -257,8 +258,8 @@ LIBRARIES: list[dict[str, Any]] = [
             "AllTypes_JSONDecode": (
                 "jx 是流式低层解码器；本 benchmark 的 `internal/jxcodec` 直接按字段扫描并写入复用状态，"
                 "map 清空但保留容量、字符串/字节使用可复用 arena，达到 0 allocs/op。BaoHuLu 的 "
-                "`ReadonlyAllTypes.FromJSON` 仍要构建 `fastjson` AST，并在每次 `Reset` 后重新分配 arena/部分"
-                " map 容量（约 62 allocs/op），因此在 AllTypes 解码上被 jx 超过。"
+                "`ReadonlyAllTypes.FromJSON` 仍要构建 `fastjson` AST，且每次 `Reset` 后都会释放并重建字符串 "
+                "arena，加上 parser/map 相关分配约 62 allocs/op，因此在 AllTypes 解码上被 jx 超过。"
             ),
             "ValueTypes_JSONDecode": (
                 "ValueTypes 只有 14 个标量字段；jx 的专用扫描器不需要 AST，直接读取字段并写入复用结构体，"
@@ -285,7 +286,7 @@ LIBRARIES: list[dict[str, Any]] = [
         "performance_notes": (
             "代码生成使 easyjson 的编码明显快于反射库，但 AllTypes 编码仍因 `jwriter` 分块/池化"
             "产生约 13 allocs/op；解码需要为 map 和嵌套指针分配，约 2,506 allocs/op，因此复杂结构"
-            "明显慢于 BaoHuLu 的 arena/map 复用方案。"
+            "明显慢于 BaoHuLu 的 `Readonly*` + `Reset()` 复用方案。"
         ),
     },
     {
@@ -326,7 +327,7 @@ LIBRARIES: list[dict[str, Any]] = [
         ),
         "performance_notes": (
             "vtprotobuf 的 ValueTypes 编解码生成代码非常精简，在纯标量消息上超过 BaoHuLu；"
-            "但 AllTypes 解码仍为 2,506 allocs/op（没有 BaoHuLu 的 map/arena 复用），AllTypes 编码"
+            "但 AllTypes 解码仍为 2,506 allocs/op（没有 BaoHuLu 的 `Readonly*` + `Reset()` 复用），AllTypes 编码"
             "也需要两次遍历 map（SizeVT + backward-fill），因此复杂消息上落后于 BaoHuLu。"
         ),
         "why_faster": {
@@ -342,7 +343,7 @@ LIBRARIES: list[dict[str, Any]] = [
                 "`binary.LittleEndian.Uint64/Uint32`，每字段只做必要边界检查；BaoHuLu 的 `FromProtobuf` "
                 "通过 `utils.ConsumeTag`/`utils.Read*` 辅助函数逐字段解析，并额外支持 wire type 兼容分支和"
                 "统一的安全检查。对 14 个标量字段的小消息，这些通用逻辑带来额外开销；在 AllTypes 上，"
-                "BaoHuLu 的 map/arena 复用则反过来使它大幅领先。"
+                "BaoHuLu 的 `Readonly*` + `Reset()` 复用（map/slice 容量与 parser cache）则反过来使它大幅领先。"
             ),
         },
     },
@@ -386,7 +387,7 @@ LIBRARIES: list[dict[str, Any]] = [
             "gogo 的 ValueTypes 编解码生成代码与 vtprotobuf 类似，纯标量消息上超过 BaoHuLu；"
             "但 AllTypes 的 packed repeated `Numbers` 生成代码在每次递归编码时执行 "
             "`make([]byte, len(Numbers)*10)`，导致 3 allocs/op、约 3 KB/op，编码落后于 BaoHuLu。"
-            "AllTypes 解码也缺少 map/arena 复用（约 2,506 allocs/op）。"
+            "AllTypes 解码也缺少 BaoHuLu 的 `Readonly*` + `Reset()` 复用（约 2,506 allocs/op）。"
         ),
         "why_faster": {
             "ValueTypes_ProtobufEncode": (
@@ -1102,7 +1103,8 @@ def render_global_report(results: dict[str, Any], payloads: dict[str, int]) -> s
     lines.append("- JSON encode 主指标优先使用各库的复用 buffer/append API；`easyjson` 使用复用 `jwriter.Writer`，分配版在附录。"
                  "Protobuf encode 主指标使用各库的安全复用 buffer API，并把必需的 size 计算计入计时：`vtprotobuf.MarshalToVT`、"
                  "`gogo.MarshalTo`、`fastpb.Size+FastWrite`、`google MarshalAppend`、`BaoHuLu ToProtobuf`。")
-    lines.append("- Decode 每个迭代都会重置目标对象：BaoHuLu 使用 `Readonly*` + `Reset()`（保留 map 容量/arena），其它库使用零值结构体"
+    lines.append("- Decode 每个迭代都会重置目标对象：BaoHuLu 复用 `Readonly*` 并在每次解码后调用 `Reset()`"
+                 "（保留 map/slice 容量与 parser cache；字符串 arena 在 `Reset()` 时释放、下次解码重建），其它库使用零值结构体"
                  "（BaoHuLu 的复用是其 API 设计的一部分，因此 AllTypes decode 分配显著更低；这不是遗漏 reset）。")
     lines.append("- map 迭代顺序不确定，但所有编码器的 protobuf/JSON 字节长度一致（除上面 24 字节转义差异），语义一致性由各包测试验证。")
     lines.append("- `simdjson` 的 Go 包只支持 amd64 AVX2+CLMUL，本机 arm64 上跳过；C++ simdjson v5.5.0 在同一台机器上运行。"
@@ -1254,7 +1256,7 @@ def render_global_report(results: dict[str, Any], payloads: dict[str, int]) -> s
         lines.append(
             f"- **AllTypes Protobuf decode 的分配优势**：BaoHuLu 为 {fmt_int(baseline_pb.get('allocs_per_op', 0))} allocs/op"
             + (f"，对比 {alloc_text}" if alloc_text else "")
-            + "；这来自 `Readonly*` 对 map 容量和字符串 arena 的复用。"
+            + "；这来自 `Readonly*` + `Reset()` 对 map/slice 容量和 parser cache 的复用（字符串 arena 在 `Reset()` 后重建）。"
         )
     lines.append(
         "- **通用性 vs 专用性**：BaoHuLu 同时覆盖 JSON 与 Protobuf，并通过生成代码和可复用状态减少分配；"

@@ -23,10 +23,10 @@ protoc-gen-fastpb 在 google protobuf struct 上生成 `FastWrite`/`Size` 和 `F
 | AllTypes JSON decode | 128,234 | — | — | — | — | — | —（仅支持 protobuf） |
 | ValueTypes JSON encode | 232 | — | — | — | — | — | —（仅支持 protobuf） |
 | ValueTypes JSON decode | 232 | — | — | — | — | — | —（仅支持 protobuf） |
-| AllTypes Protobuf encode | 80,839 | 721.02 | 8,919 | 112,118.00 | 0 | 0 | 0.57× |
+| AllTypes Protobuf encode | 80,839 | 721.02 | 8,919 | 112,118.00 | 0 | 0 | 0.58× |
 | AllTypes Protobuf decode | 80,839 | 392.12 | 4,851 | 206,157.00 | 290,499 | 2,524 | 0.42× |
 | ValueTypes Protobuf encode | 59 | 1,567.07 | 26,560,425 | 37.65 | 0 | 0 | 0.46× |
-| ValueTypes Protobuf decode | 59 | 1,024.31 | 17,361,111 | 57.60 | 0 | 0 | 0.57× |
+| ValueTypes Protobuf decode | 59 | 1,024.31 | 17,361,111 | 57.60 | 0 | 0 | 0.56× |
 
 > MB/s = 数据字节 ÷ (ns/op) × 10^9 ÷ 10^6；相对 BaoHuLu = 本库 MB/s ÷ BaoHuLu MB/s，`>1.00×` 表示本库更快。
 
@@ -36,10 +36,10 @@ protoc-gen-fastpb 在 google protobuf struct 上生成 `FastWrite`/`Size` 和 `F
 
 ### 低于 BaoHuLu 的维度
 
-- **AllTypes Protobuf encode**：本库 721.02 MB/s，BaoHuLu 1,262.75 MB/s，本库为 BaoHuLu 的 **0.57×**。
-- **AllTypes Protobuf decode**：本库 392.12 MB/s，BaoHuLu 922.69 MB/s，本库为 BaoHuLu 的 **0.42×**。
-- **ValueTypes Protobuf encode**：本库 1,567.07 MB/s，BaoHuLu 3,379.15 MB/s，本库为 BaoHuLu 的 **0.46×**。
-- **ValueTypes Protobuf decode**：本库 1,024.31 MB/s，BaoHuLu 1,785.17 MB/s，本库为 BaoHuLu 的 **0.57×**。
+- **AllTypes Protobuf encode**：本库 721.02 MB/s，BaoHuLu 1,233.83 MB/s，本库为 BaoHuLu 的 **0.58×**。
+- **AllTypes Protobuf decode**：本库 392.12 MB/s，BaoHuLu 924.55 MB/s，本库为 BaoHuLu 的 **0.42×**。
+- **ValueTypes Protobuf encode**：本库 1,567.07 MB/s，BaoHuLu 3,375.29 MB/s，本库为 BaoHuLu 的 **0.46×**。
+- **ValueTypes Protobuf decode**：本库 1,024.31 MB/s，BaoHuLu 1,824.37 MB/s，本库为 BaoHuLu 的 **0.56×**。
 
 fastpb 在 ValueTypes 上比官方运行时快，但 AllTypes 编解码仍需处理大量 map/嵌套分配（解码约 2,524 allocs/op）；`Size()` + `FastWrite` 两次遍历和通用 map 处理使其在复杂消息上低于 BaoHuLu/vtprotobuf。
 

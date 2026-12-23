@@ -23,10 +23,10 @@ Google 官方 Go protobuf 运行时。编码使用 `MarshalAppend` 复用调用�
 | AllTypes JSON decode | 128,234 | — | — | — | — | — | —（仅支持 protobuf） |
 | ValueTypes JSON encode | 232 | — | — | — | — | — | —（仅支持 protobuf） |
 | ValueTypes JSON decode | 232 | — | — | — | — | — | —（仅支持 protobuf） |
-| AllTypes Protobuf encode | 80,839 | 254.47 | 3,148 | 317,677.00 | 130,898 | 16,364 | 0.20× |
+| AllTypes Protobuf encode | 80,839 | 254.47 | 3,148 | 317,677.00 | 130,898 | 16,364 | 0.21× |
 | AllTypes Protobuf decode | 80,839 | 175.16 | 2,167 | 461,511.00 | 378,115 | 11,900 | 0.19× |
 | ValueTypes Protobuf encode | 59 | 767.73 | 13,012,362 | 76.85 | 0 | 0 | 0.23× |
-| ValueTypes Protobuf decode | 59 | 842.50 | 14,279,594 | 70.03 | 0 | 0 | 0.47× |
+| ValueTypes Protobuf decode | 59 | 842.50 | 14,279,594 | 70.03 | 0 | 0 | 0.46× |
 
 > MB/s = 数据字节 ÷ (ns/op) × 10^9 ÷ 10^6；相对 BaoHuLu = 本库 MB/s ÷ BaoHuLu MB/s，`>1.00×` 表示本库更快。
 
@@ -36,10 +36,10 @@ Google 官方 Go protobuf 运行时。编码使用 `MarshalAppend` 复用调用�
 
 ### 低于 BaoHuLu 的维度
 
-- **AllTypes Protobuf encode**：本库 254.47 MB/s，BaoHuLu 1,262.75 MB/s，本库为 BaoHuLu 的 **0.20×**。
-- **AllTypes Protobuf decode**：本库 175.16 MB/s，BaoHuLu 922.69 MB/s，本库为 BaoHuLu 的 **0.19×**。
-- **ValueTypes Protobuf encode**：本库 767.73 MB/s，BaoHuLu 3,379.15 MB/s，本库为 BaoHuLu 的 **0.23×**。
-- **ValueTypes Protobuf decode**：本库 842.50 MB/s，BaoHuLu 1,785.17 MB/s，本库为 BaoHuLu 的 **0.47×**。
+- **AllTypes Protobuf encode**：本库 254.47 MB/s，BaoHuLu 1,233.83 MB/s，本库为 BaoHuLu 的 **0.21×**。
+- **AllTypes Protobuf decode**：本库 175.16 MB/s，BaoHuLu 924.55 MB/s，本库为 BaoHuLu 的 **0.19×**。
+- **ValueTypes Protobuf encode**：本库 767.73 MB/s，BaoHuLu 3,375.29 MB/s，本库为 BaoHuLu 的 **0.23×**。
+- **ValueTypes Protobuf decode**：本库 842.50 MB/s，BaoHuLu 1,824.37 MB/s，本库为 BaoHuLu 的 **0.46×**。
 
 官方运行时在 AllTypes 上产生大量分配（编码约 16,364 allocs/op，解码约 11,900 allocs/op），主要来自 map 条目处理和嵌套消息；ValueTypes 的标量路径则比较精简，但仍低于专用生成器。
 

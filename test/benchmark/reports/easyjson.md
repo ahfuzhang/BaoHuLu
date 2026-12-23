@@ -19,10 +19,10 @@ easyjson 通过代码生成消除反射，生成的 `MarshalEasyJSON` 直接写�
 
 | 维度 | 数据字节 | MB/s | ops/sec | ns/op | B/op | allocs/op | 相对 BaoHuLu |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| AllTypes JSON encode | 128,234 | 1,143.15 | 8,915 | 112,176.00 | 1,215 | 13 | 0.75× |
-| AllTypes JSON decode | 128,234 | 359.47 | 2,803 | 356,728.00 | 271,250 | 2,506 | 0.63× |
-| ValueTypes JSON encode | 232 | 1,065.69 | 4,593,477 | 217.70 | 576 | 3 | 0.42× |
-| ValueTypes JSON decode | 232 | 699.64 | 3,015,682 | 331.60 | 0 | 0 | 0.77× |
+| AllTypes JSON encode | 128,234 | 1,143.15 | 8,915 | 112,176.00 | 1,215 | 13 | 0.74× |
+| AllTypes JSON decode | 128,234 | 359.47 | 2,803 | 356,728.00 | 271,250 | 2,506 | 0.62× |
+| ValueTypes JSON encode | 232 | 1,065.69 | 4,593,477 | 217.70 | 576 | 3 | 0.41× |
+| ValueTypes JSON decode | 232 | 699.64 | 3,015,682 | 331.60 | 0 | 0 | 0.78× |
 | AllTypes Protobuf encode | 80,839 | — | — | — | — | — | —（仅支持 JSON） |
 | AllTypes Protobuf decode | 80,839 | — | — | — | — | — | —（仅支持 JSON） |
 | ValueTypes Protobuf encode | 59 | — | — | — | — | — | —（仅支持 JSON） |
@@ -36,12 +36,12 @@ easyjson 通过代码生成消除反射，生成的 `MarshalEasyJSON` 直接写�
 
 ### 低于 BaoHuLu 的维度
 
-- **AllTypes JSON encode**：本库 1,143.15 MB/s，BaoHuLu 1,524.09 MB/s，本库为 BaoHuLu 的 **0.75×**。
-- **AllTypes JSON decode**：本库 359.47 MB/s，BaoHuLu 575.12 MB/s，本库为 BaoHuLu 的 **0.63×**。
-- **ValueTypes JSON encode**：本库 1,065.69 MB/s，BaoHuLu 2,566.66 MB/s，本库为 BaoHuLu 的 **0.42×**。
-- **ValueTypes JSON decode**：本库 699.64 MB/s，BaoHuLu 906.25 MB/s，本库为 BaoHuLu 的 **0.77×**。
+- **AllTypes JSON encode**：本库 1,143.15 MB/s，BaoHuLu 1,538.96 MB/s，本库为 BaoHuLu 的 **0.74×**。
+- **AllTypes JSON decode**：本库 359.47 MB/s，BaoHuLu 575.42 MB/s，本库为 BaoHuLu 的 **0.62×**。
+- **ValueTypes JSON encode**：本库 1,065.69 MB/s，BaoHuLu 2,604.40 MB/s，本库为 BaoHuLu 的 **0.41×**。
+- **ValueTypes JSON decode**：本库 699.64 MB/s，BaoHuLu 898.53 MB/s，本库为 BaoHuLu 的 **0.78×**。
 
-代码生成使 easyjson 的编码明显快于反射库，但 AllTypes 编码仍因 `jwriter` 分块/池化产生约 13 allocs/op；解码需要为 map 和嵌套指针分配，约 2,506 allocs/op，因此复杂结构明显慢于 BaoHuLu 的 arena/map 复用方案。
+代码生成使 easyjson 的编码明显快于反射库，但 AllTypes 编码仍因 `jwriter` 分块/池化产生约 13 allocs/op；解码需要为 map 和嵌套指针分配，约 2,506 allocs/op，因此复杂结构明显慢于 BaoHuLu 的 `Readonly*` + `Reset()` 复用方案。
 
 ## 附录：额外 benchmark
 

@@ -156,16 +156,21 @@ LIBRARIES: list[dict[str, Any]] = [
             "BaoHuLu 是 schema 驱动的 Go 代码生成器。JSON 编码直接向调用方 buffer append，"
             "不经过反射；JSON 解码使用内置的 `fastjson` parser/AST，并通过 `Readonly*` 对象复用 "
             "parser cache 以及 map/slice 的底层容量（`Reset()` 会释放 `strArena`，下次解码重新创建）。"
-            "Protobuf 编码根据消息形状选择路径：不含 map/嵌套 message 的消息使用 backward-fill "
-            "（`ToProtobufVT`），含 map/嵌套 message 的消息使用 forward append（`ToProtobufByAppend`）；"
+            "Protobuf 编码根据消息形状选择路径：所有字段均为定长标量的消息在 `ToProtobuf` 中预留最大编码上界后"
+            "单遍前向写入（`PutVarintNoCheck` / `PutFixed*NoCheck`），含 map/嵌套 message 的消息使用 "
+            "`ToProtobufByAppend`；`ToProtobufVT` 作为 backward-fill 对照保留在附录。"
             "Protobuf 解码同样使用 `Readonly*` 复用 parser cache 和 map/slice 容量，并在 `Reset()` 中清空 map。"
         ),
         "performance_notes": (
-            "BaoHuLu 在 JSON 编码、AllTypes Protobuf 编码/解码上表现突出，尤其是 AllTypes Protobuf "
-            "解码利用 `Readonly*` + `Reset()` 复用 map/slice 容量和 parser cache，把分配控制在 62 allocs/op"
+            "BaoHuLu 在 JSON 编码和全部 4 个 Protobuf 维度上排名第一。AllTypes Protobuf 解码利用 "
+            "`Readonly*` + `Reset()` 复用 map/slice 容量和 parser cache，把分配控制在 "
+            "{{allocs:baohulu:AllTypes_ProtobufDecode}} allocs/op"
             "（B/op 中约 60%–70% 来自每次 `Reset()` 后重建的字符串 arena），远低于通用生成器的数千次分配。"
-            "在纯标量 ValueTypes 的 Protobuf 编码/解码上，生成代码的通用安全/兼容检查等固定开销"
-            "仍使其略落后于 vtprotobuf/gogo。"
+            "ValueTypes Protobuf 采用单遍预留上界写入：编码为 {{ns:baohulu:ValueTypes_ProtobufEncode}} ns/op"
+            "（vtprotobuf {{ns:vtprotobuf:ValueTypes_ProtobufEncode}}、gogo {{ns:gogo_protobuf:ValueTypes_ProtobufEncode}} ns/op），"
+            "解码为 {{ns:baohulu:ValueTypes_ProtobufDecode}} ns/op"
+            "（vtprotobuf {{ns:vtprotobuf:ValueTypes_ProtobufDecode}}、gogo {{ns:gogo_protobuf:ValueTypes_ProtobufDecode}} ns/op）。"
+            "JSON 解码仍受 `fastjson` AST 构建影响，在 AllTypes 和 ValueTypes 上分别落后于直接扫描/专用解码器。"
         ),
         "platform_overrides": {
             "linux/amd64": {
@@ -202,7 +207,7 @@ LIBRARIES: list[dict[str, Any]] = [
         ),
         "performance_notes": (
             "通用反射路径在 AllTypes 的 15 个 map、101 项 map/slice 和嵌套消息上产生大量分配"
-            "（编码约 3,879 allocs/op，解码约 1,966 allocs/op），因此吞吐显著低于代码生成/专用扫描器方案。"
+            "（编码约 3,878 allocs/op，解码约 1,966 allocs/op），因此吞吐显著低于代码生成/专用扫描器方案。"
         ),
     },
     {
@@ -240,26 +245,26 @@ LIBRARIES: list[dict[str, Any]] = [
             "本 benchmark 使用顶层 `Marshal`/`Unmarshal` 默认配置，不启用需要额外兼容性取舍的选项。"
         ),
         "performance_notes": (
-            "AllTypes 解码略快于 BaoHuLu（本次约 1.01×），说明其 arm64 原生汇编/优化解码路径对复杂结构有效；"
-            "但 AllTypes 编码仍走通用反射路径并产生约 46 allocs/op，因此编码明显慢于 BaoHuLu 的生成代码。"
-            "同时 sonic 的 AllTypes 解码分配明显高于 BaoHuLu（约 1,105 vs 62 allocs/op），复用场景下差距更大。"
+            "AllTypes 解码快于 BaoHuLu（本次约 {{ratio:sonic:AllTypes_JSONDecode}}），说明其 arm64 原生汇编/优化解码路径对复杂结构有效；"
+            "但 AllTypes 编码仍走通用反射路径并产生约 {{allocs:sonic:AllTypes_JSONEncode}} allocs/op，因此编码明显慢于 BaoHuLu 的生成代码。"
+            "同时 sonic 的 AllTypes 解码分配明显高于 BaoHuLu（{{allocs:sonic:AllTypes_JSONDecode}} vs {{allocs:baohulu:AllTypes_JSONDecode}} allocs/op），复用场景下差距更大。"
         ),
         "why_faster": {
             "AllTypes_JSONDecode": (
                 "bytedance/sonic v1.16.0 在 arm64 上启用了原生汇编/优化 decoder（Go 1.20+），"
                 "对字符串扫描、字段匹配和常见标量/集合类型直接写入目标结构体，不需要像 BaoHuLu 的 "
                 "`fastjson` 路径那样先构建完整 AST 再第二次访问字段。虽然 sonic 仍为 map/slice 分配较多"
-                "内存（约 1,105 allocs/op，而 BaoHuLu 约 62 allocs/op），但解析阶段本身更快，因此 "
-                "AllTypes JSON decode 略快约 1%；BaoHuLu 在 JSON encode 和内存复用上仍明显占优。"
+                "内存（约 {{allocs:sonic:AllTypes_JSONDecode}} allocs/op，而 BaoHuLu 约 {{allocs:baohulu:AllTypes_JSONDecode}} allocs/op），但解析阶段本身更快，因此 "
+                "AllTypes JSON decode 为 BaoHuLu 的 {{ratio:sonic:AllTypes_JSONDecode}}；BaoHuLu 在 JSON encode 和内存复用上仍明显占优。"
             ),
         },
         "platform_overrides": {
             "linux/amd64": {
                 "performance_notes": (
                     "amd64 上 sonic 启用 JIT 编解码器，表现与 arm64 明显不同：AllTypes 编码为 BaoHuLu 的 "
-                    "{{ratio:sonic:AllTypes_JSONEncode}}（M5/arm64 上约 0.39×），但 `sonic.Marshal` 每次返回新 buffer，"
+                    "{{ratio:sonic:AllTypes_JSONEncode}}（M5/arm64 上约 0.41×），但 `sonic.Marshal` 每次返回新 buffer，"
                     "仍有 {{allocs:sonic:AllTypes_JSONEncode}} allocs/op、~{{kb:sonic:AllTypes_JSONEncode}}/op；"
-                    "AllTypes 解码为 BaoHuLu 的 {{ratio:sonic:AllTypes_JSONDecode}}（M5/arm64 上约 1.02×），分配 "
+                    "AllTypes 解码为 BaoHuLu 的 {{ratio:sonic:AllTypes_JSONDecode}}（M5/arm64 上约 1.04×），分配 "
                     "{{allocs:sonic:AllTypes_JSONDecode}} allocs/op、~{{kb:sonic:AllTypes_JSONDecode}}/op"
                     "（BaoHuLu 为 {{allocs:baohulu:AllTypes_JSONDecode}} allocs/op）。"
                     "ValueTypes 解码为 {{ratio:sonic:ValueTypes_JSONDecode}}，ValueTypes 编码为 {{ratio:sonic:ValueTypes_JSONEncode}}。"
@@ -285,7 +290,7 @@ LIBRARIES: list[dict[str, Any]] = [
         "performance_notes": (
             "ValueTypes 解码是 goccy 的强项：14 个标量字段可以直接扫描写入，0 allocs/op，快于 BaoHuLu "
             "先构建 `fastjson` AST 再访问字段的路径。但 AllTypes 的 15 个 map、嵌套对象和大量 key "
-            "仍需要约 2,521 allocs/op，复杂结构优势不如 BaoHuLu。"
+            "仍需要约 2,519 allocs/op，复杂结构优势不如 BaoHuLu。"
         ),
         "why_faster": {
             "ValueTypes_JSONDecode": (
@@ -432,26 +437,13 @@ LIBRARIES: list[dict[str, Any]] = [
             "复用 buffer API 对齐；`MarshalVT` 分配版在附录。"
         ),
         "performance_notes": (
-            "vtprotobuf 的 ValueTypes 编解码生成代码非常精简，在纯标量消息上超过 BaoHuLu；"
-            "但 AllTypes 解码仍为 2,506 allocs/op（没有 BaoHuLu 的 `Readonly*` + `Reset()` 复用），AllTypes 编码"
-            "也需要两次遍历 map（SizeVT + backward-fill），因此复杂消息上落后于 BaoHuLu。"
+            "vtprotobuf 的生成代码非常精简，但本次 BaoHuLu 的单遍 `ToProtobuf` 快路径在 ValueTypes 编码/解码上"
+            "都领先（编码 {{ns:vtprotobuf:ValueTypes_ProtobufEncode}} vs {{ns:baohulu:ValueTypes_ProtobufEncode}} ns/op，"
+            "解码 {{ns:vtprotobuf:ValueTypes_ProtobufDecode}} vs {{ns:baohulu:ValueTypes_ProtobufDecode}} ns/op）。"
+            "AllTypes 解码仍为 {{allocs:vtprotobuf:AllTypes_ProtobufDecode}} allocs/op（没有 BaoHuLu 的 `Readonly*` + `Reset()` 复用），"
+            "AllTypes 编码也需要两次遍历 map（SizeVT + backward-fill），因此复杂消息上落后于 BaoHuLu。"
         ),
-        "why_faster": {
-            "ValueTypes_ProtobufEncode": (
-                "vtprotobuf 的 backward-fill 生成代码对 fixed32/fixed64/float/double 使用 "
-                "`binary.LittleEndian.PutUint32/PutUint64`（arm64 上可降为单条 store），"
-                "并对 varint 使用紧凑的 `protohelpers.EncodeVarint`。BaoHuLu 当前也已改用 "
-                "`binary.LittleEndian`，两者都包含 size 计算并复用 buffer；差距主要来自生成代码的"
-                "字段布局、varint 辅助调用和额外边界/兼容检查的固定开销，在 59 字节纯标量消息上占比更高。"
-            ),
-            "ValueTypes_ProtobufDecode": (
-                "vtprotobuf 的 `UnmarshalVT` 生成一个直接按字段号分派的 switch，fixed 字段直接使用 "
-                "`binary.LittleEndian.Uint64/Uint32`，每字段只做必要边界检查；BaoHuLu 的 `FromProtobuf` "
-                "保留了 varint/fixed 编码的 wire type 兼容分支、截断检查和统一的错误处理。对 14 个标量字段的"
-                "小消息，这些通用分支带来额外固定开销；在 AllTypes 上，BaoHuLu 的 `Readonly*` + `Reset()` "
-                "复用（map/slice 容量与 parser cache）则反过来使它大幅领先。"
-            ),
-        },
+        "why_faster": {},
         "platform_overrides": {
             "linux/amd64": {
                 "performance_notes": (
@@ -505,23 +497,14 @@ LIBRARIES: list[dict[str, Any]] = [
             "`MarshalTo(buf)`，包含 `Size` 计算；分配版 `Marshal` 在附录。"
         ),
         "performance_notes": (
-            "gogo 的 ValueTypes 编解码生成代码与 vtprotobuf 类似，纯标量消息上超过 BaoHuLu；"
-            "但 AllTypes 的 packed repeated `Numbers` 生成代码在每次递归编码时执行 "
+            "gogo 的 ValueTypes 编解码生成代码与 vtprotobuf 类似，但本次 BaoHuLu 的单遍 `ToProtobuf` 快路径更快"
+            "（编码 {{ns:gogo_protobuf:ValueTypes_ProtobufEncode}} vs {{ns:baohulu:ValueTypes_ProtobufEncode}} ns/op，"
+            "解码 {{ns:gogo_protobuf:ValueTypes_ProtobufDecode}} vs {{ns:baohulu:ValueTypes_ProtobufDecode}} ns/op）。"
+            "AllTypes 的 packed repeated `Numbers` 生成代码在每次递归编码时执行 "
             "`make([]byte, len(Numbers)*10)`，导致 3 allocs/op、约 3 KB/op，编码落后于 BaoHuLu。"
             "AllTypes 解码也缺少 BaoHuLu 的 `Readonly*` + `Reset()` 复用（约 2,506 allocs/op）。"
         ),
-        "why_faster": {
-            "ValueTypes_ProtobufEncode": (
-                "gogo 生成的 backward-fill 编码器同样使用 `binary.LittleEndian` 写 fixed 字段，"
-                "并生成直接、无反射的 varint 编码；BaoHuLu 当前也已改用 `binary.LittleEndian`，两者都包含 "
-                "size 计算并复用 buffer，纯标量消息上的字段布局、varint 循环和兼容分支差异占主导。"
-            ),
-            "ValueTypes_ProtobufDecode": (
-                "gogo 的 `Unmarshal` 生成单个字段号 switch，按严格 wire type 直接读取 fixed/varint 字段；"
-                "BaoHuLu 的 `FromProtobuf` 为兼容 varint/fixed 编码保留了额外分支和安全检查，因此 14 个标量"
-                "字段的小消息上固定开销更高。"
-            ),
-        },
+        "why_faster": {},
         "platform_overrides": {
             "linux/amd64": {
                 "performance_notes": (
@@ -1065,7 +1048,7 @@ def lib_text(lib: dict[str, Any], key: str, results: dict[str, Any], default: An
     override = lib.get("platform_overrides", {}).get(results_platform(results), {})
     if key in override:
         return fill_placeholders(override[key], results)
-    return lib.get(key, default)
+    return fill_placeholders(lib.get(key, default), results)
 
 
 PLACEHOLDER_RE = re.compile(r"\{\{(ratio|allocs|ns|kb):([a-z0-9_]+):(\w+)\}\}")

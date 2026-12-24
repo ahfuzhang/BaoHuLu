@@ -444,6 +444,14 @@ def render_global_report(results: dict[str, Any]) -> str:
 
     env = results.get("environment", {})
     sizes = results["payloads"]
+    load = env.get("load_average") or []
+    load_text = " / ".join(f"{x:.2f}" for x in load[:3]) if load else "—"
+    method_notes = (
+        GLOBAL_TEXT["method_notes"]
+        .replace("](../README.md", f"]({rel(CS_ROOT / 'README.md')})")
+        .replace("{{load_average}}", load_text)
+        .replace("{{cores}}", str(env.get("cores", "—")))
+    )
     lines = [
         "# BaoHuLu C# 序列化/反序列化性能对比报告",
         "",
@@ -471,7 +479,7 @@ def render_global_report(results: dict[str, Any]) -> str:
         f"| AllTypes | {sizes['AllTypes_json']:,} | {sizes['AllTypes_protobuf']:,} |",
         f"| ValueTypes | {sizes['ValueTypes_json']:,} | {sizes['ValueTypes_protobuf']:,} |",
         "",
-        GLOBAL_TEXT["method_notes"].replace("](../README.md", f"]({rel(CS_ROOT / 'README.md')}"),
+        method_notes,
         "",
         "### 各库实际输出大小",
         "",

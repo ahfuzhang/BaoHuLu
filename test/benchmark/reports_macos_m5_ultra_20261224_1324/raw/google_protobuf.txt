@@ -1,0 +1,26 @@
+# command: GOMAXPROCS=12 taskpolicy -t 0 -l 0 go test ./google_protobuf -run ^$ -bench . -benchmem -benchtime 1s -count 3
+# cpu_binding: taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=12
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/google_protobuf
+cpu: Apple M5 Ultra
+BenchmarkAllTypes_ProtobufEncode-12           	    3877	    309243 ns/op	 261.41 MB/s	  130897 B/op	   16364 allocs/op
+BenchmarkAllTypes_ProtobufEncode-12           	    3878	    312674 ns/op	 258.54 MB/s	  130897 B/op	   16364 allocs/op
+BenchmarkAllTypes_ProtobufEncode-12           	    3789	    312072 ns/op	 259.04 MB/s	  130897 B/op	   16364 allocs/op
+BenchmarkValueTypes_ProtobufEncode-12         	16326742	        72.94 ns/op	 808.85 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-12         	16739144	        71.66 ns/op	 823.37 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-12         	16729858	        71.51 ns/op	 825.11 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufDecode-12           	    2599	    440053 ns/op	 183.70 MB/s	  378114 B/op	   11900 allocs/op
+BenchmarkAllTypes_ProtobufDecode-12           	    2725	    441363 ns/op	 183.16 MB/s	  378114 B/op	   11900 allocs/op
+BenchmarkAllTypes_ProtobufDecode-12           	    2730	    440376 ns/op	 183.57 MB/s	  378114 B/op	   11900 allocs/op
+BenchmarkValueTypes_ProtobufDecode-12         	16902250	        70.04 ns/op	 842.38 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufDecode-12         	17092809	        69.34 ns/op	 850.86 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufDecode-12         	17347693	        69.12 ns/op	 853.61 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-12      	    3735	    313802 ns/op	 257.61 MB/s	  212818 B/op	   16365 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-12      	    3831	    315113 ns/op	 256.54 MB/s	  212818 B/op	   16365 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-12      	    3787	    316274 ns/op	 255.60 MB/s	  212819 B/op	   16365 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-12    	14898934	        80.43 ns/op	 733.52 MB/s	      64 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-12    	14874972	        80.78 ns/op	 730.42 MB/s	      64 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-12    	14832874	        81.76 ns/op	 721.67 MB/s	      64 B/op	       1 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/google_protobuf	23.674s

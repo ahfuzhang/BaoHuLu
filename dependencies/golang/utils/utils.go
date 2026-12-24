@@ -275,6 +275,50 @@ func AppendLenDelim(b []byte, data []byte) []byte {
 	return append(b, data...)
 }
 
+// ─── Forward writes without capacity checks ──────────────────────────────────
+//
+// The *NoCheck functions write at base+off with no bounds or capacity checks. They are meant for generated
+// encoders that reserve the maximum encoded size of a message before writing it: a message whose fields are
+// all fixed-size scalars has a maximum size known at generation time. The caller must guarantee that
+// base+off .. base+off+N-1 lies inside memory it owns (N = 1 / 4 / 8 / at most 10 bytes); a wrong reservation
+// corrupts memory instead of panicking. Fixed-width values are written little-endian on every architecture.
+
+// PutByteNoCheck writes v at base+off.
+func PutByteNoCheck(base unsafe.Pointer, off int, v byte) {
+	*(*byte)(unsafe.Add(base, off)) = v
+}
+
+// PutFixed32NoCheck writes v as 4 little-endian bytes at base+off.
+func PutFixed32NoCheck(base unsafe.Pointer, off int, v uint32) {
+	binary.LittleEndian.PutUint32((*[4]byte)(unsafe.Add(base, off))[:], v)
+}
+
+// PutFixed64NoCheck writes v as 8 little-endian bytes at base+off.
+func PutFixed64NoCheck(base unsafe.Pointer, off int, v uint64) {
+	binary.LittleEndian.PutUint64((*[8]byte)(unsafe.Add(base, off))[:], v)
+}
+
+// PutVarintNoCheck writes v as a varint (at most 10 bytes) at base+off and returns the offset after it.
+// One-byte values take the inlined fast path; longer values go through putVarintNoCheckSlow.
+func PutVarintNoCheck(base unsafe.Pointer, off int, v uint64) int {
+	if v < 0x80 {
+		*(*byte)(unsafe.Add(base, off)) = byte(v)
+		return off + 1
+	}
+	return putVarintNoCheckSlow(base, off, v)
+}
+
+//go:noinline
+func putVarintNoCheckSlow(base unsafe.Pointer, off int, v uint64) int {
+	for v >= 0x80 {
+		*(*byte)(unsafe.Add(base, off)) = byte(v) | 0x80
+		v >>= 7
+		off++
+	}
+	*(*byte)(unsafe.Add(base, off)) = byte(v)
+	return off + 1
+}
+
 // ConsumeTag reads a field tag (field number + wire type) from b.
 func ConsumeTag(b []byte) (fieldNum int, wt WireType, rest []byte, err error) {
 	c1 := b[0]

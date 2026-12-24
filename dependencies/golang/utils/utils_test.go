@@ -319,6 +319,62 @@ func TestAppendLenDelim(t *testing.T) {
 	}
 }
 
+// ─── *NoCheck forward writes ─────────────────────────────────────────────────
+
+// noCheckBuf returns a 32-byte buffer filled with a guard value, so writes outside the expected range show up.
+func noCheckBuf() []byte {
+	b := make([]byte, 32)
+	for i := range b {
+		b[i] = 0xAA
+	}
+	return b
+}
+
+func checkNoCheckWrite(t *testing.T, name string, buf []byte, off int, want []byte) {
+	t.Helper()
+	for i := range buf {
+		inside := i >= off && i < off+len(want)
+		if inside && buf[i] != want[i-off] {
+			t.Fatalf("%s: byte %d = %#x, want %#x (buf % x)", name, i, buf[i], want[i-off], buf)
+		}
+		if !inside && buf[i] != 0xAA {
+			t.Fatalf("%s: wrote outside its range at byte %d (buf % x)", name, i, buf)
+		}
+	}
+}
+
+func TestPutVarintNoCheck(t *testing.T) {
+	values := []uint64{0, 1, 0x7F, 0x80, 0x3FFF, 0x4000, 1<<21 - 1, 1 << 21, 1<<28 - 1, 1 << 35, 1 << 42, 1 << 49, 1 << 56, 1 << 63, math.MaxUint64,
+		uint64(0xFFFFFFFFFFFFFFFF) /* int32(-1) sign-extended */}
+	for _, v := range values {
+		for _, off := range []int{0, 3} {
+			buf := noCheckBuf()
+			end := PutVarintNoCheck(unsafe.Pointer(&buf[0]), off, v)
+			want := AppendVarint(nil, v)
+			if end != off+len(want) {
+				t.Fatalf("PutVarintNoCheck(%d) at %d returned %d, want %d", v, off, end, off+len(want))
+			}
+			checkNoCheckWrite(t, "PutVarintNoCheck", buf, off, want)
+		}
+	}
+}
+
+func TestPutFixedNoCheck(t *testing.T) {
+	for _, v := range []uint32{0, 1, 0x01020304, math.MaxUint32} {
+		buf := noCheckBuf()
+		PutFixed32NoCheck(unsafe.Pointer(&buf[0]), 5, v)
+		checkNoCheckWrite(t, "PutFixed32NoCheck", buf, 5, AppendFixed32(nil, v))
+	}
+	for _, v := range []uint64{0, 1, 0x0102030405060708, math.MaxUint64, math.Float64bits(-1.5)} {
+		buf := noCheckBuf()
+		PutFixed64NoCheck(unsafe.Pointer(&buf[0]), 7, v)
+		checkNoCheckWrite(t, "PutFixed64NoCheck", buf, 7, AppendFixed64(nil, v))
+	}
+	buf := noCheckBuf()
+	PutByteNoCheck(unsafe.Pointer(&buf[0]), 9, 0x42)
+	checkNoCheckWrite(t, "PutByteNoCheck", buf, 9, []byte{0x42})
+}
+
 func TestConsumeBytes(t *testing.T) {
 	data := UnsafeBytesFromString("world")
 	b := AppendLenDelim(nil, data)

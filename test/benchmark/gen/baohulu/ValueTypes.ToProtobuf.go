@@ -242,6 +242,89 @@ func (m *ValueTypes) ToProtobufVT(dst []byte) []byte {
 	return dst[:oldLen+n]
 }
 
+// ValueTypesProtobufMaxSize is the largest encoding ToProtobuf can produce: every field of ValueTypes is a fixed-size
+// scalar, so the bound (tag + at most 10/8/5/4/1 value bytes per field) is known at generation time.
+const ValueTypesProtobufMaxSize = 112
+
+// ToProtobuf appends the protobuf encoding of m to dst, byte-for-byte the same as ToProtobufVT / ToProtobufByAppend.
+// It reserves ValueTypesProtobufMaxSize bytes once and writes forward in a single pass: no ProtobufSize() pass and
+// no per-write capacity checks. Pass nil to allocate a fresh buffer.
 func (m *ValueTypes) ToProtobuf(dst []byte) []byte {
-	return m.ToProtobufVT(dst)
+	if m == nil {
+		return dst
+	}
+	n := len(dst)
+	if cap(dst)-n < ValueTypesProtobufMaxSize {
+		next := make([]byte, n, 2*cap(dst)+ValueTypesProtobufMaxSize)
+		copy(next, dst)
+		dst = next
+	}
+	// The slice expression checks the reserved room once; the *NoCheck writes below stay inside it by construction.
+	base := unsafe.Pointer(unsafe.SliceData(dst[n : n+ValueTypesProtobufMaxSize]))
+	p := 0
+	if m.BoolValue {
+		utils.PutByteNoCheck(base, p, 0x68) // tag: field 13, Varint
+		utils.PutByteNoCheck(base, p+1, 1)
+		p += 2
+	}
+	if m.Status != 0 {
+		utils.PutByteNoCheck(base, p, 0x80) // tag: field 16, Varint
+		utils.PutByteNoCheck(base, p+1, 0x01)
+		p = utils.PutVarintNoCheck(base, p+2, uint64(m.Status))
+	}
+	if m.Sfixed32Value != 0 {
+		utils.PutByteNoCheck(base, p, 0x5D) // tag: field 11, 32bit
+		utils.PutFixed32NoCheck(base, p+1, uint32(m.Sfixed32Value))
+		p += 5
+	}
+	if m.Fixed32Value != 0 {
+		utils.PutByteNoCheck(base, p, 0x4D) // tag: field 9, 32bit
+		utils.PutFixed32NoCheck(base, p+1, m.Fixed32Value)
+		p += 5
+	}
+	if m.Sint32Value != 0 {
+		utils.PutByteNoCheck(base, p, 0x38) // tag: field 7, Varint
+		p = utils.PutVarintNoCheck(base, p+1, uint64((uint32(m.Sint32Value)<<1)^uint32(m.Sint32Value>>31)))
+	}
+	if m.Uint32Value != 0 {
+		utils.PutByteNoCheck(base, p, 0x28) // tag: field 5, Varint
+		p = utils.PutVarintNoCheck(base, p+1, uint64(m.Uint32Value))
+	}
+	if m.Int32Value != 0 {
+		utils.PutByteNoCheck(base, p, 0x18) // tag: field 3, Varint
+		p = utils.PutVarintNoCheck(base, p+1, uint64(m.Int32Value))
+	}
+	if m.FloatValue != 0 {
+		utils.PutByteNoCheck(base, p, 0x15) // tag: field 2, 32bit
+		utils.PutFixed32NoCheck(base, p+1, math.Float32bits(m.FloatValue))
+		p += 5
+	}
+	if m.Sfixed64Value != 0 {
+		utils.PutByteNoCheck(base, p, 0x61) // tag: field 12, 64bit
+		utils.PutFixed64NoCheck(base, p+1, uint64(m.Sfixed64Value))
+		p += 9
+	}
+	if m.Fixed64Value != 0 {
+		utils.PutByteNoCheck(base, p, 0x51) // tag: field 10, 64bit
+		utils.PutFixed64NoCheck(base, p+1, m.Fixed64Value)
+		p += 9
+	}
+	if m.Sint64Value != 0 {
+		utils.PutByteNoCheck(base, p, 0x40) // tag: field 8, Varint
+		p = utils.PutVarintNoCheck(base, p+1, (uint64(m.Sint64Value)<<1)^uint64(m.Sint64Value>>63))
+	}
+	if m.Uint64Value != 0 {
+		utils.PutByteNoCheck(base, p, 0x30) // tag: field 6, Varint
+		p = utils.PutVarintNoCheck(base, p+1, uint64(m.Uint64Value))
+	}
+	if m.Int64Value != 0 {
+		utils.PutByteNoCheck(base, p, 0x20) // tag: field 4, Varint
+		p = utils.PutVarintNoCheck(base, p+1, uint64(m.Int64Value))
+	}
+	if m.DoubleValue != 0 {
+		utils.PutByteNoCheck(base, p, 0x09) // tag: field 1, 64bit
+		utils.PutFixed64NoCheck(base, p+1, math.Float64bits(m.DoubleValue))
+		p += 9
+	}
+	return dst[:n+p]
 }

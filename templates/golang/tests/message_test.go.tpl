@@ -92,6 +92,9 @@ func testToProtobuf{{$goName}}(t *testing.T, m *{{$goName}}, dst []byte) []byte 
 	if len(result)-len(dst) != expectedSize {
 		t.Fatalf("ToProtobuf appended %d bytes but ProtobufSize()=%d", len(result)-len(dst), expectedSize)
 	}
+	if !bytes.Equal(result[len(dst):], vtOut) {
+		t.Fatalf("ToProtobuf and ToProtobufVT produced different output:\n  ToProtobuf: %v\n  VT:         %v", result[len(dst):], vtOut)
+	}
 	return result
 }
 

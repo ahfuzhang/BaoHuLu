@@ -922,6 +922,81 @@ func (m *{{$goName}}) ToProtobufVT(dst []byte) []byte {
 	return dst[:oldLen+n]
 }
 
+{{- if isFixedScalarMsg .Fields}}
+{{- $maxSize := pbScalarMaxSize .Fields}}
+
+// {{$goName}}ProtobufMaxSize is the largest encoding ToProtobuf can produce: every field of {{$goName}} is a fixed-size
+// scalar, so the bound (tag + at most 10/8/5/4/1 value bytes per field) is known at generation time.
+const {{$goName}}ProtobufMaxSize = {{$maxSize}}
+
+// ToProtobuf appends the protobuf encoding of m to dst, byte-for-byte the same as ToProtobufVT / ToProtobufByAppend.
+// It reserves {{$goName}}ProtobufMaxSize bytes once and writes forward in a single pass: no ProtobufSize() pass and
+// no per-write capacity checks. Pass nil to allocate a fresh buffer.
+func (m *{{$goName}}) ToProtobuf(dst []byte) []byte {
+	if m == nil {
+		return dst
+	}
+	n := len(dst)
+	if cap(dst)-n < {{$goName}}ProtobufMaxSize {
+		next := make([]byte, n, 2*cap(dst)+{{$goName}}ProtobufMaxSize)
+		copy(next, dst)
+		dst = next
+	}
+	// The slice expression checks the reserved room once; the *NoCheck writes below stay inside it by construction.
+	base := unsafe.Pointer(unsafe.SliceData(dst[n : n+{{$goName}}ProtobufMaxSize]))
+	p := 0
+{{- range $field := .ReverseFields}}
+{{- $wire := pbScalarWire .}}
+{{- $tag := tagBytes .Number $wire}}
+{{- $vo := printf "p+%d" (len $tag)}}
+{{- if .IsDecimal}}
+	if !m.{{.Name}}.IsZero() {
+		_dv{{.Name}}, _ := m.{{.Name}}.Round({{.DecimalRound}}).Float64()
+{{- else if eq .Type "bool"}}
+	if m.{{.Name}} {
+{{- else}}
+	if m.{{.Name}} != 0 {
+{{- end}}
+{{- range $i, $b := $tag}}
+		utils.PutByteNoCheck(base, {{if eq $i 0}}p{{else}}p+{{$i}}{{end}}, {{printf "0x%02X" $b}}){{if eq $i 0}} // tag: field {{$field.Number}}, {{trimPrefix (wireName $wire) "utils.WireType"}}{{end}}
+{{- end}}
+{{- if .IsDecimal}}
+		utils.PutFixed64NoCheck(base, {{$vo}}, math.Float64bits(_dv{{.Name}}))
+		p += {{add (len $tag) 8}}
+{{- else if eq .Type "double"}}
+		utils.PutFixed64NoCheck(base, {{$vo}}, math.Float64bits(m.{{.Name}}))
+		p += {{add (len $tag) 8}}
+{{- else if eq .Type "fixed64"}}
+		utils.PutFixed64NoCheck(base, {{$vo}}, m.{{.Name}})
+		p += {{add (len $tag) 8}}
+{{- else if eq .Type "sfixed64"}}
+		utils.PutFixed64NoCheck(base, {{$vo}}, uint64(m.{{.Name}}))
+		p += {{add (len $tag) 8}}
+{{- else if eq .Type "float"}}
+		utils.PutFixed32NoCheck(base, {{$vo}}, math.Float32bits(m.{{.Name}}))
+		p += {{add (len $tag) 4}}
+{{- else if eq .Type "fixed32"}}
+		utils.PutFixed32NoCheck(base, {{$vo}}, m.{{.Name}})
+		p += {{add (len $tag) 4}}
+{{- else if eq .Type "sfixed32"}}
+		utils.PutFixed32NoCheck(base, {{$vo}}, uint32(m.{{.Name}}))
+		p += {{add (len $tag) 4}}
+{{- else if eq .Type "bool"}}
+		utils.PutByteNoCheck(base, {{$vo}}, 1)
+		p += {{add (len $tag) 1}}
+{{- else if eq .Type "sint32"}}
+		p = utils.PutVarintNoCheck(base, {{$vo}}, uint64((uint32(m.{{.Name}})<<1)^uint32(m.{{.Name}}>>31)))
+{{- else if eq .Type "sint64"}}
+		p = utils.PutVarintNoCheck(base, {{$vo}}, (uint64(m.{{.Name}})<<1)^uint64(m.{{.Name}}>>63))
+{{- else}}
+		p = utils.PutVarintNoCheck(base, {{$vo}}, uint64(m.{{.Name}}))
+{{- end}}
+	}
+{{- end}}
+	return dst[:n+p]
+}
+{{- else}}
+
 func (m *{{$goName}}) ToProtobuf(dst []byte) []byte {
 {{- if hasMapsOrMsgs .Fields}}
 	return m.ToProtobufByAppend(dst)
@@ -929,5 +1004,6 @@ func (m *{{$goName}}) ToProtobuf(dst []byte) []byte {
 	return m.ToProtobufVT(dst)
 {{- end}}
 }
+{{- end}}
 {{end -}}
 {{end -}}

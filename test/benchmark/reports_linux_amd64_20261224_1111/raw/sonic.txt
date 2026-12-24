@@ -1,0 +1,27 @@
+# command: go test ./sonic -run ^$ -bench . -benchmem -benchtime 1s -count 5
+goos: linux
+goarch: amd64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/sonic
+cpu: Intel(R) Core(TM) Ultra 7 265KF
+BenchmarkAllTypes_JSONEncode-12      	    9466	    121789 ns/op	1052.92 MB/s	  141263 B/op	      46 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    9843	    121652 ns/op	1054.10 MB/s	  140274 B/op	      46 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    9320	    121676 ns/op	1053.90 MB/s	  140086 B/op	      46 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	   10000	    121838 ns/op	1052.49 MB/s	  140186 B/op	      46 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    9764	    121700 ns/op	1053.69 MB/s	  140609 B/op	      46 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 7675119	       154.7 ns/op	1499.21 MB/s	     270 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 7668170	       155.1 ns/op	1495.64 MB/s	     270 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 7692812	       154.4 ns/op	1502.14 MB/s	     269 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 7770276	       155.1 ns/op	1495.72 MB/s	     270 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 7725555	       155.6 ns/op	1491.15 MB/s	     270 B/op	       2 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    3262	    365227 ns/op	 351.11 MB/s	  413065 B/op	    1428 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    3292	    364905 ns/op	 351.42 MB/s	  413496 B/op	    1428 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    3285	    370405 ns/op	 346.20 MB/s	  413377 B/op	    1428 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    3190	    366915 ns/op	 349.49 MB/s	  413597 B/op	    1428 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    3270	    366396 ns/op	 349.99 MB/s	  412998 B/op	    1428 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 3363991	       358.1 ns/op	 647.81 MB/s	     278 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 3366433	       357.9 ns/op	 648.25 MB/s	     278 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 3377653	       357.0 ns/op	 649.85 MB/s	     278 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 3377239	       356.4 ns/op	 650.99 MB/s	     278 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 3372130	       357.3 ns/op	 649.34 MB/s	     278 B/op	       2 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/sonic	26.765s

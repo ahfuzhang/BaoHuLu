@@ -18,6 +18,8 @@
 - [`reports_linux_amd64_20261223_1351/`](reports_linux_amd64_20261223_1351/global.md)：基线（`ac71629`）
 - [`reports_linux_amd64_20261223_1403/`](reports_linux_amd64_20261223_1403/global.md)：fixed64/32/double 编码优化后（`1fa9ff9`）
 - [`reports_linux_amd64_20261223_1429/`](reports_linux_amd64_20261223_1429/global.md)：Protobuf 解码 tag/varint 内联优化后（`3c9109b`）
+- [`reports_linux_amd64_20261224_1009/`](reports_linux_amd64_20261224_1009/global.md)：基线（`1161966`）
+- [`reports_linux_amd64_20261224_1111/`](reports_linux_amd64_20261224_1111/global.md)：纯值类型消息的 Protobuf 编码改为“按生成期已知的最大长度一次预留 + 单遍正向写入”后
 
 C# 版本（BaoHuLu C# 生成代码 vs System.Text.Json / Newtonsoft.Json / SpanJson / Utf8Json /
 Google.Protobuf / protobuf-net / LightProto）位于 [`csharp/`](csharp/)，使用同一份 canonical 输入和

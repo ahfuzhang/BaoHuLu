@@ -161,38 +161,6 @@
 
 </details>
 
-##### C#
-
-<table border=1>
-<tr>
-  <td colspan=2> &nbsp; </td>
-  <td> 64kb json<br/>(All types)</td>
-  <td> 232 bytes json<br/>(Value type only)</td>
-</tr>
-<tr>
-  <td rowspan=2>JSON<br/>(对比 StdLib)</td>
-  <td>encode</td>
-  <td><span style="color:red">+9.07%</span></td>
-  <td><span style="color:red">+26.72%</span></td>
-</tr>
-<tr>
-  <td>decode</td>
-  <td><span style="color:red">+48.34%</span></td>
-  <td><span style="color:red">+18.53%</span></td>
-</tr>
-<tr>
-  <td rowspan=2>Protobuf<br/>(对比Grpc.Tools)</td>
-  <td>encode</td>
-  <td><span style="color:red">+57.30%</span></td>
-  <td><span style="color:red">+31.46%</span></td>
-</tr>
-<tr>
-  <td>decode</td>
-  <td><span style="color:red">+258%</span></td>
-  <td><span style="color:red">+242%</span></td>
-</tr>
-</table>
-
 #### macOS + arm64
 
 * CPU：Apple M5 Ultra，通过 `taskpolicy -t 0 -l 0` 提升到 P 核 QoS，GOMAXPROCS=12

@@ -10,10 +10,10 @@ IterationCount=10  IterationTime=250ms  LaunchCount=3
 WarmupCount=5  
 
 ```
-| Method                              | Mean          | Error        | StdDev        | Gen0    | Gen1    | Allocated |
-|------------------------------------ |--------------:|-------------:|--------------:|--------:|--------:|----------:|
-| AllTypes_ProtobufEncode             | 113,768.29 ns | 1,022.035 ns |  1,328.934 ns |       - |       - |    1720 B |
-| ValueTypes_ProtobufEncode           |      91.96 ns |     0.737 ns |      1.009 ns |       - |       - |         - |
-| AllTypes_ProtobufDecode             | 189,095.68 ns | 1,687.588 ns |  2,194.342 ns | 61.7560 | 23.0655 |  523816 B |
-| ValueTypes_ProtobufDecode           |     117.55 ns |     0.392 ns |      0.510 ns |  0.0124 |       - |     104 B |
-| AllTypes_ProtobufEncodeBufferWriter | 229,938.91 ns | 7,356.227 ns | 10,312.404 ns |  3.5874 |       - |   31320 B |
+| Method                              | Mean          | Error        | StdDev       | Gen0    | Gen1    | Allocated |
+|------------------------------------ |--------------:|-------------:|-------------:|--------:|--------:|----------:|
+| AllTypes_ProtobufEncode             | 112,871.31 ns | 1,312.495 ns | 1,796.559 ns |       - |       - |    1731 B |
+| ValueTypes_ProtobufEncode           |      90.73 ns |     0.503 ns |     0.688 ns |       - |       - |         - |
+| AllTypes_ProtobufDecode             | 188,486.50 ns | 2,877.302 ns | 4,126.540 ns | 62.5000 | 23.4375 |  523816 B |
+| ValueTypes_ProtobufDecode           |     116.97 ns |     0.538 ns |     0.736 ns |  0.0123 |       - |     104 B |
+| AllTypes_ProtobufEncodeBufferWriter | 228,955.76 ns | 5,421.108 ns | 7,420.475 ns |  3.6697 |       - |   31320 B |

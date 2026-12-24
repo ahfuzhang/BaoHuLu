@@ -34,6 +34,20 @@ REPORTS_DIR = CS_ROOT / "reports"
 RAW_DIR = REPORTS_DIR / "raw"
 CHARTS_DIR = REPORTS_DIR / "charts"
 RESULTS_PATH = REPORTS_DIR / "results.json"
+
+
+def set_reports_dir(path: Path) -> None:
+    """Writes reports/raw/charts/results.json under `path` instead of csharp/reports (--reports-dir)."""
+    global REPORTS_DIR, RAW_DIR, CHARTS_DIR, RESULTS_PATH
+    REPORTS_DIR = path.resolve()
+    RAW_DIR = REPORTS_DIR / "raw"
+    CHARTS_DIR = REPORTS_DIR / "charts"
+    RESULTS_PATH = REPORTS_DIR / "results.json"
+
+
+def rel(target: Path) -> str:
+    """Link from a report in REPORTS_DIR to `target`, so links work wherever the reports are written."""
+    return Path(os.path.relpath(target, REPORTS_DIR)).as_posix()
 DATA_DIR = BENCH_ROOT / "internal" / "benchdata" / "data"
 DLL = CS_ROOT / "bin" / "Release" / "net10.0" / "BaoHuLu.CSharpBench.dll"
 
@@ -350,7 +364,7 @@ def render_library_report(lib: dict[str, Any], results: dict[str, Any]) -> str:
         "|---|---|",
         f"| 库 | [{lib['name']}]({lib['url']}) |",
         f"| 版本 | {lib['version']} |",
-        f"| 代码 | [`Libraries/{lib['dir']}/`](../Libraries/{lib['dir']}/) |",
+        f"| 代码 | [`Libraries/{lib['dir']}/`]({rel(CS_ROOT / 'Libraries' / lib['dir'])}/) |",
         f"| 覆盖维度 | {lib['coverage']} |",
         f"| 测试 API | {lib['api']} |",
         f"| 运行时 | {env.get('runtime', '—')}，{env.get('cpu', '—')} |",
@@ -435,8 +449,8 @@ def render_global_report(results: dict[str, Any]) -> str:
         "",
         f"本报告比较 BaoHuLu C# 生成代码与 C#/.NET 生态中 {len(LIBRARIES) - 2} 个 JSON/protobuf 库（{len(LIBRARIES) - 1} 个对比项，System.Text.Json 分反射和源生成两种模式）"
         "在 `AllTypes`、`ValueTypes` 两种消息上的 JSON/protobuf encode/decode 性能，共 8 个核心维度。"
-        "方法与 Go 版报告（[`../../reports/global.md`](../../reports/global.md)）一致：同一份 canonical 输入、同一 MB/s 口径。"
-        "代码位于 [`test/benchmark/csharp/`](..)。",
+        f"方法与 Go 版报告（[`test/benchmark/reports/global.md`]({rel(BENCH_ROOT / 'reports' / 'global.md')})）一致：同一份 canonical 输入、同一 MB/s 口径。"
+        f"代码位于 [`test/benchmark/csharp/`]({rel(CS_ROOT)})。",
         "",
         "## 测试环境",
         "",
@@ -457,7 +471,7 @@ def render_global_report(results: dict[str, Any]) -> str:
         f"| AllTypes | {sizes['AllTypes_json']:,} | {sizes['AllTypes_protobuf']:,} |",
         f"| ValueTypes | {sizes['ValueTypes_json']:,} | {sizes['ValueTypes_protobuf']:,} |",
         "",
-        GLOBAL_TEXT["method_notes"],
+        GLOBAL_TEXT["method_notes"].replace("](../README.md", f"]({rel(CS_ROOT / 'README.md')}"),
         "",
         "### 各库实际输出大小",
         "",
@@ -570,11 +584,15 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--go-baseline", action="store_true", help="Also run the Go BaoHuLu benchmarks on this machine")
     p.add_argument("--go-benchtime", default="1s")
     p.add_argument("--go-count", type=int, default=3)
+    p.add_argument("--reports-dir", type=Path, default=None,
+                   help="Write reports (and raw/, charts/, results.json) here instead of csharp/reports")
     return p.parse_args(argv)
 
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
+    if args.reports_dir is not None:
+        set_reports_dir(args.reports_dir)
     if args.report_only:
         results = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
     else:

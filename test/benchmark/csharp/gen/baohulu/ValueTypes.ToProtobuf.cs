@@ -5,6 +5,7 @@
 #pragma warning disable CS8600, CS8601, CS8602, CS8618, CS8625
 
 using System;
+using System.Buffers.Binary;
 using System.Buffers.Text;
 using System.Collections.Generic;
 using System.Numerics;
@@ -83,77 +84,124 @@ public partial struct ValueTypes
 
     public readonly Error ToProtobuf(ref RentedBuffer buf)
     {
-        if (DoubleValue != 0.0)
+        // Capacity is reserved before writing, and the writes skip the per-write capacity checks.
+        // _scalarMax bounds what all fixed-size scalar fields can write (tag + at most 10/8/4/1 value bytes each).
+        // Every variable-length field reserves its exact bound plus _scalarMax, so the room kept for the scalar
+        // fields is never used up by it. Nested messages reserve their own room as well.
+        const int _scalarMax = 122;
+        buf.Extend(_scalarMax);
+        // Writes go through a local cursor (Span<byte> _s over the reserved room + int _p) and buf.Length is updated
+        // once per group of writes: the JIT keeps _p in a register instead of loading and storing buf.Length for
+        // every byte. buf.Length is always brought up to date before a nested ToProtobuf(ref buf) call.
         {
-            WriteTag(ref buf, ValueTypesTags.TagDoubleValue, WireType64Bit);
-            WriteFixed64(ref buf, BitConverter.DoubleToUInt64Bits(DoubleValue));
-        }
-        if (Int64Value != 0)
-        {
-            WriteTag(ref buf, ValueTypesTags.TagInt64Value, WireTypeVarint);
-            WriteVarint(ref buf, (ulong)Int64Value);
-        }
-        if (Uint64Value != 0)
-        {
-            WriteTag(ref buf, ValueTypesTags.TagUint64Value, WireTypeVarint);
-            WriteVarint(ref buf, (ulong)Uint64Value);
-        }
-        if (Sint64Value != 0)
-        {
-            WriteTag(ref buf, ValueTypesTags.TagSint64Value, WireTypeVarint);
-            WriteVarint(ref buf, ZigZagEncode64(Sint64Value));
-        }
-        if (Fixed64Value != 0)
-        {
-            WriteTag(ref buf, ValueTypesTags.TagFixed64Value, WireType64Bit);
-            WriteFixed64(ref buf, Fixed64Value);
-        }
-        if (Sfixed64Value != 0)
-        {
-            WriteTag(ref buf, ValueTypesTags.TagSfixed64Value, WireType64Bit);
-            WriteFixed64(ref buf, (ulong)Sfixed64Value);
-        }
-        if (FloatValue != 0.0f)
-        {
-            WriteTag(ref buf, ValueTypesTags.TagFloatValue, WireType32Bit);
-            WriteFixed32(ref buf, BitConverter.SingleToUInt32Bits(FloatValue));
-        }
-        if (Int32Value != 0)
-        {
-            WriteTag(ref buf, ValueTypesTags.TagInt32Value, WireTypeVarint);
-            WriteVarint(ref buf, (ulong)Int32Value);
-        }
-        if (Uint32Value != 0)
-        {
-            WriteTag(ref buf, ValueTypesTags.TagUint32Value, WireTypeVarint);
-            WriteVarint(ref buf, (ulong)Uint32Value);
-        }
-        if (Sint32Value != 0)
-        {
-            WriteTag(ref buf, ValueTypesTags.TagSint32Value, WireTypeVarint);
-            WriteVarint(ref buf, ZigZagEncode32(Sint32Value));
-        }
-        if (Fixed32Value != 0)
-        {
-            WriteTag(ref buf, ValueTypesTags.TagFixed32Value, WireType32Bit);
-            WriteFixed32(ref buf, Fixed32Value);
-        }
-        if (Sfixed32Value != 0)
-        {
-            WriteTag(ref buf, ValueTypesTags.TagSfixed32Value, WireType32Bit);
-            WriteFixed32(ref buf, (uint)Sfixed32Value);
-        }
-        if ((int)Status != 0)
-        {
-            WriteTag(ref buf, ValueTypesTags.TagStatus, WireTypeVarint);
-            WriteVarint(ref buf, (ulong)(int)Status);
-        }
-        if (BoolValue)
-        {
-            WriteTag(ref buf, ValueTypesTags.TagBoolValue, WireTypeVarint);
-            WriteVarint(ref buf, 1UL);
+            // consecutive fixed-size scalar fields, covered by _scalarMax
+            Span<byte> _s = buf.Data.AsSpan(buf.Length);
+            int _p = 0;
+            if (DoubleValue != 0.0)
+            {
+                _s[_p++] = 0x09; // ValueTypesTags.TagDoubleValue, I64
+                BinaryPrimitives.WriteDoubleLittleEndian(_s.Slice(_p), DoubleValue);
+                _p += 8;
+            }
+            if (Int64Value != 0)
+            {
+                _s[_p++] = 0x20; // ValueTypesTags.TagInt64Value, VARINT
+                _p = _PbPutVarint(_s, _p, (ulong)Int64Value);
+            }
+            if (Uint64Value != 0)
+            {
+                _s[_p++] = 0x30; // ValueTypesTags.TagUint64Value, VARINT
+                _p = _PbPutVarint(_s, _p, (ulong)Uint64Value);
+            }
+            if (Sint64Value != 0)
+            {
+                _s[_p++] = 0x40; // ValueTypesTags.TagSint64Value, VARINT
+                _p = _PbPutVarint(_s, _p, ZigZagEncode64(Sint64Value));
+            }
+            if (Fixed64Value != 0)
+            {
+                _s[_p++] = 0x51; // ValueTypesTags.TagFixed64Value, I64
+                BinaryPrimitives.WriteUInt64LittleEndian(_s.Slice(_p), Fixed64Value);
+                _p += 8;
+            }
+            if (Sfixed64Value != 0)
+            {
+                _s[_p++] = 0x61; // ValueTypesTags.TagSfixed64Value, I64
+                BinaryPrimitives.WriteInt64LittleEndian(_s.Slice(_p), Sfixed64Value);
+                _p += 8;
+            }
+            if (FloatValue != 0.0f)
+            {
+                _s[_p++] = 0x15; // ValueTypesTags.TagFloatValue, I32
+                BinaryPrimitives.WriteSingleLittleEndian(_s.Slice(_p), FloatValue);
+                _p += 4;
+            }
+            if (Int32Value != 0)
+            {
+                _s[_p++] = 0x18; // ValueTypesTags.TagInt32Value, VARINT
+                _p = _PbPutVarint(_s, _p, (ulong)Int32Value);
+            }
+            if (Uint32Value != 0)
+            {
+                _s[_p++] = 0x28; // ValueTypesTags.TagUint32Value, VARINT
+                _p = _PbPutVarint(_s, _p, (ulong)Uint32Value);
+            }
+            if (Sint32Value != 0)
+            {
+                _s[_p++] = 0x38; // ValueTypesTags.TagSint32Value, VARINT
+                _p = _PbPutVarint(_s, _p, ZigZagEncode32(Sint32Value));
+            }
+            if (Fixed32Value != 0)
+            {
+                _s[_p++] = 0x4D; // ValueTypesTags.TagFixed32Value, I32
+                BinaryPrimitives.WriteUInt32LittleEndian(_s.Slice(_p), Fixed32Value);
+                _p += 4;
+            }
+            if (Sfixed32Value != 0)
+            {
+                _s[_p++] = 0x5D; // ValueTypesTags.TagSfixed32Value, I32
+                BinaryPrimitives.WriteInt32LittleEndian(_s.Slice(_p), Sfixed32Value);
+                _p += 4;
+            }
+            if ((int)Status != 0)
+            {
+                _s[_p++] = 0x80; _s[_p++] = 0x01; // ValueTypesTags.TagStatus, VARINT
+                _p = _PbPutVarint(_s, _p, (ulong)(int)Status);
+            }
+            if (BoolValue)
+            {
+                _s[_p++] = 0x68; // ValueTypesTags.TagBoolValue, VARINT
+                _s[_p++] = 1;
+            }
+            buf.Length += _p;
         }
         return default;
+    }
+
+    /// <summary>Writes a varint at s[p..] and returns the new position. One-byte values (the common case) take an
+    /// inlined fast path; longer values go through <see cref="_PbPutVarintSlow"/>, which is kept out of line so the
+    /// inlined code stays small.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static int _PbPutVarint(Span<byte> s, int p, ulong value)
+    {
+        if (value < 0x80)
+        {
+            s[p] = (byte)value;
+            return p + 1;
+        }
+        return _PbPutVarintSlow(s, p, value);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static int _PbPutVarintSlow(Span<byte> s, int p, ulong value)
+    {
+        while (value >= 0x80)
+        {
+            s[p++] = (byte)(value | 0x80);
+            value >>= 7;
+        }
+        s[p++] = (byte)value;
+        return p;
     }
 }
 

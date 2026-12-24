@@ -10,10 +10,10 @@ IterationCount=10  IterationTime=250ms  LaunchCount=3
 WarmupCount=5  
 
 ```
-| Method                     | Mean         | Error       | StdDev       | Gen0    | Gen1    | Gen2    | Allocated |
-|--------------------------- |-------------:|------------:|-------------:|--------:|--------:|--------:|----------:|
-| AllTypes_JSONEncode        | 154,082.6 ns | 7,284.77 ns |  9,971.48 ns | 41.1413 | 41.1413 | 41.1413 |  141893 B |
-| ValueTypes_JSONEncode      |     157.7 ns |     1.81 ns |      2.54 ns |       - |       - |       - |         - |
-| AllTypes_JSONDecode        | 216,518.0 ns | 3,376.69 ns |  4,507.78 ns | 64.2361 | 22.5694 |       - |  538152 B |
-| ValueTypes_JSONDecode      |     267.8 ns |     3.08 ns |      4.22 ns |  0.0107 |       - |       - |      96 B |
-| AllTypes_JSONEncodeToArray | 165,318.7 ns | 7,811.23 ns | 10,950.25 ns | 79.3763 | 79.3763 | 79.3763 |  270221 B |
+| Method                     | Mean         | Error       | StdDev       | Median       | Gen0    | Gen1    | Gen2    | Allocated |
+|--------------------------- |-------------:|------------:|-------------:|-------------:|--------:|--------:|--------:|----------:|
+| AllTypes_JSONEncode        | 141,422.9 ns | 2,901.36 ns |  4,067.30 ns | 140,956.7 ns | 41.5497 | 41.5497 | 41.5497 |  141894 B |
+| ValueTypes_JSONEncode      |     157.3 ns |     2.00 ns |      2.80 ns |     157.2 ns |       - |       - |       - |         - |
+| AllTypes_JSONDecode        | 213,675.4 ns | 3,261.20 ns |  4,353.61 ns | 214,359.4 ns | 64.0074 | 22.2635 |       - |  538152 B |
+| ValueTypes_JSONDecode      |     273.1 ns |     3.79 ns |      5.31 ns |     273.6 ns |  0.0109 |       - |       - |      96 B |
+| AllTypes_JSONEncodeToArray | 159,971.5 ns | 9,493.42 ns | 13,308.46 ns | 151,928.2 ns | 79.8762 | 79.8762 | 79.8762 |  270222 B |

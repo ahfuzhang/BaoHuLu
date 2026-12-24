@@ -12,13 +12,13 @@ WarmupCount=5
 ```
 | Method                         | Mean          | Error         | StdDev        | Median        | Gen0     | Gen1    | Gen2    | Allocated |
 |------------------------------- |--------------:|--------------:|--------------:|--------------:|---------:|--------:|--------:|----------:|
-| AllTypes_JSONEncode            | 498,424.49 ns | 19,790.506 ns | 27,743.528 ns | 513,999.39 ns |  58.8235 |       - |       - |  503560 B |
-| ValueTypes_JSONEncode          |     854.14 ns |      7.726 ns |     11.081 ns |     851.44 ns |   0.0686 |       - |       - |     584 B |
-| AllTypes_JSONDecode            | 941,268.68 ns | 14,794.022 ns | 22,142.997 ns | 933,548.18 ns | 262.5000 | 87.5000 |       - | 2576870 B |
-| ValueTypes_JSONDecode          |   1,381.35 ns |     18.652 ns |     26.750 ns |   1,374.82 ns |   0.7559 |  0.0054 |       - |    6360 B |
-| AllTypes_ProtobufEncode        | 124,209.63 ns |  3,161.583 ns |  4,110.952 ns | 124,036.42 ns |        - |       - |       - |    2288 B |
-| ValueTypes_ProtobufEncode      |      17.86 ns |      0.225 ns |      0.315 ns |      17.82 ns |        - |       - |       - |         - |
-| AllTypes_ProtobufDecode        | 182,786.26 ns |  1,588.344 ns |  2,226.637 ns | 182,056.17 ns |  81.1782 | 33.7644 |       - |  810288 B |
-| ValueTypes_ProtobufDecode      |      38.35 ns |      1.084 ns |      1.622 ns |      38.02 ns |   0.0124 |       - |       - |     104 B |
-| AllTypes_ProtobufEncodeToArray | 130,481.25 ns |  2,783.188 ns |  3,901.641 ns | 129,883.29 ns |   9.7336 |       - |       - |   83096 B |
-| AllTypes_JSONEncodeToString    | 475,060.22 ns |  5,940.463 ns |  7,930.349 ns | 474,645.60 ns | 134.4697 | 89.0152 | 89.0152 | 1108988 B |
+| AllTypes_JSONEncode            | 465,835.69 ns |  4,535.659 ns |  6,358.361 ns | 464,880.13 ns |  58.5938 |       - |       - |  503560 B |
+| ValueTypes_JSONEncode          |     871.39 ns |     27.730 ns |     39.769 ns |     855.60 ns |   0.0686 |       - |       - |     584 B |
+| AllTypes_JSONDecode            | 951,488.28 ns | 39,140.584 ns | 54,869.637 ns | 923,767.00 ns | 265.6250 | 93.7500 |       - | 2576868 B |
+| ValueTypes_JSONDecode          |   1,391.38 ns |     16.700 ns |     24.479 ns |   1,382.99 ns |   0.7587 |  0.0055 |       - |    6360 B |
+| AllTypes_ProtobufEncode        | 126,500.88 ns |  1,035.586 ns |  1,382.478 ns | 126,621.38 ns |        - |       - |       - |    2288 B |
+| ValueTypes_ProtobufEncode      |      17.85 ns |      0.179 ns |      0.232 ns |      17.90 ns |        - |       - |       - |         - |
+| AllTypes_ProtobufDecode        | 187,146.53 ns |  7,050.292 ns | 10,111.318 ns | 180,551.11 ns |  78.1250 | 28.1250 |       - |  810288 B |
+| ValueTypes_ProtobufDecode      |      37.35 ns |      0.644 ns |      0.838 ns |      36.99 ns |   0.0124 |       - |       - |     104 B |
+| AllTypes_ProtobufEncodeToArray | 128,061.88 ns |  1,750.273 ns |  2,510.189 ns | 127,292.84 ns |   9.5000 |       - |       - |   83096 B |
+| AllTypes_JSONEncodeToString    | 448,281.59 ns | 23,612.894 ns | 33,101.983 ns | 425,107.12 ns | 135.1351 | 89.5270 | 89.5270 | 1108988 B |

@@ -5,6 +5,7 @@
 #pragma warning disable CS8600, CS8601, CS8602, CS8618, CS8625
 
 using System;
+using System.Buffers.Binary;
 using System.Buffers.Text;
 using System.Collections.Generic;
 using System.Numerics;
@@ -437,9 +438,9 @@ public partial struct ReadonlyAllTypes
                             {
                                 case 13: // map key: (1 << 3) | wire type 5
                                 {
-                                    if (!TryReadFixed32(_entBinM7, _epM7, out uint _kf32M7))
+                                    if (_entBinM7.Length - _epM7 < 4)
                                         { _errMsg = "bad map M7 key"; goto Fail; }
-                                    _entKeyM7 = (uint)_kf32M7; _epM7 += 4;
+                                    _entKeyM7 = BinaryPrimitives.ReadUInt32LittleEndian(_entBinM7.Slice(_epM7)); _epM7 += 4;
                                     break;
                                 }
                                 case 16: // map value: (2 << 3) | wire type 0
@@ -486,9 +487,9 @@ public partial struct ReadonlyAllTypes
                             {
                                 case 9: // map key: (1 << 3) | wire type 1
                                 {
-                                    if (!TryReadFixed64(_entBinM8, _epM8, out ulong _kf64M8))
+                                    if (_entBinM8.Length - _epM8 < 8)
                                         { _errMsg = "bad map M8 key"; goto Fail; }
-                                    _entKeyM8 = (ulong)_kf64M8; _epM8 += 8;
+                                    _entKeyM8 = BinaryPrimitives.ReadUInt64LittleEndian(_entBinM8.Slice(_epM8)); _epM8 += 8;
                                     break;
                                 }
                                 case 16: // map value: (2 << 3) | wire type 0
@@ -535,9 +536,9 @@ public partial struct ReadonlyAllTypes
                             {
                                 case 13: // map key: (1 << 3) | wire type 5
                                 {
-                                    if (!TryReadFixed32(_entBinM9, _epM9, out uint _kf32M9))
+                                    if (_entBinM9.Length - _epM9 < 4)
                                         { _errMsg = "bad map M9 key"; goto Fail; }
-                                    _entKeyM9 = (int)_kf32M9; _epM9 += 4;
+                                    _entKeyM9 = BinaryPrimitives.ReadInt32LittleEndian(_entBinM9.Slice(_epM9)); _epM9 += 4;
                                     break;
                                 }
                                 case 16: // map value: (2 << 3) | wire type 0
@@ -584,9 +585,9 @@ public partial struct ReadonlyAllTypes
                             {
                                 case 9: // map key: (1 << 3) | wire type 1
                                 {
-                                    if (!TryReadFixed64(_entBinM10, _epM10, out ulong _kf64M10))
+                                    if (_entBinM10.Length - _epM10 < 8)
                                         { _errMsg = "bad map M10 key"; goto Fail; }
-                                    _entKeyM10 = (long)_kf64M10; _epM10 += 8;
+                                    _entKeyM10 = BinaryPrimitives.ReadInt64LittleEndian(_entBinM10.Slice(_epM10)); _epM10 += 8;
                                     break;
                                 }
                                 case 16: // map value: (2 << 3) | wire type 0
@@ -923,9 +924,9 @@ public partial struct ReadonlyAllTypes
                     {
                         if (_wireType != WireType64Bit)
                             { _errMsg = "wrong wire type for field DoubleValue"; goto Fail; }
-                        if (!TryReadFixed64(binary, _pos, out ulong _f64vDoubleValue))
+                        if (binary.Length - _pos < 8)
                             { _errMsg = "bad fixed64 DoubleValue"; goto Fail; }
-                        this.DoubleValue = BitConverter.UInt64BitsToDouble(_f64vDoubleValue);
+                        this.DoubleValue = BinaryPrimitives.ReadDoubleLittleEndian(binary.Slice(_pos));
                         _pos += 8;
                     }
                     break;
@@ -965,9 +966,9 @@ public partial struct ReadonlyAllTypes
                     {
                         if (_wireType != WireType64Bit)
                             { _errMsg = "wrong wire type for field Fixed64Value"; goto Fail; }
-                        if (!TryReadFixed64(binary, _pos, out ulong _f64vFixed64Value))
+                        if (binary.Length - _pos < 8)
                             { _errMsg = "bad fixed64 Fixed64Value"; goto Fail; }
-                        this.Fixed64Value = _f64vFixed64Value;
+                        this.Fixed64Value = BinaryPrimitives.ReadUInt64LittleEndian(binary.Slice(_pos));
                         _pos += 8;
                     }
                     break;
@@ -975,9 +976,9 @@ public partial struct ReadonlyAllTypes
                     {
                         if (_wireType != WireType64Bit)
                             { _errMsg = "wrong wire type for field Sfixed64Value"; goto Fail; }
-                        if (!TryReadFixed64(binary, _pos, out ulong _f64vSfixed64Value))
+                        if (binary.Length - _pos < 8)
                             { _errMsg = "bad fixed64 Sfixed64Value"; goto Fail; }
-                        this.Sfixed64Value = (long)_f64vSfixed64Value;
+                        this.Sfixed64Value = BinaryPrimitives.ReadInt64LittleEndian(binary.Slice(_pos));
                         _pos += 8;
                     }
                     break;
@@ -985,9 +986,9 @@ public partial struct ReadonlyAllTypes
                     {
                         if (_wireType != WireType32Bit)
                             { _errMsg = "wrong wire type for field FloatValue"; goto Fail; }
-                        if (!TryReadFixed32(binary, _pos, out uint _f32vFloatValue))
+                        if (binary.Length - _pos < 4)
                             { _errMsg = "bad fixed32 FloatValue"; goto Fail; }
-                        this.FloatValue = BitConverter.UInt32BitsToSingle(_f32vFloatValue);
+                        this.FloatValue = BinaryPrimitives.ReadSingleLittleEndian(binary.Slice(_pos));
                         _pos += 4;
                     }
                     break;
@@ -1027,9 +1028,9 @@ public partial struct ReadonlyAllTypes
                     {
                         if (_wireType != WireType32Bit)
                             { _errMsg = "wrong wire type for field Fixed32Value"; goto Fail; }
-                        if (!TryReadFixed32(binary, _pos, out uint _f32vFixed32Value))
+                        if (binary.Length - _pos < 4)
                             { _errMsg = "bad fixed32 Fixed32Value"; goto Fail; }
-                        this.Fixed32Value = _f32vFixed32Value;
+                        this.Fixed32Value = BinaryPrimitives.ReadUInt32LittleEndian(binary.Slice(_pos));
                         _pos += 4;
                     }
                     break;
@@ -1037,9 +1038,9 @@ public partial struct ReadonlyAllTypes
                     {
                         if (_wireType != WireType32Bit)
                             { _errMsg = "wrong wire type for field Sfixed32Value"; goto Fail; }
-                        if (!TryReadFixed32(binary, _pos, out uint _f32vSfixed32Value))
+                        if (binary.Length - _pos < 4)
                             { _errMsg = "bad fixed32 Sfixed32Value"; goto Fail; }
-                        this.Sfixed32Value = (int)_f32vSfixed32Value;
+                        this.Sfixed32Value = BinaryPrimitives.ReadInt32LittleEndian(binary.Slice(_pos));
                         _pos += 4;
                     }
                     break;

@@ -159,38 +159,6 @@ The main metric is throughput (MB/s, higher is better); BaoHuLu is highlighted a
 
 </details>
 
-##### C#
-
-<table border=1>
-<tr>
-  <td colspan=2> &nbsp; </td>
-  <td> 64kb json<br/>(All types)</td>
-  <td> 232 bytes json<br/>(Value type only)</td>
-</tr>
-<tr>
-  <td rowspan=2>JSON<br/>(vs StdLib)</td>
-  <td>encode</td>
-  <td><span style="color:red">+9.07%</span></td>
-  <td><span style="color:red">+26.72%</span></td>
-</tr>
-<tr>
-  <td>decode</td>
-  <td><span style="color:red">+48.34%</span></td>
-  <td><span style="color:red">+18.53%</span></td>
-</tr>
-<tr>
-  <td rowspan=2>Protobuf<br/>(vs Grpc.Tools)</td>
-  <td>encode</td>
-  <td><span style="color:red">+57.30%</span></td>
-  <td><span style="color:red">+31.46%</span></td>
-</tr>
-<tr>
-  <td>decode</td>
-  <td><span style="color:red">+258%</span></td>
-  <td><span style="color:red">+242%</span></td>
-</tr>
-</table>
-
 #### macOS + arm64
 
 * CPU: Apple M5 Ultra, P-core QoS via `taskpolicy -t 0 -l 0`, GOMAXPROCS=12

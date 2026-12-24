@@ -24,10 +24,10 @@ MB/s 按 canonical payload 计算；ns/op 为 BenchmarkDotNet 中位数；B/op �
 
 | 维度 | payload | MB/s | ops/sec | ns/op | B/op | Gen0/1k op | Gen1/1k op | 相对 BaoHuLu |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| AllTypes JSON encode | 128,234 | 833.96 | 6,503 | 153,765 | 141,893 | 41.141 | 41.141 | 0.85× |
-| AllTypes JSON decode | 128,234 | 592.45 | 4,620 | 216,448 | 538,152 | 64.236 | 22.569 | 1.09× |
-| ValueTypes JSON encode | 232 | 1,467.83 | 6,326,868 | 158.1 | 0 | 0.000 | 0.000 | 1.10× |
-| ValueTypes JSON decode | 232 | 869.78 | 3,749,042 | 266.7 | 96 | 0.011 | 0.000 | 1.08× |
+| AllTypes JSON encode | 128,234 | 909.74 | 7,094 | 140,957 | 141,894 | 41.550 | 41.550 | 0.69× |
+| AllTypes JSON decode | 128,234 | 598.22 | 4,665 | 214,359 | 538,152 | 64.007 | 22.263 | 1.11× |
+| ValueTypes JSON encode | 232 | 1,475.68 | 6,360,684 | 157.2 | 0 | 0.000 | 0.000 | 0.51× |
+| ValueTypes JSON decode | 232 | 847.93 | 3,654,871 | 273.6 | 96 | 0.011 | 0.000 | 1.06× |
 | AllTypes Protobuf encode | 80,839 | — | — | — | — | — | — | 不支持 |
 | AllTypes Protobuf decode | 80,839 | — | — | — | — | — | — | 不支持 |
 | ValueTypes Protobuf encode | 59 | — | — | — | — | — | — | 不支持 |
@@ -46,21 +46,19 @@ MB/s 按 canonical payload 计算；ns/op 为 BenchmarkDotNet 中位数；B/op �
 
 | 方法 | MB/s | ops/sec | ns/op | B/op | Gen0/1k op | Gen1/1k op |
 |---|---:|---:|---:|---:|---:|---:|
-| `AllTypes_JSONEncodeToArray` | 785.38 | 6,125 | 163,277 | 270,221 | 79.376 | 79.376 |
+| `AllTypes_JSONEncodeToArray` | 844.04 | 6,582 | 151,928 | 270,222 | 79.876 | 79.876 |
 
 `AllTypes_JSONEncodeToArray`：`JsonSerializer.Serialize`（返回新数组）。
 
 ## 性能分析
 
-老牌高性能库在 .NET 10 上仍然很快：AllTypes 解码 592 MB/s（第 2），ValueTypes 编码/解码分别是 BaoHuLu 的 1.10×/1.08×。AllTypes 编码 834 MB/s，但 `SerializeUnsafe` 每次分配约 139 KB——其内部线程静态 buffer 默认只有 64 KB，128 KB 的输出每次都要扩容复制（这是根据分配量与 buffer 大小的推断）。项目已归档，不建议新项目使用。
+老牌高性能库在 .NET 10 上仍然很快：AllTypes 解码 598 MB/s（第 2），ValueTypes 解码是 BaoHuLu 的 1.06×；ValueTypes 编码 157 ns，BaoHuLu 改进 JSON 编码模板后快 1.97×（之前是 Utf8Json 快 1.08×）。AllTypes 编码 910 MB/s，但 `SerializeUnsafe` 每次分配约 139 KB——其内部线程静态 buffer 默认只有 64 KB，128 KB 的输出每次都要扩容复制（这是根据分配量与 buffer 大小的推断）。项目已归档，不建议新项目使用。
 
 ## 与 BaoHuLu 的比较
 
-- **AllTypes JSON decode**：本库 592.45 MB/s，BaoHuLu 541.91 MB/s，快 **1.09×**。
+- **AllTypes JSON decode**：本库 598.22 MB/s，BaoHuLu 540.60 MB/s，快 **1.11×**。
   - BaoHuLu C# 的 `FromJSON` 建立在 `System.Text.Json.Utf8JsonReader` 之上。实测仅用 `Utf8JsonReader` 把 canonical JSON 完整 tokenize 一遍（不做任何字段处理）就需要约 137 µs（AllTypes）/ 209 ns（ValueTypes）：reader 要维护深度位栈、做完整的结构/UTF-8 校验、为每个 token 计算 `ValueSpan` 和转义标记。BaoHuLu 在此之上再用 `SequenceEqual` 的 if/else 链匹配字段名（AllTypes 36 个分支，平均要比较一半），并对 `ValueSpan` 再调用一次 `Utf8Parser` 解析数字（第二遍扫描）。Utf8Json 自带专用的 UTF-8 读取器，直接在字节流上边扫描边解析数字/字符串，属性名按长度 + 8 字节整数比较一次命中，因此没有 `Utf8JsonReader` 这层通用 tokenizer 的成本。
-- **ValueTypes JSON encode**：本库 1,467.83 MB/s，BaoHuLu 1,333.29 MB/s，快 **1.10×**。
-  - ValueTypes 只有 14 个标量字段（232 字节），固定开销占主导。BaoHuLu 每个字段要 4–6 次 `RentedBuffer.Append`（每次 `Extend` 检查 + `Error` 返回值），64 位整数还要多写两个引号（输出 242 字节）；Utf8Json 的 IL Emit formatter 每个字段只有一次“预编码属性名 + 数字格式化”的写入，容量检查和调用次数只有 BaoHuLu 的几分之一。
-- **ValueTypes JSON decode**：本库 869.78 MB/s，BaoHuLu 803.88 MB/s，快 **1.08×**。
+- **ValueTypes JSON decode**：本库 847.93 MB/s，BaoHuLu 802.53 MB/s，快 **1.06×**。
   - BaoHuLu C# 的 `FromJSON` 建立在 `System.Text.Json.Utf8JsonReader` 之上。实测仅用 `Utf8JsonReader` 把 canonical JSON 完整 tokenize 一遍（不做任何字段处理）就需要约 137 µs（AllTypes）/ 209 ns（ValueTypes）：reader 要维护深度位栈、做完整的结构/UTF-8 校验、为每个 token 计算 `ValueSpan` 和转义标记。BaoHuLu 在此之上再用 `SequenceEqual` 的 if/else 链匹配字段名（AllTypes 36 个分支，平均要比较一半），并对 `ValueSpan` 再调用一次 `Utf8Parser` 解析数字（第二遍扫描）。Utf8Json 自带专用的 UTF-8 读取器，直接在字节流上边扫描边解析数字/字符串，属性名按长度 + 8 字节整数比较一次命中，因此没有 `Utf8JsonReader` 这层通用 tokenizer 的成本。
 
 原始数据：[`raw/utf8json.json`](raw/utf8json.json)、[`raw/utf8json.md`](raw/utf8json.md)

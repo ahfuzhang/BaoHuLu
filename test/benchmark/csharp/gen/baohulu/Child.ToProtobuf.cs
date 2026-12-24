@@ -5,6 +5,7 @@
 #pragma warning disable CS8600, CS8601, CS8602, CS8618, CS8625
 
 using System;
+using System.Buffers.Binary;
 using System.Buffers.Text;
 using System.Collections.Generic;
 using System.Numerics;
@@ -36,17 +37,64 @@ public partial struct Child
 
     public readonly Error ToProtobuf(ref RentedBuffer buf)
     {
+        // Capacity is reserved before writing, and the writes skip the per-write capacity checks.
+        // _scalarMax bounds what all fixed-size scalar fields can write (tag + at most 10/8/4/1 value bytes each).
+        // Every variable-length field reserves its exact bound plus _scalarMax, so the room kept for the scalar
+        // fields is never used up by it. Nested messages reserve their own room as well.
+        const int _scalarMax = 11;
+        buf.Extend(_scalarMax);
+        // Writes go through a local cursor (Span<byte> _s over the reserved room + int _p) and buf.Length is updated
+        // once per group of writes: the JIT keeps _p in a register instead of loading and storing buf.Length for
+        // every byte. buf.Length is always brought up to date before a nested ToProtobuf(ref buf) call.
         if (!string.IsNullOrEmpty(ChildName))
         {
-            WriteTag(ref buf, ChildTags.TagChildName, WireTypeLenDelim);
-            WriteString(ref buf, ChildName);
+            int _lenChildName = Encoding.UTF8.GetByteCount(ChildName);
+            buf.Extend(_scalarMax + 1 + 5 + _lenChildName);
+            Span<byte> _s = buf.Data.AsSpan(buf.Length);
+            int _p = 0;
+            _s[_p++] = 0x12; // ChildTags.TagChildName, LEN
+            _p = _PbPutVarint(_s, _p, (ulong)_lenChildName);
+            _p += Encoding.UTF8.GetBytes(ChildName, _s.Slice(_p));
+            buf.Length += _p;
         }
-        if (ChildID != 0)
         {
-            WriteTag(ref buf, ChildTags.TagChildID, WireTypeVarint);
-            WriteVarint(ref buf, (ulong)ChildID);
+            // consecutive fixed-size scalar fields, covered by _scalarMax
+            Span<byte> _s = buf.Data.AsSpan(buf.Length);
+            int _p = 0;
+            if (ChildID != 0)
+            {
+                _s[_p++] = 0x08; // ChildTags.TagChildID, VARINT
+                _p = _PbPutVarint(_s, _p, (ulong)ChildID);
+            }
+            buf.Length += _p;
         }
         return default;
+    }
+
+    /// <summary>Writes a varint at s[p..] and returns the new position. One-byte values (the common case) take an
+    /// inlined fast path; longer values go through <see cref="_PbPutVarintSlow"/>, which is kept out of line so the
+    /// inlined code stays small.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static int _PbPutVarint(Span<byte> s, int p, ulong value)
+    {
+        if (value < 0x80)
+        {
+            s[p] = (byte)value;
+            return p + 1;
+        }
+        return _PbPutVarintSlow(s, p, value);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static int _PbPutVarintSlow(Span<byte> s, int p, ulong value)
+    {
+        while (value >= 0x80)
+        {
+            s[p++] = (byte)(value | 0x80);
+            value >>= 7;
+        }
+        s[p++] = (byte)value;
+        return p;
     }
 }
 

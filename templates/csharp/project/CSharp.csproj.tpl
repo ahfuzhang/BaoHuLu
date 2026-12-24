@@ -14,8 +14,17 @@
     <Compile Remove="Benchmarks/**/*.cs" />
   </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="QiWa.Common" Version="*" />
+  <!-- QiWa.Common is referenced from source so that runtime changes need no NuGet release.
+       Override the path with -p:QiWaCommonProject=<path to QiWa.Common.csproj>.
+       When the file does not exist (e.g. on another machine), the NuGet package is used instead. -->
+  <PropertyGroup>
+    <QiWaCommonProject Condition="'$(QiWaCommonProject)' == ''">/Users/ahfu/code/github.com/ahfuzhang/QiWa.Common/QiWa.Common.csproj</QiWaCommonProject>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(QiWaCommonProject)')">
+    <ProjectReference Include="$(QiWaCommonProject)" />
+  </ItemGroup>
+  <ItemGroup Condition="!Exists('$(QiWaCommonProject)')">
+    <PackageReference Include="QiWa.Common" Version="0.2.6" />
   </ItemGroup>
 
 </Project>

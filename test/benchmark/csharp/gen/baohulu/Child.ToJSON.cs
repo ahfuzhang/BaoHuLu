@@ -5,6 +5,7 @@
 #pragma warning disable CS8600, CS8601, CS8602, CS8618, CS8625
 
 using System;
+using System.Buffers.Binary;
 using System.Buffers.Text;
 using System.Collections.Generic;
 using System.Numerics;
@@ -21,22 +22,29 @@ public partial struct Child
 {
     public readonly void ToJSON(ref RentedBuffer buf)
     {
-        buf.Append((byte)'{');
-        bool _first = true;
+        // Capacity is reserved before writing, and the writes skip the per-write capacity checks (AppendNoCheck).
+        // _scalarMax bounds what all fixed-size scalar fields can write (",\"key\":" + at most 20/22/64/4 value bytes
+        // each) plus "{}". Every variable-length field reserves its own room and then re-reserves _scalarMax, so between
+        // two fields the remaining room always covers the scalar fields not yet written and the closing '}'.
+        const int _scalarMax = 33;
+        buf.Extend(_scalarMax);
+        // Every field starts with ','; the first one is replaced with '{' at the end.
+        int _start = buf.Length;
         if (!string.IsNullOrEmpty(ChildName))
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ChildTags.JsonKeyChildName); buf.Append("\":\""u8);
+            buf.Extend(14);
+            buf.AppendNoCheck(",\"ChildName\":\""u8);
             buf.AppendAsJsonEscapedString(ChildName);
-            buf.Append((byte)'"');
+            buf.Extend(_scalarMax + 1);
+            buf.AppendNoCheck((byte)'"');
         }
         if (ChildID != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ChildTags.JsonKeyChildID); buf.Append("\":"u8);
-            buf.Append((long)ChildID);
+            buf.AppendNoCheck(",\"childid\":"u8);
+            buf.AppendNoCheck((long)ChildID);
         }
-        buf.Append((byte)'}');
+        if (buf.Length == _start) buf.AppendNoCheck("{}"u8);
+        else { buf.Data[_start] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
     }
 }
 

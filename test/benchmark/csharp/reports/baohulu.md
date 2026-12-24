@@ -7,7 +7,7 @@
 | 项目 | 值 |
 |---|---|
 | 库 | [BaoHuLu](https://github.com/ahfuzhang/BaoHuLu) |
-| 版本 | 当前工作区（`hulu` builtin:csharp 生成）+ QiWa.Common 0.2.3 |
+| 版本 | 当前工作区（`hulu` builtin:csharp 生成）+ QiWa.Common（本地源码，ProjectReference） |
 | 代码 | [`Libraries/BaoHuLu/`](../Libraries/BaoHuLu/) |
 | 覆盖维度 | JSON + Protobuf（8 个维度） |
 | 测试 API | 生成代码：`ToJSON(ref RentedBuffer)` / `FromJSON(ReadOnlySpan<byte>)` / `ToProtobuf(ref RentedBuffer)` / `FromProtobuf(ReadOnlySpan<byte>)`，解码复用 `Readonly*` + `Reset()` |
@@ -24,14 +24,14 @@ MB/s 按 canonical payload 计算；ns/op 为 BenchmarkDotNet 中位数；B/op �
 
 | 维度 | payload | MB/s | ops/sec | ns/op | B/op | Gen0/1k op | Gen1/1k op | 相对 BaoHuLu |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| AllTypes JSON encode | 128,234 | 977.51 | 7,623 | 131,185 | 10,728 | 1.059 | 0.000 | 1.00× |
-| AllTypes JSON decode | 128,234 | 541.91 | 4,226 | 236,632 | 394,952 | 46.642 | 16.791 | 1.00× |
-| ValueTypes JSON encode | 232 | 1,333.29 | 5,746,937 | 174.0 | 0 | 0.000 | 0.000 | 1.00× |
-| ValueTypes JSON decode | 232 | 803.88 | 3,465,001 | 288.6 | 0 | 0.000 | 0.000 | 1.00× |
-| AllTypes Protobuf encode | 80,839 | 927.14 | 11,469 | 87,192 | 0 | 0.000 | 0.000 | 1.00× |
-| AllTypes Protobuf decode | 80,839 | 977.64 | 12,094 | 82,688 | 394,952 | 46.958 | 1.323 | 1.00× |
-| ValueTypes Protobuf encode | 59 | 2,231.48 | 37,821,720 | 26.4 | 0 | 0.000 | 0.000 | 1.00× |
-| ValueTypes Protobuf decode | 59 | 2,953.44 | 50,058,282 | 20.0 | 0 | 0.000 | 0.000 | 1.00× |
+| AllTypes JSON encode | 128,234 | 1,309.27 | 10,210 | 97,943 | 0 | 0.000 | 0.000 | 1.00× |
+| AllTypes JSON decode | 128,234 | 540.60 | 4,216 | 237,209 | 394,952 | 46.642 | 16.791 | 1.00× |
+| ValueTypes JSON encode | 232 | 2,901.64 | 12,507,065 | 80.0 | 0 | 0.000 | 0.000 | 1.00× |
+| ValueTypes JSON decode | 232 | 802.53 | 3,459,195 | 289.1 | 0 | 0.000 | 0.000 | 1.00× |
+| AllTypes Protobuf encode | 80,839 | 2,069.47 | 25,600 | 39,063 | 0 | 0.000 | 0.000 | 1.00× |
+| AllTypes Protobuf decode | 80,839 | 998.28 | 12,349 | 80,978 | 394,952 | 47.115 | 1.282 | 1.00× |
+| ValueTypes Protobuf encode | 59 | 8,751.09 | 148,323,560 | 6.7 | 0 | 0.000 | 0.000 | 1.00× |
+| ValueTypes Protobuf decode | 59 | 3,203.85 | 54,302,625 | 18.4 | 0 | 0.000 | 0.000 | 1.00× |
 
 ## 编码输出大小
 
@@ -48,24 +48,26 @@ MB/s 按 canonical payload 计算；ns/op 为 BenchmarkDotNet 中位数；B/op �
 
 | 方法 | MB/s | ops/sec | ns/op | B/op | Gen0/1k op | Gen1/1k op |
 |---|---:|---:|---:|---:|---:|---:|
-| `AllTypes_JSONEncodeToArray` | 871.64 | 6,797 | 147,118 | 142,076 | 41.088 | 41.088 |
-| `AllTypes_ProtobufEncodeToArray` | 861.48 | 10,657 | 93,837 | 80,864 | 9.413 | 0.000 |
-| `AllTypes_JSONDecodeFresh` | 515.80 | 4,022 | 248,613 | 527,232 | 60.516 | 26.786 |
-| `AllTypes_ProtobufDecodeFresh` | 869.03 | 10,750 | 93,023 | 527,232 | 61.012 | 30.134 |
+| `AllTypes_JSONEncodeToArray` | 1,150.62 | 8,973 | 111,448 | 131,348 | 41.373 | 41.373 |
+| `AllTypes_ProtobufEncodeToArray` | 1,904.21 | 23,556 | 42,453 | 80,864 | 9.511 | 0.000 |
+| `AllTypes_JSONDecodeFresh` | 506.90 | 3,953 | 252,975 | 527,232 | 60.484 | 28.226 |
+| `AllTypes_ProtobufDecodeFresh` | 902.10 | 11,159 | 89,612 | 527,232 | 60.714 | 28.929 |
 
 `*EncodeToArray`：每次新建 `RentedBuffer` 编码后 `ToArray()`，对应其它库的分配版 API；`*DecodeFresh`：每次 `new ReadonlyAllTypes()`，不复用 map/list 容量，用来对照 `Reset()` 复用的收益。
 
 ## 性能分析
 
-BaoHuLu C# 在 4 个 protobuf 维度中的 3 个排名第一，AllTypes Protobuf 编码 927 MB/s、解码 978 MB/s，分别是第二名的 1.31× 和 1.53×；ValueTypes Protobuf 解码（20 ns，0 分配）是 Google.Protobuf 的 1.9×。JSON 方面四个维度都排在第 3–5 名，比 Newtonsoft.Json / Google.Protobuf JSON 快 2–6 倍，但落后于 System.Text.Json（编码）和 SpanJson/Utf8Json（解码、小消息编码）。
+BaoHuLu C# 在 8 个维度中的 6 个排名第一。Protobuf 四个维度全部第一：AllTypes 编码 2,070 MB/s（39.1 µs），是第二名 protobuf-net 的 2.87×、Google.Protobuf 的 3.24×；AllTypes 解码 998 MB/s，是第二名 LightProto 的 1.55×；ValueTypes 编码 6.7 ns，是 Google.Protobuf（17.9 ns）的 2.66×；ValueTypes 解码 18.4 ns，是 Google.Protobuf 的 2.01×；编码都是 0 分配。JSON：两个编码维度都排第 1——AllTypes 编码 1,309 MB/s（System.Text.Json 源生成版的 1.09×），ValueTypes 编码 80.0 ns（SpanJson 的 1.76×、System.Text.Json 的 1.96×），且都是 0 分配；两个解码维度排第 3，落后于 SpanJson 和 Utf8Json。
 
-可以改进的点（均由本次测量定位）：
+**Protobuf 编码模板改进（本次运行）**：`templates/csharp/methods/ToProtobuf.cs.tpl` 改为“局部写入游标”——连续的定长标量字段放在一个块里，先取一次 `Span<byte> _s = buf.Data.AsSpan(buf.Length)`，写入位置保存在局部变量 `int _p` 中，块结束时 `buf.Length += _p` 一次；map entry、string/bytes、repeated、嵌套消息在各自的 `Extend` 之后同样经由局部游标写入 tag/长度/内容，调用嵌套 `ToProtobuf(ref buf)` 前先写回 `buf.Length`；varint 只内联 1 字节快路径（`_PbPutVarint`），多字节部分放在 `NoInlining` 的 `_PbPutVarintSlow` 中。容量预留规则（`_scalarMax` 不变式）不变。原因：改进前每写一个字节都要通过 `ref RentedBuffer` 读写 `buf.Length`、重新读取 `buf.Data` 与数组长度（JIT 无法证明字节写入不会改到 `Length` 字段，Tier-1 汇编中每个 tag 字节都跟着一次 load/add/store）；Google.Protobuf 的 `WriteContext` 也是同样的写法，所以两者原来差不多快。放进局部变量后写入位置留在寄存器里，ValueTypes 的 Tier-1 机器码从 6,992 字节降到 1,596 字节。与 22:09 的运行（`test/benchmark/reports_csharp_macos_m5_20261223_2209/`）相比：AllTypes Protobuf 编码 81.0 → 39.1 µs（−52%），ValueTypes Protobuf 编码 19.1 → 6.7 ns（−65%，排名从第 2 升到第 1）；附录中分配版 `AllTypes_ProtobufEncodeToArray` 84.7 → 42.5 µs（−50%）。（同一会话中改进前代码的测量是 79.4 µs / 14.4 ns：改进前 ValueTypes 编码在不同运行之间有 14–21 ns 的波动，改进后两次测量都在 6.7–6.8 ns。）旧模板、改进前模板与新模板生成的 protobuf 字节完全一致（`test/integration/csharp-contract` 的全类型 AllTypes，以及覆盖所有 packed/repeated/map 值类型、多字节/负数 varint、空值和缓冲区扩容路径的额外用例）。其它维度的代码没有改动，变化在 ±2% 以内，只有 ValueTypes Protobuf 解码慢了 7%（17.1 → 18.4 ns，代码未变，属于运行间波动；本次 load average 4.8–5.9）。
 
-1. **JSON 编码的 `bytes` 字段**：`Convert.ToBase64String` 每个字段/map 值都分配一个字符串（AllTypes 约 10.7 KB/op），可改为 `Base64.EncodeToUtf8` 直接写入 `RentedBuffer`；
-2. **JSON 编码的追加粒度**：把 `"key":` 和分隔符合并为一个预编码片段、整数 key 的 map entry 只做一次 `Extend`，可以消除大部分与 `Utf8JsonWriter` 的差距（见“与其它库的比较”中的消融数据）；
-3. **JSON 解码**：`Utf8JsonReader` 本身就占 AllTypes 解码时间的约 58%，要超过 SpanJson 需要自带专用扫描器；字段名匹配可从线性 `SequenceEqual` 链改为按长度/首 8 字节 switch；
-4. **小消息 protobuf 编码**：tag 走通用 `WriteVarint`、fixed64/double 逐字节写入、每次写入都 `Extend`，可改为预计算 tag 字节 + `BinaryPrimitives.WriteUInt64LittleEndian` + 一次性 `Extend(ProtobufSize())`（Go 版模板在 commit `1fa9ff9` 中对 fixed 字段做了同样的优化）；
-5. **解码复用**：`Reset()` 把嵌套消息 wrapper（`Next`、`values` 的 303 个值）置空，且每个 map key/字符串都重新分配，复用对象只比每次新建少 25% 分配（395 KB vs 527 KB），而 Go 版借助字符串 arena 只有 182 KB / 62 allocs。
+**JSON 编码模板改进（22:09 那次运行）**：`templates/csharp/methods/ToJSON.cs.tpl`：字段名在生成时拼成 `,"key":` 常量一次写入；方法入口按所有定长标量字段的上界之和（生成时的常量 `_scalarMax`）`Extend` 一次，之后标量字段只用 `RentedBuffer.AppendNoCheck`；变长字段（字符串、bytes、嵌套消息、repeated、map）自己预留，结束时再预留 `_scalarMax`；整数 key 的 map entry 和数字数组元素每个只做一次 `Extend`；每个字段以 `,` 开头、结束时把第一个 `,` 改成 `{`，去掉了逐字段的 `_first` 判断；`bytes` 用 `Base64.EncodeToUtf8` 直接写入 buffer，不再经过 `Convert.ToBase64String` 临时字符串。与同一台机器上改进前的运行（`test/benchmark/reports_csharp_macos_m5_20261223_2050/`）相比（22:09 那次的数字）：AllTypes JSON 编码 132.8 → 98.9 µs（−26%，分配 10,728 → 0 B/op，排名从第 3 升到第 1），ValueTypes JSON 编码 171.5 → 79.5 ns（−54%，排名从第 5 升到第 1）；附录中分配版 `AllTypes_JSONEncodeToArray` 146.4 → 108.7 µs（−26%）。当时其它维度没有改动，变化在 ±1% 以内。改进前的消融实验已经指出差距来自追加粒度：一个整数 key 的 map entry 要 5 次 `Append`（每次一个 `Extend` 检查），嵌套 ValueTypes 每个字段 4–6 次；现在一个整数 key 的 entry 是 1 次 `Extend` + 4 次无检查写入，一个标量字段是 2–3 次无检查写入。
+
+可以改进的点（均由测量定位）：
+
+1. **JSON 解码**：`Utf8JsonReader` 本身就占 AllTypes 解码时间的约 58%，要超过 SpanJson 需要自带专用扫描器；字段名匹配可从线性 `SequenceEqual` 链改为按长度/首 8 字节 switch；
+2. **JSON 编码的写入游标**：`ToJSON` 现在也是先 `Extend` 再 `AppendNoCheck`，每次写入仍然要经过 `ref RentedBuffer` 读写 `buf.Length`；把 protobuf 编码的局部游标写法用到 JSON 编码上可能还有收益（未测量）；
+3. **解码复用**：`Reset()` 把嵌套消息 wrapper（`Next`、`values` 的 303 个值）置空，且每个 map key/字符串都重新分配，复用对象只比每次新建少 25% 分配（395 KB vs 527 KB），而 Go 版借助字符串 arena 只有 182 KB / 62 allocs。
 
 另外 C# 版 JSON 把 64 位整数写成带引号的字符串，而 Go 版写成数字：两个语言生成的 JSON 不一致（语义等价，C# 解码器两种都接受）。
 

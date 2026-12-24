@@ -24,14 +24,14 @@ MB/s 按 canonical payload 计算；ns/op 为 BenchmarkDotNet 中位数；B/op �
 
 | 维度 | payload | MB/s | ops/sec | ns/op | B/op | Gen0/1k op | Gen1/1k op | 相对 BaoHuLu |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| AllTypes JSON encode | 128,234 | 249.48 | 1,946 | 513,999 | 503,560 | 58.824 | 0.000 | 0.26× |
-| AllTypes JSON decode | 128,234 | 137.36 | 1,071 | 933,548 | 2,576,870 | 262.500 | 87.500 | 0.25× |
-| ValueTypes JSON encode | 232 | 272.48 | 1,174,482 | 851.4 | 584 | 0.069 | 0.000 | 0.20× |
-| ValueTypes JSON decode | 232 | 168.75 | 727,365 | 1,375 | 6,360 | 0.756 | 0.005 | 0.21× |
-| AllTypes Protobuf encode | 80,839 | 651.74 | 8,062 | 124,036 | 2,288 | 0.000 | 0.000 | 0.70× |
-| AllTypes Protobuf decode | 80,839 | 444.03 | 5,493 | 182,056 | 810,288 | 81.178 | 33.764 | 0.45× |
-| ValueTypes Protobuf encode | 59 | 3,310.62 | 56,112,197 | 17.8 | 0 | 0.000 | 0.000 | 1.48× |
-| ValueTypes Protobuf decode | 59 | 1,551.61 | 26,298,521 | 38.0 | 104 | 0.012 | 0.000 | 0.53× |
+| AllTypes JSON encode | 128,234 | 275.84 | 2,151 | 464,880 | 503,560 | 58.594 | 0.000 | 0.21× |
+| AllTypes JSON decode | 128,234 | 138.82 | 1,083 | 923,767 | 2,576,868 | 265.625 | 93.750 | 0.26× |
+| ValueTypes JSON encode | 232 | 271.15 | 1,168,766 | 855.6 | 584 | 0.069 | 0.000 | 0.09× |
+| ValueTypes JSON decode | 232 | 167.75 | 723,073 | 1,383 | 6,360 | 0.759 | 0.005 | 0.21× |
+| AllTypes Protobuf encode | 80,839 | 638.43 | 7,898 | 126,621 | 2,288 | 0.000 | 0.000 | 0.31× |
+| AllTypes Protobuf decode | 80,839 | 447.73 | 5,539 | 180,551 | 810,288 | 78.125 | 28.125 | 0.45× |
+| ValueTypes Protobuf encode | 59 | 3,295.23 | 55,851,380 | 17.9 | 0 | 0.000 | 0.000 | 0.38× |
+| ValueTypes Protobuf decode | 59 | 1,595.09 | 27,035,441 | 37.0 | 104 | 0.012 | 0.000 | 0.50× |
 
 ## 编码输出大小
 
@@ -48,20 +48,19 @@ MB/s 按 canonical payload 计算；ns/op 为 BenchmarkDotNet 中位数；B/op �
 
 | 方法 | MB/s | ops/sec | ns/op | B/op | Gen0/1k op | Gen1/1k op |
 |---|---:|---:|---:|---:|---:|---:|
-| `AllTypes_ProtobufEncodeToArray` | 622.40 | 7,699 | 129,883 | 83,096 | 9.734 | 0.000 |
-| `AllTypes_JSONEncodeToString` | 270.17 | 2,107 | 474,646 | 1,108,988 | 134.470 | 89.015 |
+| `AllTypes_ProtobufEncodeToArray` | 635.06 | 7,856 | 127,293 | 83,096 | 9.500 | 0.000 |
+| `AllTypes_JSONEncodeToString` | 301.65 | 2,352 | 425,107 | 1,108,988 | 135.135 | 89.527 |
 
 `AllTypes_ProtobufEncodeToArray`：`ToByteArray()`；`AllTypes_JSONEncodeToString`：`JsonFormatter.Format(msg)`（UTF-16 字符串）。
 
 ## 性能分析
 
-二进制：ValueTypes 编码最快（17.8 ns，且已包含 `CalculateSize()`），ValueTypes 解码 1,552 MB/s 排第 2；AllTypes 编码 652 MB/s、解码 444 MB/s，明显落后于 BaoHuLu——`MapField` 的每个 entry 都要通过泛型 codec 计算大小并写入，解码时每个 map entry/嵌套消息都新建对象（810 KB/op，是所有 protobuf 库中最多的）。注意它会省略 map entry 中值为 0 的 key，AllTypes 输出比 canonical 少 122 字节。
+二进制：ValueTypes 编码 17.9 ns（已包含 `CalculateSize()`，单独测量只有约 1.1 ns）排第 2，ValueTypes 解码 1,595 MB/s 排第 2。BaoHuLu 改进 protobuf 编码模板之前，ValueTypes 编码是它排第 1（16.1 vs 19.1 ns）：protoc 生成的 `InternalWriteTo` 用常量 tag 字节、1 字节 varint 快路径和一次 8 字节小端写入，慢路径都是 `NoInlining`；但它的写入位置 `state.position` 同样经由 `ref` 保存在内存中，每写一个字节都要 load/store 一次，这正是 BaoHuLu 改用局部游标后超过它（6.7 ns）的地方。AllTypes 编码 638 MB/s、解码 448 MB/s，明显落后于 BaoHuLu——`MapField` 的每个 entry 都要通过泛型 codec 计算大小并写入，解码时每个 map entry/嵌套消息都新建对象（810 KB/op，是所有 protobuf 库中最多的）。注意它会省略 map entry 中值为 0 的 key，AllTypes 输出比 canonical 少 122 字节。
 
-JSON（`JsonFormatter`/`JsonParser`）是所有库中最慢的（AllTypes 编码 250 MB/s、解码 137 MB/s，解码分配 2.6 MB/op）：基于描述符反射、字段值装箱、UTF-16 `TextWriter`/`TextReader`，并且严格实现 proto3 JSON 映射（64 位整数加引号、带空格的格式，输出 149 KB）。它的定位是正确性与互操作，而不是性能。
+JSON（`JsonFormatter`/`JsonParser`）是所有库中最慢的（AllTypes 编码 276 MB/s、解码 139 MB/s，解码分配 2.6 MB/op）：基于描述符反射、字段值装箱、UTF-16 `TextWriter`/`TextReader`，并且严格实现 proto3 JSON 映射（64 位整数加引号、带空格的格式，输出 149 KB）。它的定位是正确性与互操作，而不是性能。
 
 ## 与 BaoHuLu 的比较
 
-- **ValueTypes Protobuf encode**：本库 3,310.62 MB/s，BaoHuLu 2,231.48 MB/s，快 **1.48×**。
-  - protoc 生成的 `WriteTo` 对每个字段调用 `WriteRawTag(常量字节)` 写入预先计算好的 tag，fixed64/double 用一次 8 字节小端写入，`WriteContext` 在 `ref struct` 中持有 span，只在剩余空间不足时才走慢路径。BaoHuLu 的 `ToProtobuf` 每个字段调用两次 helper（`WriteTag` + 值），tag 每次都经过通用 `WriteVarint`（长度计算 + switch），`WriteFixed64` 逐字节写 8 次，且每次 helper 都 `Extend` 检查容量。59 字节、14 个字段的消息上这些固定开销决定了结果；在 AllTypes 上 BaoHuLu 反而快 1.42×。
+在本库支持的所有维度上，BaoHuLu 都更快。
 
 原始数据：[`raw/google_protobuf.json`](raw/google_protobuf.json)、[`raw/google_protobuf.md`](raw/google_protobuf.md)

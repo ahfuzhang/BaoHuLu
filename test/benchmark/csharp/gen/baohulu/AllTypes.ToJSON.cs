@@ -5,6 +5,7 @@
 #pragma warning disable CS8600, CS8601, CS8602, CS8618, CS8625
 
 using System;
+using System.Buffers.Binary;
 using System.Buffers.Text;
 using System.Collections.Generic;
 using System.Numerics;
@@ -21,381 +22,401 @@ public partial struct AllTypes
 {
     public readonly void ToJSON(ref RentedBuffer buf)
     {
-        buf.Append((byte)'{');
-        bool _first = true;
+        // Capacity is reserved before writing, and the writes skip the per-write capacity checks (AppendNoCheck).
+        // _scalarMax bounds what all fixed-size scalar fields can write (",\"key\":" + at most 20/22/64/4 value bytes
+        // each) plus "{}". Every variable-length field reserves its own room and then re-reserves _scalarMax, so between
+        // two fields the remaining room always covers the scalar fields not yet written and the closing '}'.
+        const int _scalarMax = 601;
+        buf.Extend(_scalarMax);
+        // Every field starts with ','; the first one is replaced with '{' at the end.
+        int _start = buf.Length;
         if (Scores != null && Scores.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyScores); buf.Append("\":{"u8);
-            bool _mfirstScores = true;
+            buf.Extend(10);
+            buf.AppendNoCheck(",\"Scores\":"u8);
+            int _msScores = buf.Length;
             foreach (var _kvScores in Scores)
             {
                 if (_kvScores.Key == null) continue;
-                if (!_mfirstScores) buf.Append((byte)','); _mfirstScores = false;
-                buf.Append((byte)'"');
+                buf.Extend(2);
+                buf.AppendNoCheck(",\""u8);
                 buf.AppendAsJsonEscapedString(_kvScores.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                buf.Append((long)_kvScores.Value);
+                buf.Extend(22); // "\":" + value
+                buf.AppendNoCheck("\":"u8); buf.AppendNoCheck((long)_kvScores.Value);
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msScores) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msScores] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (M1 != null && M1.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyM1); buf.Append("\":{"u8);
-            bool _mfirstM1 = true;
+            buf.Extend(6);
+            buf.AppendNoCheck(",\"m1\":"u8);
+            int _msM1 = buf.Length;
             foreach (var _kvM1 in M1)
             {
-                if (!_mfirstM1) buf.Append((byte)','); _mfirstM1 = false;
-                buf.Append((byte)'"');
-                buf.Append((long)_kvM1.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                buf.Append((long)_kvM1.Value);
+                buf.Extend(44); // key + "\":" + value
+                buf.AppendNoCheck(",\""u8); buf.AppendNoCheck((long)_kvM1.Key);
+                buf.AppendNoCheck("\":"u8); buf.AppendNoCheck((long)_kvM1.Value);
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msM1) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msM1] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (M2 != null && M2.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyM2); buf.Append("\":{"u8);
-            bool _mfirstM2 = true;
+            buf.Extend(6);
+            buf.AppendNoCheck(",\"m2\":"u8);
+            int _msM2 = buf.Length;
             foreach (var _kvM2 in M2)
             {
-                if (!_mfirstM2) buf.Append((byte)','); _mfirstM2 = false;
-                buf.Append((byte)'"');
-                buf.Append((long)_kvM2.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                buf.Append((long)_kvM2.Value);
+                buf.Extend(44); // key + "\":" + value
+                buf.AppendNoCheck(",\""u8); buf.AppendNoCheck((long)_kvM2.Key);
+                buf.AppendNoCheck("\":"u8); buf.AppendNoCheck((long)_kvM2.Value);
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msM2) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msM2] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (M3 != null && M3.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyM3); buf.Append("\":{"u8);
-            bool _mfirstM3 = true;
+            buf.Extend(6);
+            buf.AppendNoCheck(",\"m3\":"u8);
+            int _msM3 = buf.Length;
             foreach (var _kvM3 in M3)
             {
-                if (!_mfirstM3) buf.Append((byte)','); _mfirstM3 = false;
-                buf.Append((byte)'"');
-                buf.Append((long)_kvM3.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                buf.Append((long)_kvM3.Value);
+                buf.Extend(44); // key + "\":" + value
+                buf.AppendNoCheck(",\""u8); buf.AppendNoCheck((long)_kvM3.Key);
+                buf.AppendNoCheck("\":"u8); buf.AppendNoCheck((long)_kvM3.Value);
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msM3) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msM3] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (M4 != null && M4.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyM4); buf.Append("\":{"u8);
-            bool _mfirstM4 = true;
+            buf.Extend(6);
+            buf.AppendNoCheck(",\"m4\":"u8);
+            int _msM4 = buf.Length;
             foreach (var _kvM4 in M4)
             {
-                if (!_mfirstM4) buf.Append((byte)','); _mfirstM4 = false;
-                buf.Append((byte)'"');
-                buf.Append((long)_kvM4.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                buf.Append((long)_kvM4.Value);
+                buf.Extend(44); // key + "\":" + value
+                buf.AppendNoCheck(",\""u8); buf.AppendNoCheck((long)_kvM4.Key);
+                buf.AppendNoCheck("\":"u8); buf.AppendNoCheck((long)_kvM4.Value);
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msM4) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msM4] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (M5 != null && M5.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyM5); buf.Append("\":{"u8);
-            bool _mfirstM5 = true;
+            buf.Extend(6);
+            buf.AppendNoCheck(",\"m5\":"u8);
+            int _msM5 = buf.Length;
             foreach (var _kvM5 in M5)
             {
-                if (!_mfirstM5) buf.Append((byte)','); _mfirstM5 = false;
-                buf.Append((byte)'"');
-                buf.Append((long)_kvM5.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                buf.Append((long)_kvM5.Value);
+                buf.Extend(44); // key + "\":" + value
+                buf.AppendNoCheck(",\""u8); buf.AppendNoCheck((long)_kvM5.Key);
+                buf.AppendNoCheck("\":"u8); buf.AppendNoCheck((long)_kvM5.Value);
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msM5) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msM5] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (M6 != null && M6.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyM6); buf.Append("\":{"u8);
-            bool _mfirstM6 = true;
+            buf.Extend(6);
+            buf.AppendNoCheck(",\"m6\":"u8);
+            int _msM6 = buf.Length;
             foreach (var _kvM6 in M6)
             {
-                if (!_mfirstM6) buf.Append((byte)','); _mfirstM6 = false;
-                buf.Append((byte)'"');
-                buf.Append((long)_kvM6.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                buf.Append((long)_kvM6.Value);
+                buf.Extend(44); // key + "\":" + value
+                buf.AppendNoCheck(",\""u8); buf.AppendNoCheck((long)_kvM6.Key);
+                buf.AppendNoCheck("\":"u8); buf.AppendNoCheck((long)_kvM6.Value);
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msM6) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msM6] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (M7 != null && M7.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyM7); buf.Append("\":{"u8);
-            bool _mfirstM7 = true;
+            buf.Extend(6);
+            buf.AppendNoCheck(",\"m7\":"u8);
+            int _msM7 = buf.Length;
             foreach (var _kvM7 in M7)
             {
-                if (!_mfirstM7) buf.Append((byte)','); _mfirstM7 = false;
-                buf.Append((byte)'"');
-                buf.Append((long)_kvM7.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                buf.Append((long)_kvM7.Value);
+                buf.Extend(44); // key + "\":" + value
+                buf.AppendNoCheck(",\""u8); buf.AppendNoCheck((long)_kvM7.Key);
+                buf.AppendNoCheck("\":"u8); buf.AppendNoCheck((long)_kvM7.Value);
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msM7) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msM7] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (M8 != null && M8.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyM8); buf.Append("\":{"u8);
-            bool _mfirstM8 = true;
+            buf.Extend(6);
+            buf.AppendNoCheck(",\"m8\":"u8);
+            int _msM8 = buf.Length;
             foreach (var _kvM8 in M8)
             {
-                if (!_mfirstM8) buf.Append((byte)','); _mfirstM8 = false;
-                buf.Append((byte)'"');
-                buf.Append((long)_kvM8.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                buf.Append((long)_kvM8.Value);
+                buf.Extend(44); // key + "\":" + value
+                buf.AppendNoCheck(",\""u8); buf.AppendNoCheck((long)_kvM8.Key);
+                buf.AppendNoCheck("\":"u8); buf.AppendNoCheck((long)_kvM8.Value);
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msM8) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msM8] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (M9 != null && M9.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyM9); buf.Append("\":{"u8);
-            bool _mfirstM9 = true;
+            buf.Extend(6);
+            buf.AppendNoCheck(",\"m9\":"u8);
+            int _msM9 = buf.Length;
             foreach (var _kvM9 in M9)
             {
-                if (!_mfirstM9) buf.Append((byte)','); _mfirstM9 = false;
-                buf.Append((byte)'"');
-                buf.Append((long)_kvM9.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                buf.Append((long)_kvM9.Value);
+                buf.Extend(44); // key + "\":" + value
+                buf.AppendNoCheck(",\""u8); buf.AppendNoCheck((long)_kvM9.Key);
+                buf.AppendNoCheck("\":"u8); buf.AppendNoCheck((long)_kvM9.Value);
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msM9) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msM9] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (M10 != null && M10.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyM10); buf.Append("\":{"u8);
-            bool _mfirstM10 = true;
+            buf.Extend(7);
+            buf.AppendNoCheck(",\"m10\":"u8);
+            int _msM10 = buf.Length;
             foreach (var _kvM10 in M10)
             {
-                if (!_mfirstM10) buf.Append((byte)','); _mfirstM10 = false;
-                buf.Append((byte)'"');
-                buf.Append((long)_kvM10.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                buf.Append((long)_kvM10.Value);
+                buf.Extend(44); // key + "\":" + value
+                buf.AppendNoCheck(",\""u8); buf.AppendNoCheck((long)_kvM10.Key);
+                buf.AppendNoCheck("\":"u8); buf.AppendNoCheck((long)_kvM10.Value);
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msM10) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msM10] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (Values != null && Values.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyValues); buf.Append("\":{"u8);
-            bool _mfirstValues = true;
+            buf.Extend(10);
+            buf.AppendNoCheck(",\"values\":"u8);
+            int _msValues = buf.Length;
             foreach (var _kvValues in Values)
             {
                 if (_kvValues.Key == null) continue;
-                if (!_mfirstValues) buf.Append((byte)','); _mfirstValues = false;
-                buf.Append((byte)'"');
+                buf.Extend(2);
+                buf.AppendNoCheck(",\""u8);
                 buf.AppendAsJsonEscapedString(_kvValues.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                if (_kvValues.Value == null) buf.Append("null"u8); else _kvValues.Value.Value.ToJSON(ref buf);
+                buf.Extend(6); // "\":null"
+                if (_kvValues.Value == null) buf.AppendNoCheck("\":null"u8);
+                else { buf.AppendNoCheck("\":"u8); _kvValues.Value.Value.ToJSON(ref buf); }
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msValues) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msValues] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (Children != null && Children.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyChildren); buf.Append("\":{"u8);
-            bool _mfirstChildren = true;
+            buf.Extend(12);
+            buf.AppendNoCheck(",\"children\":"u8);
+            int _msChildren = buf.Length;
             foreach (var _kvChildren in Children)
             {
-                if (!_mfirstChildren) buf.Append((byte)','); _mfirstChildren = false;
-                buf.Append((byte)'"');
-                buf.Append((long)_kvChildren.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                if (_kvChildren.Value == null) buf.Append("null"u8); else _kvChildren.Value.Value.ToJSON(ref buf);
+                buf.Extend(28); // key + "\":null"
+                buf.AppendNoCheck(",\""u8); buf.AppendNoCheck((long)_kvChildren.Key);
+                if (_kvChildren.Value == null) buf.AppendNoCheck("\":null"u8);
+                else { buf.AppendNoCheck("\":"u8); _kvChildren.Value.Value.ToJSON(ref buf); }
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msChildren) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msChildren] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (M13 != null && M13.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyM13); buf.Append("\":{"u8);
-            bool _mfirstM13 = true;
+            buf.Extend(7);
+            buf.AppendNoCheck(",\"m13\":"u8);
+            int _msM13 = buf.Length;
             foreach (var _kvM13 in M13)
             {
                 if (_kvM13.Key == null) continue;
-                if (!_mfirstM13) buf.Append((byte)','); _mfirstM13 = false;
-                buf.Append((byte)'"');
+                buf.Extend(2);
+                buf.AppendNoCheck(",\""u8);
                 buf.AppendAsJsonEscapedString(_kvM13.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                if (_kvM13.Value == null) buf.Append("null"u8); else { buf.Append((byte)'"'); buf.Append(Convert.ToBase64String(_kvM13.Value)); buf.Append((byte)'"'); }
+                int _b64M13 = _kvM13.Value == null ? 0 : Base64.GetMaxEncodedToUtf8Length(_kvM13.Value.Length);
+                buf.Extend(6 + _b64M13); // "\":\"" + base64 + '"' (or "\":null")
+                if (_kvM13.Value == null) buf.AppendNoCheck("\":null"u8);
+                else
+                {
+                    buf.AppendNoCheck("\":\""u8);
+                    Base64.EncodeToUtf8(_kvM13.Value, buf.Data.AsSpan(buf.Length), out _, out int _wM13);
+                    buf.Length += _wM13;
+                    buf.AppendNoCheck((byte)'"');
+                }
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msM13) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msM13] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (M14 != null && M14.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyM14); buf.Append("\":{"u8);
-            bool _mfirstM14 = true;
+            buf.Extend(7);
+            buf.AppendNoCheck(",\"m14\":"u8);
+            int _msM14 = buf.Length;
             foreach (var _kvM14 in M14)
             {
                 if (_kvM14.Key == null) continue;
-                if (!_mfirstM14) buf.Append((byte)','); _mfirstM14 = false;
-                buf.Append((byte)'"');
+                buf.Extend(2);
+                buf.AppendNoCheck(",\""u8);
                 buf.AppendAsJsonEscapedString(_kvM14.Key);
-                buf.Append((byte)'"'); buf.Append((byte)':');
-                buf.Append((long)_kvM14.Value);
+                buf.Extend(22); // "\":" + value
+                buf.AppendNoCheck("\":"u8); buf.AppendNoCheck((long)_kvM14.Value);
             }
-            buf.Append((byte)'}');
+            buf.Extend(_scalarMax + 2);
+            if (buf.Length == _msM14) buf.AppendNoCheck("{}"u8);
+            else { buf.Data[_msM14] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
         }
         if (!string.IsNullOrEmpty(StringValue))
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyStringValue); buf.Append("\":\""u8);
+            buf.Extend(16);
+            buf.AppendNoCheck(",\"StringValue\":\""u8);
             buf.AppendAsJsonEscapedString(StringValue);
-            buf.Append((byte)'"');
+            buf.Extend(_scalarMax + 1);
+            buf.AppendNoCheck((byte)'"');
         }
         if (BytesValue != null && BytesValue.Length > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyBytesValue); buf.Append("\":\""u8);
-            buf.Append(Convert.ToBase64String(BytesValue));
-            buf.Append((byte)'"');
+            buf.Extend(_scalarMax + 16 + Base64.GetMaxEncodedToUtf8Length(BytesValue.Length));
+            buf.AppendNoCheck(",\"BytesValue\":\""u8);
+            Base64.EncodeToUtf8(BytesValue, buf.Data.AsSpan(buf.Length), out _, out int _wBytesValue);
+            buf.Length += _wBytesValue;
+            buf.AppendNoCheck((byte)'"');
         }
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyChild); buf.Append("\":"u8);
+            buf.Extend(9);
+            buf.AppendNoCheck(",\"Child\":"u8);
             Child.ToJSON(ref buf);
+            buf.Extend(_scalarMax);
         }
         if (Numbers != null && Numbers.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyNumbers); buf.Append("\":["u8);
+            buf.Extend(12);
+            buf.AppendNoCheck(",\"Numbers\":["u8);
             for (int _iNumbers = 0; _iNumbers < Numbers.Count; _iNumbers++)
             {
-                if (_iNumbers > 0) buf.Append((byte)',');
                 var _reNumbers = Numbers[_iNumbers];
-                buf.Append((long)_reNumbers);
+                buf.Extend(21); // ',' + value
+                if (_iNumbers > 0) buf.AppendNoCheck((byte)',');
+                buf.AppendNoCheck((long)_reNumbers);
             }
-            buf.Append((byte)']');
+            buf.Extend(_scalarMax + 1);
+            buf.AppendNoCheck((byte)']');
         }
         if (Tags != null && Tags.Count > 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyTags); buf.Append("\":["u8);
+            buf.Extend(9);
+            buf.AppendNoCheck(",\"Tags\":["u8);
             for (int _iTags = 0; _iTags < Tags.Count; _iTags++)
             {
-                if (_iTags > 0) buf.Append((byte)',');
                 var _reTags = Tags[_iTags];
-                buf.Append((byte)'"'); buf.AppendAsJsonEscapedString(_reTags); buf.Append((byte)'"');
+                buf.Extend(2);
+                if (_iTags > 0) buf.AppendNoCheck((byte)',');
+                buf.AppendNoCheck((byte)'"');
+                buf.AppendAsJsonEscapedString(_reTags);
+                buf.Append((byte)'"');
             }
-            buf.Append((byte)']');
+            buf.Extend(_scalarMax + 1);
+            buf.AppendNoCheck((byte)']');
         }
         if (Next != null)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyNext); buf.Append("\":"u8);
+            buf.Extend(8);
+            buf.AppendNoCheck(",\"next\":"u8);
             Next.Value.ToJSON(ref buf);
+            buf.Extend(_scalarMax);
         }
         if (DoubleValue != 0.0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyDoubleValue); buf.Append("\":"u8);
-            buf.Append(DoubleValue);
+            buf.AppendNoCheck(",\"DoubleValue\":"u8);
+            buf.AppendNoCheck(DoubleValue);
         }
         if (Int64Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyInt64Value); buf.Append("\":\""u8);
-            buf.Append(Int64Value);
-            buf.Append((byte)'"');
+            buf.AppendNoCheck(",\"Int64Value\":\""u8);
+            buf.AppendNoCheck(Int64Value);
+            buf.AppendNoCheck((byte)'"');
         }
         if (Uint64Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyUint64Value); buf.Append("\":\""u8);
-            buf.Append(Uint64Value);
-            buf.Append((byte)'"');
+            buf.AppendNoCheck(",\"Uint64Value\":\""u8);
+            buf.AppendNoCheck(Uint64Value);
+            buf.AppendNoCheck((byte)'"');
         }
         if (Sint64Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeySint64Value); buf.Append("\":\""u8);
-            buf.Append(Sint64Value);
-            buf.Append((byte)'"');
+            buf.AppendNoCheck(",\"Sint64Value\":\""u8);
+            buf.AppendNoCheck(Sint64Value);
+            buf.AppendNoCheck((byte)'"');
         }
         if (Fixed64Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyFixed64Value); buf.Append("\":\""u8);
-            buf.Append((long)Fixed64Value);
-            buf.Append((byte)'"');
+            buf.AppendNoCheck(",\"Fixed64Value\":\""u8);
+            buf.AppendNoCheck((long)Fixed64Value);
+            buf.AppendNoCheck((byte)'"');
         }
         if (Sfixed64Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeySfixed64Value); buf.Append("\":\""u8);
-            buf.Append((long)Sfixed64Value);
-            buf.Append((byte)'"');
+            buf.AppendNoCheck(",\"Sfixed64Value\":\""u8);
+            buf.AppendNoCheck((long)Sfixed64Value);
+            buf.AppendNoCheck((byte)'"');
         }
         if (FloatValue != 0.0f)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyFloatValue); buf.Append("\":"u8);
-            buf.Append((double)FloatValue);
+            buf.AppendNoCheck(",\"FloatValue\":"u8);
+            buf.AppendNoCheck((double)FloatValue);
         }
         if (Int32Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyInt32Value); buf.Append("\":"u8);
-            buf.Append((long)Int32Value);
+            buf.AppendNoCheck(",\"Int32Value\":"u8);
+            buf.AppendNoCheck((long)Int32Value);
         }
         if (Uint32Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyUint32Value); buf.Append("\":"u8);
-            buf.Append((long)Uint32Value);
+            buf.AppendNoCheck(",\"Uint32Value\":"u8);
+            buf.AppendNoCheck((long)Uint32Value);
         }
         if (Sint32Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeySint32Value); buf.Append("\":"u8);
-            buf.Append((long)Sint32Value);
+            buf.AppendNoCheck(",\"Sint32Value\":"u8);
+            buf.AppendNoCheck((long)Sint32Value);
         }
         if (Fixed32Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyFixed32Value); buf.Append("\":"u8);
-            buf.Append((long)Fixed32Value);
+            buf.AppendNoCheck(",\"Fixed32Value\":"u8);
+            buf.AppendNoCheck((long)Fixed32Value);
         }
         if (Sfixed32Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeySfixed32Value); buf.Append("\":"u8);
-            buf.Append((long)Sfixed32Value);
+            buf.AppendNoCheck(",\"Sfixed32Value\":"u8);
+            buf.AppendNoCheck((long)Sfixed32Value);
         }
         if ((int)Status != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyStatus); buf.Append("\":"u8);
-            buf.Append((long)(int)Status);
+            buf.AppendNoCheck(",\"Status\":"u8);
+            buf.AppendNoCheck((long)(int)Status);
         }
         if (BigTag != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyBigTag); buf.Append("\":"u8);
-            buf.Append((long)BigTag);
+            buf.AppendNoCheck(",\"big_tag\":"u8);
+            buf.AppendNoCheck((long)BigTag);
         }
         if (BoolValue)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(AllTypesTags.JsonKeyBoolValue); buf.Append("\":true"u8);
+            buf.AppendNoCheck(",\"BoolValue\":true"u8);
         }
-        buf.Append((byte)'}');
+        if (buf.Length == _start) buf.AppendNoCheck("{}"u8);
+        else { buf.Data[_start] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
     }
 }
 

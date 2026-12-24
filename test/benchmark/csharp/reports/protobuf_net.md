@@ -28,10 +28,10 @@ MB/s 按 canonical payload 计算；ns/op 为 BenchmarkDotNet 中位数；B/op �
 | AllTypes JSON decode | 128,234 | — | — | — | — | — | — | 不支持 |
 | ValueTypes JSON encode | 232 | — | — | — | — | — | — | 不支持 |
 | ValueTypes JSON decode | 232 | — | — | — | — | — | — | 不支持 |
-| AllTypes Protobuf encode | 80,839 | 707.00 | 8,746 | 114,341 | 1,720 | 0.000 | 0.000 | 0.76× |
-| AllTypes Protobuf decode | 80,839 | 426.27 | 5,273 | 189,642 | 523,816 | 61.756 | 23.065 | 0.44× |
-| ValueTypes Protobuf encode | 59 | 642.95 | 10,897,405 | 91.8 | 0 | 0.000 | 0.000 | 0.29× |
-| ValueTypes Protobuf decode | 59 | 501.44 | 8,498,999 | 117.7 | 104 | 0.012 | 0.000 | 0.17× |
+| AllTypes Protobuf encode | 80,839 | 720.91 | 8,918 | 112,135 | 1,731 | 0.000 | 0.000 | 0.35× |
+| AllTypes Protobuf decode | 80,839 | 431.03 | 5,332 | 187,551 | 523,816 | 62.500 | 23.438 | 0.43× |
+| ValueTypes Protobuf encode | 59 | 651.94 | 11,049,841 | 90.5 | 0 | 0.000 | 0.000 | 0.07× |
+| ValueTypes Protobuf decode | 59 | 505.19 | 8,562,599 | 116.8 | 104 | 0.012 | 0.000 | 0.16× |
 
 ## 编码输出大小
 
@@ -46,13 +46,13 @@ MB/s 按 canonical payload 计算；ns/op 为 BenchmarkDotNet 中位数；B/op �
 
 | 方法 | MB/s | ops/sec | ns/op | B/op | Gen0/1k op | Gen1/1k op |
 |---|---:|---:|---:|---:|---:|---:|
-| `AllTypes_ProtobufEncodeBufferWriter` | 355.98 | 4,404 | 227,090 | 31,320 | 3.587 | 0.000 |
+| `AllTypes_ProtobufEncodeBufferWriter` | 357.58 | 4,423 | 226,074 | 31,320 | 3.670 | 0.000 |
 
 `AllTypes_ProtobufEncodeBufferWriter`：`Serializer.Serialize(IBufferWriter<byte>, T)`（复用 `ArrayBufferWriter`），AllTypes 上约慢 2 倍；ValueTypes（无子消息）上反而略快（约 83 ns vs 92 ns，见首轮运行），主指标统一使用 Stream API。
 
 ## 性能分析
 
-使用 Stream API 时 AllTypes 编码 707 MB/s，是 protobuf 库中的第 2；但 `IBufferWriter` API 慢一倍（230 µs），因为 buffer-writer 模式不能回填长度前缀，每个子消息都要先测量一遍。小消息上固定开销高：ValueTypes 编码 92 ns、解码 118 ns，只有 BaoHuLu 的 29% / 17%。AllTypes 解码 427 MB/s，与 Google.Protobuf 接近。
+使用 Stream API 时 AllTypes 编码 721 MB/s，是 protobuf 库中的第 2（BaoHuLu 是它的 2.87×）；但 `IBufferWriter` API 慢一倍（226 µs），因为 buffer-writer 模式不能回填长度前缀，每个子消息都要先测量一遍。小消息上固定开销高：ValueTypes 编码 91 ns、解码 117 ns，只有 BaoHuLu 的 7% / 16%。AllTypes 解码 431 MB/s，与 Google.Protobuf 接近。
 
 ## 与 BaoHuLu 的比较
 

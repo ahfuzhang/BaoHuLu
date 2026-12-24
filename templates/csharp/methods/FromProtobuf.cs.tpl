@@ -6,7 +6,7 @@
      超长会抛异常；2^32+5 这样的长度会被截断成 5，静默按错误的边界解析。
   2. 未知 LEN 字段自己校验长度后跳过：QiWa.Common 0.2.5 之前版本的 ProtobufUtils.SkipField 内部用 (int)len
      计算跳过字节数，构造的长度可以让结果为负数，_pos 回退到 tag 之前，7 个字节就能让解码死循环。
-     QiWa.Common 0.2.5 已修复，但生成的 csproj 引用 QiWa.Common Version="*"，离线或使用本地缓存时可能解析到旧版本，所以保留这里的校验。
+     QiWa.Common 0.2.5 已修复（生成的 csproj 优先引用本地 QiWa.Common 源码，找不到时用 NuGet 0.2.6），但调用方可能自行降级或覆盖版本，所以保留这里的校验。
   3. 嵌套深度：入口检查一次 depth，超过 pbMaxDepth 返回错误；并用 TryEnsureSufficientExecutionStack 兜底剩余栈空间。
      StackOverflowException 无法 catch，会直接结束进程。
   4. wire type：每个字段先检查 wire type；map entry 按“字段号 + wire type”匹配；超过 uint32 的 tag 直接拒绝，

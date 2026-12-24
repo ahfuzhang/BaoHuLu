@@ -38,6 +38,12 @@
      they lie far above the reserved 19000-19999 range. */ -}}
 {{define "fn/safeUnknownFieldNum"}}{{- $fields := index .Args 0 -}}{{- $number := 0 -}}{{- $used := dict -}}{{- range $fields -}}{{- if gt .Number $number -}}{{- $number = .Number -}}{{- end -}}{{- set $used (printf "%d" .Number) true -}}{{- end -}}{{- $result := add $number 100 -}}{{- if gt $result 536870911 -}}{{- $result = 0 -}}{{- range $index, $field := $fields -}}{{- $candidate := sub $number (add $index 1) -}}{{- if and (eq $result 0) (not (has $used (printf "%d" $candidate))) -}}{{- $result = $candidate -}}{{- end -}}{{- end -}}{{- end -}}{{return $result}}{{end}}
 {{define "fn/tagSize"}}{{return (len (tagBytes (index .Args 0) (index .Args 1)))}}{{end}}
+{{- /* csPutTag：把 (字段号, wire type) 编码后的 tag 作为常量字节逐个写入，例如 buf.AppendNoCheck((byte)0x0A);
+     调用前必须已经用 buf.Extend 预留了空间（ToProtobuf.cs.tpl 中使用）。 */}}
+{{define "fn/csPutTag"}}{{range $index, $value := tagBytes (index .Args 0) (index .Args 1)}}{{if $index}} {{end}}buf.AppendNoCheck((byte){{printf "0x%02X" $value}});{{end}}{{end}}
+{{- /* csSpanTag：同上，但写入 ToProtobuf 的局部游标（Span<byte> _s + int _p），例如 _s[_p++] = 0x0A;
+     写入位置保存在局部变量中，JIT 可以把它放在寄存器里，不必每写一个字节就读写一次 RentedBuffer.Length。 */}}
+{{define "fn/csSpanTag"}}{{range $index, $value := tagBytes (index .Args 0) (index .Args 1)}}{{if $index}} {{end}}_s[_p++] = {{printf "0x%02X" $value}};{{end}}{{end}}
 {{define "fn/csTagByteArray"}}new byte[] { {{range $index, $value := tagBytes (index .Args 0) (index .Args 1)}}{{if $index}}, {{end}}{{printf "0x%02X" $value}}{{end}} }{{end}}
 {{define "fn/benchCsMapFill"}}{{- $field := index .Args 0 -}}
 {{- if eq $field.MapKeyCS "bool" -}}{{- $fixed := benchCsFixedMapValLit $field -}}{{printf "dict[true] = %s; dict[false] = %s;" $fixed $fixed}}

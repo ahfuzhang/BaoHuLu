@@ -24,10 +24,10 @@ MB/s 按 canonical payload 计算；ns/op 为 BenchmarkDotNet 中位数；B/op �
 
 | 维度 | payload | MB/s | ops/sec | ns/op | B/op | Gen0/1k op | Gen1/1k op | 相对 BaoHuLu |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| AllTypes JSON encode | 128,234 | 413.25 | 3,223 | 310,309 | 293,712 | 34.868 | 0.000 | 0.42× |
-| AllTypes JSON decode | 128,234 | 235.25 | 1,835 | 545,098 | 835,670 | 98.039 | 32.680 | 0.43× |
-| ValueTypes JSON encode | 232 | 571.93 | 2,465,236 | 405.6 | 824 | 0.097 | 0.000 | 0.43× |
-| ValueTypes JSON decode | 232 | 223.79 | 964,607 | 1,037 | 6,120 | 0.728 | 0.008 | 0.28× |
+| AllTypes JSON encode | 128,234 | 419.67 | 3,273 | 305,556 | 293,712 | 34.188 | 0.000 | 0.32× |
+| AllTypes JSON decode | 128,234 | 234.16 | 1,826 | 547,630 | 835,670 | 98.253 | 32.751 | 0.43× |
+| ValueTypes JSON encode | 232 | 579.92 | 2,499,643 | 400.1 | 824 | 0.097 | 0.000 | 0.20× |
+| ValueTypes JSON decode | 232 | 220.18 | 949,031 | 1,054 | 6,120 | 0.731 | 0.008 | 0.27× |
 | AllTypes Protobuf encode | 80,839 | — | — | — | — | — | — | 不支持 |
 | AllTypes Protobuf decode | 80,839 | — | — | — | — | — | — | 不支持 |
 | ValueTypes Protobuf encode | 59 | — | — | — | — | — | — | 不支持 |
@@ -46,13 +46,13 @@ MB/s 按 canonical payload 计算；ns/op 为 BenchmarkDotNet 中位数；B/op �
 
 | 方法 | MB/s | ops/sec | ns/op | B/op | Gen0/1k op | Gen1/1k op |
 |---|---:|---:|---:|---:|---:|---:|
-| `AllTypes_JSONEncodeToString` | 387.18 | 3,019 | 331,200 | 824,542 | 75.697 | 75.697 |
+| `AllTypes_JSONEncodeToString` | 367.31 | 2,864 | 349,121 | 824,543 | 76.602 | 76.602 |
 
 `AllTypes_JSONEncodeToString`：`JsonConvert.SerializeObject`（输出 UTF-16 `string`，不含 UTF-8 转码）。
 
 ## 性能分析
 
-UTF-16 `TextWriter`/`TextReader` + 反射 contract，读取时基础类型经 `object` 装箱，map 的整数 key 要和字符串互转。AllTypes 编码 413 MB/s / 294 KB 分配，解码 235 MB/s / 836 KB 分配，约为 BaoHuLu 的 40%–45%。附录中直接输出 `string` 的 `JsonConvert.SerializeObject` 也没有更快（331 µs，分配 825 KB）。
+UTF-16 `TextWriter`/`TextReader` + 反射 contract，读取时基础类型经 `object` 装箱，map 的整数 key 要和字符串互转。AllTypes 编码 420 MB/s / 294 KB 分配，解码 234 MB/s / 836 KB 分配，约为 BaoHuLu 的 32%–43%。附录中直接输出 `string` 的 `JsonConvert.SerializeObject` 也没有更快（349 µs，分配 825 KB）。
 
 ## 与 BaoHuLu 的比较
 

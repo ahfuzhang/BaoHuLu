@@ -5,6 +5,7 @@
 #pragma warning disable CS8600, CS8601, CS8602, CS8618, CS8625
 
 using System;
+using System.Buffers.Binary;
 using System.Buffers.Text;
 using System.Collections.Generic;
 using System.Numerics;
@@ -21,97 +22,90 @@ public partial struct ValueTypes
 {
     public readonly void ToJSON(ref RentedBuffer buf)
     {
-        buf.Append((byte)'{');
-        bool _first = true;
+        // Capacity is reserved before writing, and the writes skip the per-write capacity checks (AppendNoCheck).
+        // _scalarMax bounds what all fixed-size scalar fields can write (",\"key\":" + at most 20/22/64/4 value bytes
+        // each) plus "{}". Every variable-length field reserves its own room and then re-reserves _scalarMax, so between
+        // two fields the remaining room always covers the scalar fields not yet written and the closing '}'.
+        const int _scalarMax = 570;
+        buf.Extend(_scalarMax);
+        // Every field starts with ','; the first one is replaced with '{' at the end.
+        int _start = buf.Length;
         if (DoubleValue != 0.0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ValueTypesTags.JsonKeyDoubleValue); buf.Append("\":"u8);
-            buf.Append(DoubleValue);
+            buf.AppendNoCheck(",\"DoubleValue\":"u8);
+            buf.AppendNoCheck(DoubleValue);
         }
         if (Int64Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ValueTypesTags.JsonKeyInt64Value); buf.Append("\":\""u8);
-            buf.Append(Int64Value);
-            buf.Append((byte)'"');
+            buf.AppendNoCheck(",\"Int64Value\":\""u8);
+            buf.AppendNoCheck(Int64Value);
+            buf.AppendNoCheck((byte)'"');
         }
         if (Uint64Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ValueTypesTags.JsonKeyUint64Value); buf.Append("\":\""u8);
-            buf.Append(Uint64Value);
-            buf.Append((byte)'"');
+            buf.AppendNoCheck(",\"Uint64Value\":\""u8);
+            buf.AppendNoCheck(Uint64Value);
+            buf.AppendNoCheck((byte)'"');
         }
         if (Sint64Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ValueTypesTags.JsonKeySint64Value); buf.Append("\":\""u8);
-            buf.Append(Sint64Value);
-            buf.Append((byte)'"');
+            buf.AppendNoCheck(",\"Sint64Value\":\""u8);
+            buf.AppendNoCheck(Sint64Value);
+            buf.AppendNoCheck((byte)'"');
         }
         if (Fixed64Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ValueTypesTags.JsonKeyFixed64Value); buf.Append("\":\""u8);
-            buf.Append((long)Fixed64Value);
-            buf.Append((byte)'"');
+            buf.AppendNoCheck(",\"Fixed64Value\":\""u8);
+            buf.AppendNoCheck((long)Fixed64Value);
+            buf.AppendNoCheck((byte)'"');
         }
         if (Sfixed64Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ValueTypesTags.JsonKeySfixed64Value); buf.Append("\":\""u8);
-            buf.Append((long)Sfixed64Value);
-            buf.Append((byte)'"');
+            buf.AppendNoCheck(",\"Sfixed64Value\":\""u8);
+            buf.AppendNoCheck((long)Sfixed64Value);
+            buf.AppendNoCheck((byte)'"');
         }
         if (FloatValue != 0.0f)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ValueTypesTags.JsonKeyFloatValue); buf.Append("\":"u8);
-            buf.Append((double)FloatValue);
+            buf.AppendNoCheck(",\"FloatValue\":"u8);
+            buf.AppendNoCheck((double)FloatValue);
         }
         if (Int32Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ValueTypesTags.JsonKeyInt32Value); buf.Append("\":"u8);
-            buf.Append((long)Int32Value);
+            buf.AppendNoCheck(",\"Int32Value\":"u8);
+            buf.AppendNoCheck((long)Int32Value);
         }
         if (Uint32Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ValueTypesTags.JsonKeyUint32Value); buf.Append("\":"u8);
-            buf.Append((long)Uint32Value);
+            buf.AppendNoCheck(",\"Uint32Value\":"u8);
+            buf.AppendNoCheck((long)Uint32Value);
         }
         if (Sint32Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ValueTypesTags.JsonKeySint32Value); buf.Append("\":"u8);
-            buf.Append((long)Sint32Value);
+            buf.AppendNoCheck(",\"Sint32Value\":"u8);
+            buf.AppendNoCheck((long)Sint32Value);
         }
         if (Fixed32Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ValueTypesTags.JsonKeyFixed32Value); buf.Append("\":"u8);
-            buf.Append((long)Fixed32Value);
+            buf.AppendNoCheck(",\"Fixed32Value\":"u8);
+            buf.AppendNoCheck((long)Fixed32Value);
         }
         if (Sfixed32Value != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ValueTypesTags.JsonKeySfixed32Value); buf.Append("\":"u8);
-            buf.Append((long)Sfixed32Value);
+            buf.AppendNoCheck(",\"Sfixed32Value\":"u8);
+            buf.AppendNoCheck((long)Sfixed32Value);
         }
         if ((int)Status != 0)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ValueTypesTags.JsonKeyStatus); buf.Append("\":"u8);
-            buf.Append((long)(int)Status);
+            buf.AppendNoCheck(",\"Status\":"u8);
+            buf.AppendNoCheck((long)(int)Status);
         }
         if (BoolValue)
         {
-            if (!_first) buf.Append((byte)','); _first = false;
-            buf.Append((byte)'"'); buf.Append(ValueTypesTags.JsonKeyBoolValue); buf.Append("\":true"u8);
+            buf.AppendNoCheck(",\"BoolValue\":true"u8);
         }
-        buf.Append((byte)'}');
+        if (buf.Length == _start) buf.AppendNoCheck("{}"u8);
+        else { buf.Data[_start] = (byte)'{'; buf.AppendNoCheck((byte)'}'); }
     }
 }
 

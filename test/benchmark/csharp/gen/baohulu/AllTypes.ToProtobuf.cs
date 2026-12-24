@@ -5,6 +5,7 @@
 #pragma warning disable CS8600, CS8601, CS8602, CS8618, CS8625
 
 using System;
+using System.Buffers.Binary;
 using System.Buffers.Text;
 using System.Collections.Generic;
 using System.Numerics;
@@ -285,193 +286,262 @@ public partial struct AllTypes
 
     public readonly Error ToProtobuf(ref RentedBuffer buf)
     {
+        // Capacity is reserved before writing, and the writes skip the per-write capacity checks.
+        // _scalarMax bounds what all fixed-size scalar fields can write (tag + at most 10/8/4/1 value bytes each).
+        // Every variable-length field reserves its exact bound plus _scalarMax, so the room kept for the scalar
+        // fields is never used up by it. Nested messages reserve their own room as well.
+        const int _scalarMax = 137;
+        buf.Extend(_scalarMax);
+        // Writes go through a local cursor (Span<byte> _s over the reserved room + int _p) and buf.Length is updated
+        // once per group of writes: the JIT keeps _p in a register instead of loading and storing buf.Length for
+        // every byte. buf.Length is always brought up to date before a nested ToProtobuf(ref buf) call.
         if (Scores != null)
         {
             foreach (var _kvScores in Scores)
             {
                 if (_kvScores.Key == null) continue;
-                WriteTag(ref buf, AllTypesTags.TagScores, WireTypeLenDelim);
                 int _entrySizeScores = 0;
                 int _klenScores = (_kvScores.Key.Length > 0) ? Encoding.UTF8.GetByteCount(_kvScores.Key) : 0;
                 _entrySizeScores += 1 /* TagSize(1, LenDelim=2) */ + ((64 - BitOperations.LeadingZeroCount((ulong)(_klenScores) | 1UL) + 6) / 7 + (_klenScores));
                 _entrySizeScores += 1 /* TagSize(2, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvScores.Value) | 1UL) + 6) / 7;
-                WriteVarint(ref buf, (ulong)_entrySizeScores);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeScores);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0xA2; _s[_p++] = 0x01; // AllTypesTags.TagScores, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeScores);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireTypeLenDelim);
-                WriteString(ref buf, _kvScores.Key ?? string.Empty);
+                _s[_p++] = 0x0A;
+                _p = _PbPutVarint(_s, _p, (ulong)_klenScores);
+                if (_klenScores > 0) _p += Encoding.UTF8.GetBytes(_kvScores.Key, _s.Slice(_p));
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvScores.Value);
+                _s[_p++] = 0x10;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvScores.Value);
+                buf.Length += _p;
             }
         }
         if (M1 != null)
         {
             foreach (var _kvM1 in M1)
             {
-                WriteTag(ref buf, AllTypesTags.TagM1, WireTypeLenDelim);
                 int _entrySizeM1 = 0;
                 _entrySizeM1 += 1 /* TagSize(1, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM1.Key) | 1UL) + 6) / 7;
                 _entrySizeM1 += 1 /* TagSize(2, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM1.Value) | 1UL) + 6) / 7;
-                WriteVarint(ref buf, (ulong)_entrySizeM1);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeM1);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0xC2; _s[_p++] = 0x3E; // AllTypesTags.TagM1, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeM1);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM1.Key);
+                _s[_p++] = 0x08;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM1.Key);
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM1.Value);
+                _s[_p++] = 0x10;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM1.Value);
+                buf.Length += _p;
             }
         }
         if (M2 != null)
         {
             foreach (var _kvM2 in M2)
             {
-                WriteTag(ref buf, AllTypesTags.TagM2, WireTypeLenDelim);
                 int _entrySizeM2 = 0;
                 _entrySizeM2 += 1 /* TagSize(1, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM2.Key) | 1UL) + 6) / 7;
                 _entrySizeM2 += 1 /* TagSize(2, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM2.Value) | 1UL) + 6) / 7;
-                WriteVarint(ref buf, (ulong)_entrySizeM2);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeM2);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0xCA; _s[_p++] = 0x3E; // AllTypesTags.TagM2, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeM2);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM2.Key);
+                _s[_p++] = 0x08;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM2.Key);
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM2.Value);
+                _s[_p++] = 0x10;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM2.Value);
+                buf.Length += _p;
             }
         }
         if (M3 != null)
         {
             foreach (var _kvM3 in M3)
             {
-                WriteTag(ref buf, AllTypesTags.TagM3, WireTypeLenDelim);
                 int _entrySizeM3 = 0;
                 _entrySizeM3 += 1 /* TagSize(1, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM3.Key) | 1UL) + 6) / 7;
                 _entrySizeM3 += 1 /* TagSize(2, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM3.Value) | 1UL) + 6) / 7;
-                WriteVarint(ref buf, (ulong)_entrySizeM3);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeM3);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0xD2; _s[_p++] = 0x3E; // AllTypesTags.TagM3, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeM3);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM3.Key);
+                _s[_p++] = 0x08;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM3.Key);
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM3.Value);
+                _s[_p++] = 0x10;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM3.Value);
+                buf.Length += _p;
             }
         }
         if (M4 != null)
         {
             foreach (var _kvM4 in M4)
             {
-                WriteTag(ref buf, AllTypesTags.TagM4, WireTypeLenDelim);
                 int _entrySizeM4 = 0;
                 _entrySizeM4 += 1 /* TagSize(1, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM4.Key) | 1UL) + 6) / 7;
                 _entrySizeM4 += 1 /* TagSize(2, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM4.Value) | 1UL) + 6) / 7;
-                WriteVarint(ref buf, (ulong)_entrySizeM4);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeM4);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0xDA; _s[_p++] = 0x3E; // AllTypesTags.TagM4, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeM4);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM4.Key);
+                _s[_p++] = 0x08;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM4.Key);
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM4.Value);
+                _s[_p++] = 0x10;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM4.Value);
+                buf.Length += _p;
             }
         }
         if (M5 != null)
         {
             foreach (var _kvM5 in M5)
             {
-                WriteTag(ref buf, AllTypesTags.TagM5, WireTypeLenDelim);
                 int _entrySizeM5 = 0;
                 _entrySizeM5 += 1 /* TagSize(1, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)(ZigZagEncode32(_kvM5.Key)) | 1UL) + 6) / 7;
                 _entrySizeM5 += 1 /* TagSize(2, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM5.Value) | 1UL) + 6) / 7;
-                WriteVarint(ref buf, (ulong)_entrySizeM5);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeM5);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0xE2; _s[_p++] = 0x3E; // AllTypesTags.TagM5, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeM5);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireTypeVarint);
-                WriteVarint(ref buf, ZigZagEncode32(_kvM5.Key));
+                _s[_p++] = 0x08;
+                _p = _PbPutVarint(_s, _p, ZigZagEncode32(_kvM5.Key));
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM5.Value);
+                _s[_p++] = 0x10;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM5.Value);
+                buf.Length += _p;
             }
         }
         if (M6 != null)
         {
             foreach (var _kvM6 in M6)
             {
-                WriteTag(ref buf, AllTypesTags.TagM6, WireTypeLenDelim);
                 int _entrySizeM6 = 0;
                 _entrySizeM6 += 1 /* TagSize(1, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)(ZigZagEncode64(_kvM6.Key)) | 1UL) + 6) / 7;
                 _entrySizeM6 += 1 /* TagSize(2, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM6.Value) | 1UL) + 6) / 7;
-                WriteVarint(ref buf, (ulong)_entrySizeM6);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeM6);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0xEA; _s[_p++] = 0x3E; // AllTypesTags.TagM6, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeM6);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireTypeVarint);
-                WriteVarint(ref buf, ZigZagEncode64(_kvM6.Key));
+                _s[_p++] = 0x08;
+                _p = _PbPutVarint(_s, _p, ZigZagEncode64(_kvM6.Key));
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM6.Value);
+                _s[_p++] = 0x10;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM6.Value);
+                buf.Length += _p;
             }
         }
         if (M7 != null)
         {
             foreach (var _kvM7 in M7)
             {
-                WriteTag(ref buf, AllTypesTags.TagM7, WireTypeLenDelim);
                 int _entrySizeM7 = 0;
                 _entrySizeM7 += 1 /* TagSize(1, 32bit=5) */ + 4;
                 _entrySizeM7 += 1 /* TagSize(2, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM7.Value) | 1UL) + 6) / 7;
-                WriteVarint(ref buf, (ulong)_entrySizeM7);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeM7);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0xF2; _s[_p++] = 0x3E; // AllTypesTags.TagM7, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeM7);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireType32Bit);
-                WriteFixed32(ref buf, _kvM7.Key);
+                _s[_p++] = 0x0D;
+                BinaryPrimitives.WriteUInt32LittleEndian(_s.Slice(_p), _kvM7.Key);
+                _p += 4;
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM7.Value);
+                _s[_p++] = 0x10;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM7.Value);
+                buf.Length += _p;
             }
         }
         if (M8 != null)
         {
             foreach (var _kvM8 in M8)
             {
-                WriteTag(ref buf, AllTypesTags.TagM8, WireTypeLenDelim);
                 int _entrySizeM8 = 0;
                 _entrySizeM8 += 1 /* TagSize(1, 64bit=1) */ + 8;
                 _entrySizeM8 += 1 /* TagSize(2, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM8.Value) | 1UL) + 6) / 7;
-                WriteVarint(ref buf, (ulong)_entrySizeM8);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeM8);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0xFA; _s[_p++] = 0x3E; // AllTypesTags.TagM8, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeM8);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireType64Bit);
-                WriteFixed64(ref buf, _kvM8.Key);
+                _s[_p++] = 0x09;
+                BinaryPrimitives.WriteUInt64LittleEndian(_s.Slice(_p), _kvM8.Key);
+                _p += 8;
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM8.Value);
+                _s[_p++] = 0x10;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM8.Value);
+                buf.Length += _p;
             }
         }
         if (M9 != null)
         {
             foreach (var _kvM9 in M9)
             {
-                WriteTag(ref buf, AllTypesTags.TagM9, WireTypeLenDelim);
                 int _entrySizeM9 = 0;
                 _entrySizeM9 += 1 /* TagSize(1, 32bit=5) */ + 4;
                 _entrySizeM9 += 1 /* TagSize(2, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM9.Value) | 1UL) + 6) / 7;
-                WriteVarint(ref buf, (ulong)_entrySizeM9);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeM9);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0x82; _s[_p++] = 0x3F; // AllTypesTags.TagM9, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeM9);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireType32Bit);
-                WriteFixed32(ref buf, (uint)_kvM9.Key);
+                _s[_p++] = 0x0D;
+                BinaryPrimitives.WriteInt32LittleEndian(_s.Slice(_p), _kvM9.Key);
+                _p += 4;
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM9.Value);
+                _s[_p++] = 0x10;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM9.Value);
+                buf.Length += _p;
             }
         }
         if (M10 != null)
         {
             foreach (var _kvM10 in M10)
             {
-                WriteTag(ref buf, AllTypesTags.TagM10, WireTypeLenDelim);
                 int _entrySizeM10 = 0;
                 _entrySizeM10 += 1 /* TagSize(1, 64bit=1) */ + 8;
                 _entrySizeM10 += 1 /* TagSize(2, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM10.Value) | 1UL) + 6) / 7;
-                WriteVarint(ref buf, (ulong)_entrySizeM10);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeM10);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0x8A; _s[_p++] = 0x3F; // AllTypesTags.TagM10, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeM10);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireType64Bit);
-                WriteFixed64(ref buf, (ulong)_kvM10.Key);
+                _s[_p++] = 0x09;
+                BinaryPrimitives.WriteInt64LittleEndian(_s.Slice(_p), _kvM10.Key);
+                _p += 8;
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM10.Value);
+                _s[_p++] = 0x10;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM10.Value);
+                buf.Length += _p;
             }
         }
         if (Values != null)
@@ -479,19 +549,25 @@ public partial struct AllTypes
             foreach (var _kvValues in Values)
             {
                 if (_kvValues.Key == null) continue;
-                WriteTag(ref buf, AllTypesTags.TagValues, WireTypeLenDelim);
                 int _entrySizeValues = 0;
                 int _klenValues = (_kvValues.Key.Length > 0) ? Encoding.UTF8.GetByteCount(_kvValues.Key) : 0;
                 _entrySizeValues += 1 /* TagSize(1, LenDelim=2) */ + ((64 - BitOperations.LeadingZeroCount((ulong)(_klenValues) | 1UL) + 6) / 7 + (_klenValues));
                 int _valMsgSizeValues = _kvValues.Value != null ? _kvValues.Value.Value.ProtobufSize() : 0;
                 _entrySizeValues += 1 /* TagSize(2, LenDelim=2) */ + ((64 - BitOperations.LeadingZeroCount((ulong)(_valMsgSizeValues) | 1UL) + 6) / 7 + (_valMsgSizeValues));
-                WriteVarint(ref buf, (ulong)_entrySizeValues);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeValues);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0x92; _s[_p++] = 0x3F; // AllTypesTags.TagValues, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeValues);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireTypeLenDelim);
-                WriteString(ref buf, _kvValues.Key ?? string.Empty);
+                _s[_p++] = 0x0A;
+                _p = _PbPutVarint(_s, _p, (ulong)_klenValues);
+                if (_klenValues > 0) _p += Encoding.UTF8.GetBytes(_kvValues.Key, _s.Slice(_p));
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeLenDelim);
-                WriteVarint(ref buf, (ulong)_valMsgSizeValues);
+                _s[_p++] = 0x12;
+                _p = _PbPutVarint(_s, _p, (ulong)_valMsgSizeValues);
+                buf.Length += _p; // before the nested call, which appends through buf
                 if (_valMsgSizeValues > 0)
                 {
                     _kvValues.Value.Value.ToProtobuf(ref buf);
@@ -502,18 +578,23 @@ public partial struct AllTypes
         {
             foreach (var _kvChildren in Children)
             {
-                WriteTag(ref buf, AllTypesTags.TagChildren, WireTypeLenDelim);
                 int _entrySizeChildren = 0;
                 _entrySizeChildren += 1 /* TagSize(1, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvChildren.Key) | 1UL) + 6) / 7;
                 int _valMsgSizeChildren = _kvChildren.Value != null ? _kvChildren.Value.Value.ProtobufSize() : 0;
                 _entrySizeChildren += 1 /* TagSize(2, LenDelim=2) */ + ((64 - BitOperations.LeadingZeroCount((ulong)(_valMsgSizeChildren) | 1UL) + 6) / 7 + (_valMsgSizeChildren));
-                WriteVarint(ref buf, (ulong)_entrySizeChildren);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeChildren);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0xA2; _s[_p++] = 0x3F; // AllTypesTags.TagChildren, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeChildren);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvChildren.Key);
+                _s[_p++] = 0x08;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvChildren.Key);
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeLenDelim);
-                WriteVarint(ref buf, (ulong)_valMsgSizeChildren);
+                _s[_p++] = 0x12;
+                _p = _PbPutVarint(_s, _p, (ulong)_valMsgSizeChildren);
+                buf.Length += _p; // before the nested call, which appends through buf
                 if (_valMsgSizeChildren > 0)
                 {
                     _kvChildren.Value.Value.ToProtobuf(ref buf);
@@ -525,19 +606,30 @@ public partial struct AllTypes
             foreach (var _kvM13 in M13)
             {
                 if (_kvM13.Key == null) continue;
-                WriteTag(ref buf, AllTypesTags.TagM13, WireTypeLenDelim);
                 int _entrySizeM13 = 0;
                 int _klenM13 = (_kvM13.Key.Length > 0) ? Encoding.UTF8.GetByteCount(_kvM13.Key) : 0;
                 _entrySizeM13 += 1 /* TagSize(1, LenDelim=2) */ + ((64 - BitOperations.LeadingZeroCount((ulong)(_klenM13) | 1UL) + 6) / 7 + (_klenM13));
                 int _vlenM13 = _kvM13.Value != null ? _kvM13.Value.Length : 0;
                 _entrySizeM13 += 1 /* TagSize(2, LenDelim=2) */ + ((64 - BitOperations.LeadingZeroCount((ulong)(_vlenM13) | 1UL) + 6) / 7 + (_vlenM13));
-                WriteVarint(ref buf, (ulong)_entrySizeM13);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeM13);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0xF2; _s[_p++] = 0x44; // AllTypesTags.TagM13, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeM13);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireTypeLenDelim);
-                WriteString(ref buf, _kvM13.Key ?? string.Empty);
+                _s[_p++] = 0x0A;
+                _p = _PbPutVarint(_s, _p, (ulong)_klenM13);
+                if (_klenM13 > 0) _p += Encoding.UTF8.GetBytes(_kvM13.Key, _s.Slice(_p));
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeLenDelim);
-                WriteBytes(ref buf, _kvM13.Value ?? Array.Empty<byte>());
+                _s[_p++] = 0x12;
+                _p = _PbPutVarint(_s, _p, (ulong)_vlenM13);
+                if (_vlenM13 > 0) // _vlen > 0 implies non-null
+                {
+                    _kvM13.Value!.CopyTo(_s.Slice(_p));
+                    _p += _vlenM13;
+                }
+                buf.Length += _p;
             }
         }
         if (M14 != null)
@@ -545,36 +637,57 @@ public partial struct AllTypes
             foreach (var _kvM14 in M14)
             {
                 if (_kvM14.Key == null) continue;
-                WriteTag(ref buf, AllTypesTags.TagM14, WireTypeLenDelim);
                 int _entrySizeM14 = 0;
                 int _klenM14 = (_kvM14.Key.Length > 0) ? Encoding.UTF8.GetByteCount(_kvM14.Key) : 0;
                 _entrySizeM14 += 1 /* TagSize(1, LenDelim=2) */ + ((64 - BitOperations.LeadingZeroCount((ulong)(_klenM14) | 1UL) + 6) / 7 + (_klenM14));
                 _entrySizeM14 += 1 /* TagSize(2, Varint=0) */ + (64 - BitOperations.LeadingZeroCount((ulong)((ulong)_kvM14.Value) | 1UL) + 6) / 7;
-                WriteVarint(ref buf, (ulong)_entrySizeM14);
+                // tag + entry length (varint, <= 5 bytes) + entry
+                buf.Extend(_scalarMax + 2 + 5 + _entrySizeM14);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0xFA; _s[_p++] = 0x44; // AllTypesTags.TagM14, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_entrySizeM14);
                 // key (field 1)
-                WriteTag(ref buf, 1, WireTypeLenDelim);
-                WriteString(ref buf, _kvM14.Key ?? string.Empty);
+                _s[_p++] = 0x0A;
+                _p = _PbPutVarint(_s, _p, (ulong)_klenM14);
+                if (_klenM14 > 0) _p += Encoding.UTF8.GetBytes(_kvM14.Key, _s.Slice(_p));
                 // value (field 2)
-                WriteTag(ref buf, 2, WireTypeVarint);
-                WriteVarint(ref buf, (ulong)_kvM14.Value);
+                _s[_p++] = 0x10;
+                _p = _PbPutVarint(_s, _p, (ulong)_kvM14.Value);
+                buf.Length += _p;
             }
         }
         if (!string.IsNullOrEmpty(StringValue))
         {
-            WriteTag(ref buf, AllTypesTags.TagStringValue, WireTypeLenDelim);
-            WriteString(ref buf, StringValue);
+            int _lenStringValue = Encoding.UTF8.GetByteCount(StringValue);
+            buf.Extend(_scalarMax + 1 + 5 + _lenStringValue);
+            Span<byte> _s = buf.Data.AsSpan(buf.Length);
+            int _p = 0;
+            _s[_p++] = 0x72; // AllTypesTags.TagStringValue, LEN
+            _p = _PbPutVarint(_s, _p, (ulong)_lenStringValue);
+            _p += Encoding.UTF8.GetBytes(StringValue, _s.Slice(_p));
+            buf.Length += _p;
         }
         if (BytesValue != null && BytesValue.Length > 0)
         {
-            WriteTag(ref buf, AllTypesTags.TagBytesValue, WireTypeLenDelim);
-            WriteBytes(ref buf, BytesValue);
+            buf.Extend(_scalarMax + 1 + 5 + BytesValue.Length);
+            Span<byte> _s = buf.Data.AsSpan(buf.Length);
+            int _p = 0;
+            _s[_p++] = 0x7A; // AllTypesTags.TagBytesValue, LEN
+            _p = _PbPutVarint(_s, _p, (ulong)BytesValue.Length);
+            BytesValue.CopyTo(_s.Slice(_p));
+            buf.Length += _p + BytesValue.Length;
         }
         {
             int len = Child.ProtobufSize();
             if (len > 0)
             {
-                WriteTag(ref buf, AllTypesTags.TagChild, WireTypeLenDelim);
-                WriteVarint(ref buf, (ulong)len);
+                buf.Extend(_scalarMax + 2 + 5 + len);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0x8A; _s[_p++] = 0x01; // AllTypesTags.TagChild, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)len);
+                buf.Length += _p; // before the nested call, which appends through buf
                 Child.ToProtobuf(ref buf);
             }
         }
@@ -582,18 +695,28 @@ public partial struct AllTypes
         {
             int _lenNumbers = 0;
             foreach (var _pvNumbers in Numbers)
-            { ulong _vvNumbers = (ulong)_pvNumbers; do { _lenNumbers++; _vvNumbers >>= 7; } while (_vvNumbers != 0); }
-            WriteTag(ref buf, AllTypesTags.TagNumbers, WireTypeLenDelim);
-            WriteVarint(ref buf, (ulong)_lenNumbers);
+                _lenNumbers += (64 - BitOperations.LeadingZeroCount((ulong)_pvNumbers | 1UL) + 6) / 7;
+            buf.Extend(_scalarMax + 2 + 5 + _lenNumbers);
+            Span<byte> _s = buf.Data.AsSpan(buf.Length);
+            int _p = 0;
+            _s[_p++] = 0x92; _s[_p++] = 0x01; // AllTypesTags.TagNumbers, LEN (packed)
+            _p = _PbPutVarint(_s, _p, (ulong)_lenNumbers);
             foreach (var _pvNumbers in Numbers)
-                WriteVarint(ref buf, (ulong)_pvNumbers);
+                _p = _PbPutVarint(_s, _p, (ulong)_pvNumbers);
+            buf.Length += _p;
         }
         if (Tags != null && Tags.Count > 0)
         {
             foreach (var _svTags in Tags)
             {
-                WriteTag(ref buf, AllTypesTags.TagTags, WireTypeLenDelim);
-                WriteString(ref buf, _svTags ?? string.Empty);
+                int _lenTags = (_svTags != null && _svTags.Length > 0) ? Encoding.UTF8.GetByteCount(_svTags) : 0;
+                buf.Extend(_scalarMax + 2 + 5 + _lenTags);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0x9A; _s[_p++] = 0x01; // AllTypesTags.TagTags, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)_lenTags);
+                if (_lenTags > 0) _p += Encoding.UTF8.GetBytes(_svTags!, _s.Slice(_p)); // _len > 0 implies non-null
+                buf.Length += _p;
             }
         }
         if (Next != null)
@@ -601,87 +724,129 @@ public partial struct AllTypes
             int len = Next.Value.ProtobufSize();
             if (len > 0)
             {
-                WriteTag(ref buf, AllTypesTags.TagNext, WireTypeLenDelim);
-                WriteVarint(ref buf, (ulong)len);
+                buf.Extend(_scalarMax + 2 + 5 + len);
+                Span<byte> _s = buf.Data.AsSpan(buf.Length);
+                int _p = 0;
+                _s[_p++] = 0x9A; _s[_p++] = 0x3F; // AllTypesTags.TagNext, LEN
+                _p = _PbPutVarint(_s, _p, (ulong)len);
+                buf.Length += _p; // before the nested call, which appends through buf
                 Next.Value.ToProtobuf(ref buf);
             }
         }
-        if (DoubleValue != 0.0)
         {
-            WriteTag(ref buf, AllTypesTags.TagDoubleValue, WireType64Bit);
-            WriteFixed64(ref buf, BitConverter.DoubleToUInt64Bits(DoubleValue));
-        }
-        if (Int64Value != 0)
-        {
-            WriteTag(ref buf, AllTypesTags.TagInt64Value, WireTypeVarint);
-            WriteVarint(ref buf, (ulong)Int64Value);
-        }
-        if (Uint64Value != 0)
-        {
-            WriteTag(ref buf, AllTypesTags.TagUint64Value, WireTypeVarint);
-            WriteVarint(ref buf, (ulong)Uint64Value);
-        }
-        if (Sint64Value != 0)
-        {
-            WriteTag(ref buf, AllTypesTags.TagSint64Value, WireTypeVarint);
-            WriteVarint(ref buf, ZigZagEncode64(Sint64Value));
-        }
-        if (Fixed64Value != 0)
-        {
-            WriteTag(ref buf, AllTypesTags.TagFixed64Value, WireType64Bit);
-            WriteFixed64(ref buf, Fixed64Value);
-        }
-        if (Sfixed64Value != 0)
-        {
-            WriteTag(ref buf, AllTypesTags.TagSfixed64Value, WireType64Bit);
-            WriteFixed64(ref buf, (ulong)Sfixed64Value);
-        }
-        if (FloatValue != 0.0f)
-        {
-            WriteTag(ref buf, AllTypesTags.TagFloatValue, WireType32Bit);
-            WriteFixed32(ref buf, BitConverter.SingleToUInt32Bits(FloatValue));
-        }
-        if (Int32Value != 0)
-        {
-            WriteTag(ref buf, AllTypesTags.TagInt32Value, WireTypeVarint);
-            WriteVarint(ref buf, (ulong)Int32Value);
-        }
-        if (Uint32Value != 0)
-        {
-            WriteTag(ref buf, AllTypesTags.TagUint32Value, WireTypeVarint);
-            WriteVarint(ref buf, (ulong)Uint32Value);
-        }
-        if (Sint32Value != 0)
-        {
-            WriteTag(ref buf, AllTypesTags.TagSint32Value, WireTypeVarint);
-            WriteVarint(ref buf, ZigZagEncode32(Sint32Value));
-        }
-        if (Fixed32Value != 0)
-        {
-            WriteTag(ref buf, AllTypesTags.TagFixed32Value, WireType32Bit);
-            WriteFixed32(ref buf, Fixed32Value);
-        }
-        if (Sfixed32Value != 0)
-        {
-            WriteTag(ref buf, AllTypesTags.TagSfixed32Value, WireType32Bit);
-            WriteFixed32(ref buf, (uint)Sfixed32Value);
-        }
-        if ((int)Status != 0)
-        {
-            WriteTag(ref buf, AllTypesTags.TagStatus, WireTypeVarint);
-            WriteVarint(ref buf, (ulong)(int)Status);
-        }
-        if (BigTag != 0)
-        {
-            WriteTag(ref buf, AllTypesTags.TagBigTag, WireTypeVarint);
-            WriteVarint(ref buf, (ulong)BigTag);
-        }
-        if (BoolValue)
-        {
-            WriteTag(ref buf, AllTypesTags.TagBoolValue, WireTypeVarint);
-            WriteVarint(ref buf, 1UL);
+            // consecutive fixed-size scalar fields, covered by _scalarMax
+            Span<byte> _s = buf.Data.AsSpan(buf.Length);
+            int _p = 0;
+            if (DoubleValue != 0.0)
+            {
+                _s[_p++] = 0x09; // AllTypesTags.TagDoubleValue, I64
+                BinaryPrimitives.WriteDoubleLittleEndian(_s.Slice(_p), DoubleValue);
+                _p += 8;
+            }
+            if (Int64Value != 0)
+            {
+                _s[_p++] = 0x20; // AllTypesTags.TagInt64Value, VARINT
+                _p = _PbPutVarint(_s, _p, (ulong)Int64Value);
+            }
+            if (Uint64Value != 0)
+            {
+                _s[_p++] = 0x30; // AllTypesTags.TagUint64Value, VARINT
+                _p = _PbPutVarint(_s, _p, (ulong)Uint64Value);
+            }
+            if (Sint64Value != 0)
+            {
+                _s[_p++] = 0x40; // AllTypesTags.TagSint64Value, VARINT
+                _p = _PbPutVarint(_s, _p, ZigZagEncode64(Sint64Value));
+            }
+            if (Fixed64Value != 0)
+            {
+                _s[_p++] = 0x51; // AllTypesTags.TagFixed64Value, I64
+                BinaryPrimitives.WriteUInt64LittleEndian(_s.Slice(_p), Fixed64Value);
+                _p += 8;
+            }
+            if (Sfixed64Value != 0)
+            {
+                _s[_p++] = 0x61; // AllTypesTags.TagSfixed64Value, I64
+                BinaryPrimitives.WriteInt64LittleEndian(_s.Slice(_p), Sfixed64Value);
+                _p += 8;
+            }
+            if (FloatValue != 0.0f)
+            {
+                _s[_p++] = 0x15; // AllTypesTags.TagFloatValue, I32
+                BinaryPrimitives.WriteSingleLittleEndian(_s.Slice(_p), FloatValue);
+                _p += 4;
+            }
+            if (Int32Value != 0)
+            {
+                _s[_p++] = 0x18; // AllTypesTags.TagInt32Value, VARINT
+                _p = _PbPutVarint(_s, _p, (ulong)Int32Value);
+            }
+            if (Uint32Value != 0)
+            {
+                _s[_p++] = 0x28; // AllTypesTags.TagUint32Value, VARINT
+                _p = _PbPutVarint(_s, _p, (ulong)Uint32Value);
+            }
+            if (Sint32Value != 0)
+            {
+                _s[_p++] = 0x38; // AllTypesTags.TagSint32Value, VARINT
+                _p = _PbPutVarint(_s, _p, ZigZagEncode32(Sint32Value));
+            }
+            if (Fixed32Value != 0)
+            {
+                _s[_p++] = 0x4D; // AllTypesTags.TagFixed32Value, I32
+                BinaryPrimitives.WriteUInt32LittleEndian(_s.Slice(_p), Fixed32Value);
+                _p += 4;
+            }
+            if (Sfixed32Value != 0)
+            {
+                _s[_p++] = 0x5D; // AllTypesTags.TagSfixed32Value, I32
+                BinaryPrimitives.WriteInt32LittleEndian(_s.Slice(_p), Sfixed32Value);
+                _p += 4;
+            }
+            if ((int)Status != 0)
+            {
+                _s[_p++] = 0x80; _s[_p++] = 0x01; // AllTypesTags.TagStatus, VARINT
+                _p = _PbPutVarint(_s, _p, (ulong)(int)Status);
+            }
+            if (BigTag != 0)
+            {
+                _s[_p++] = 0xF8; _s[_p++] = 0xFF; _s[_p++] = 0xFF; _s[_p++] = 0xFF; _s[_p++] = 0x0F; // AllTypesTags.TagBigTag, VARINT
+                _p = _PbPutVarint(_s, _p, (ulong)BigTag);
+            }
+            if (BoolValue)
+            {
+                _s[_p++] = 0x68; // AllTypesTags.TagBoolValue, VARINT
+                _s[_p++] = 1;
+            }
+            buf.Length += _p;
         }
         return default;
+    }
+
+    /// <summary>Writes a varint at s[p..] and returns the new position. One-byte values (the common case) take an
+    /// inlined fast path; longer values go through <see cref="_PbPutVarintSlow"/>, which is kept out of line so the
+    /// inlined code stays small.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static int _PbPutVarint(Span<byte> s, int p, ulong value)
+    {
+        if (value < 0x80)
+        {
+            s[p] = (byte)value;
+            return p + 1;
+        }
+        return _PbPutVarintSlow(s, p, value);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static int _PbPutVarintSlow(Span<byte> s, int p, ulong value)
+    {
+        while (value >= 0x80)
+        {
+            s[p++] = (byte)(value | 0x80);
+            value >>= 7;
+        }
+        s[p++] = (byte)value;
+        return p;
     }
 }
 

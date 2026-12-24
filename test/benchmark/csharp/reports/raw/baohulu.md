@@ -10,17 +10,17 @@ IterationCount=10  IterationTime=250ms  LaunchCount=3
 WarmupCount=5  
 
 ```
-| Method                         | Mean          | Error        | StdDev       | Median        | Gen0    | Gen1    | Gen2    | Allocated |
-|------------------------------- |--------------:|-------------:|-------------:|--------------:|--------:|--------:|--------:|----------:|
-| AllTypes_JSONEncode            | 134,897.09 ns | 5,662.880 ns | 8,121.533 ns | 131,184.80 ns |  1.0593 |       - |       - |   10728 B |
-| ValueTypes_JSONEncode          |     174.78 ns |     2.994 ns |     4.294 ns |     174.01 ns |       - |       - |       - |         - |
-| AllTypes_JSONDecode            | 237,984.53 ns | 2,812.926 ns | 3,943.330 ns | 236,632.18 ns | 46.6418 | 16.7910 |       - |  394952 B |
-| ValueTypes_JSONDecode          |     287.90 ns |     1.680 ns |     2.355 ns |     288.60 ns |       - |       - |       - |         - |
-| AllTypes_ProtobufEncode        |  88,096.26 ns | 1,628.432 ns | 2,335.449 ns |  87,191.98 ns |       - |       - |       - |         - |
-| ValueTypes_ProtobufEncode      |      28.02 ns |     1.598 ns |     2.240 ns |      26.44 ns |       - |       - |       - |         - |
-| AllTypes_ProtobufDecode        |  83,056.04 ns |   938.018 ns | 1,283.970 ns |  82,688.09 ns | 46.9577 |  1.3228 |       - |  394952 B |
-| ValueTypes_ProtobufDecode      |      20.12 ns |     0.223 ns |     0.326 ns |      19.98 ns |       - |       - |       - |         - |
-| AllTypes_JSONEncodeToArray     | 149,673.50 ns | 5,135.657 ns | 7,365.406 ns | 147,118.45 ns | 41.0880 | 41.0880 | 41.0880 |  142076 B |
-| AllTypes_ProtobufEncodeToArray |  94,183.31 ns |   996.600 ns | 1,460.804 ns |  93,837.23 ns |  9.4127 |       - |       - |   80864 B |
-| AllTypes_JSONDecodeFresh       | 249,104.63 ns |   822.466 ns | 1,152.983 ns | 248,613.38 ns | 60.5159 | 26.7857 |       - |  527232 B |
-| AllTypes_ProtobufDecodeFresh   |  92,616.97 ns |   960.810 ns | 1,346.921 ns |  93,022.51 ns | 61.0119 | 30.1339 |       - |  527232 B |
+| Method                         | Mean           | Error          | StdDev         | Median         | Gen0    | Gen1    | Gen2    | Allocated |
+|------------------------------- |---------------:|---------------:|---------------:|---------------:|--------:|--------:|--------:|----------:|
+| AllTypes_JSONEncode            |  98,163.605 ns |    728.1243 ns |    996.6648 ns |  97,943.137 ns |       - |       - |       - |         - |
+| ValueTypes_JSONEncode          |      80.191 ns |      1.6626 ns |      2.1619 ns |      79.955 ns |       - |       - |       - |         - |
+| AllTypes_JSONDecode            | 239,304.146 ns |  4,440.6688 ns |  5,928.1658 ns | 237,208.648 ns | 46.6418 | 16.7910 |       - |  394952 B |
+| ValueTypes_JSONDecode          |     289.602 ns |      2.7743 ns |      3.7976 ns |     289.085 ns |       - |       - |       - |         - |
+| AllTypes_ProtobufEncode        |  39,628.967 ns |    893.3014 ns |  1,281.1462 ns |  39,062.681 ns |       - |       - |       - |         - |
+| ValueTypes_ProtobufEncode      |       6.884 ns |      0.2899 ns |      0.3969 ns |       6.742 ns |       - |       - |       - |         - |
+| AllTypes_ProtobufDecode        |  83,426.462 ns |  3,303.3632 ns |  4,630.8543 ns |  80,977.895 ns | 47.1154 |  1.2821 |       - |  394952 B |
+| ValueTypes_ProtobufDecode      |      18.602 ns |      0.9203 ns |      1.2598 ns |      18.415 ns |       - |       - |       - |         - |
+| AllTypes_JSONEncodeToArray     | 114,003.554 ns |  3,448.9761 ns |  5,055.4649 ns | 111,448.082 ns | 41.3732 | 41.3732 | 41.3732 |  131348 B |
+| AllTypes_ProtobufEncodeToArray |  42,699.409 ns |    344.7574 ns |    460.2413 ns |  42,452.743 ns |  9.5109 |       - |       - |   80864 B |
+| AllTypes_JSONDecodeFresh       | 261,203.811 ns | 10,889.6310 ns | 14,905.8510 ns | 252,975.436 ns | 60.4839 | 28.2258 |       - |  527232 B |
+| AllTypes_ProtobufDecodeFresh   |  90,151.491 ns |    889.0368 ns |  1,216.9237 ns |  89,611.972 ns | 60.7143 | 28.9286 |       - |  527232 B |

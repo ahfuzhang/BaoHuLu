@@ -51,7 +51,7 @@ test/benchmark/csharp/
 
 | 库 | 版本 | 覆盖维度 |
 |---|---|---|
-| BaoHuLu | 当前工作区（`hulu` 生成代码）+ QiWa.Common 0.2.3 | JSON + Protobuf（8 个维度） |
+| BaoHuLu | 当前工作区（`hulu` 生成代码）+ QiWa.Common（本地源码） | JSON + Protobuf（8 个维度） |
 | System.Text.Json（反射） | .NET 10 内置 | JSON |
 | System.Text.Json（source generator） | .NET 10 内置 | JSON |
 | Newtonsoft.Json | 13.0.4 | JSON |
@@ -70,9 +70,10 @@ test/benchmark/csharp/
   **MessagePack-CSharp / MemoryPack** 等不是 JSON/protobuf 格式，不在本次对比范围内。
 - **simdjson 的 .NET 绑定（SimdJsonSharp）**：已多年未维护；C++ simdjson 的数字见 Go 版报告。
 
-> **QiWa.Common 版本**：NuGet 上最新的 0.2.5（2026-12-22 发布）包内没有 `lib/` 目录（只有 README），
-> 无法编译；因此固定使用 0.2.3。如需使用本地 QiWa.Common 源码，可以把 csproj 中的
-> `PackageReference` 换成 `ProjectReference`。
+> **QiWa.Common 版本**：生成代码用到了 `RentedBuffer.AppendNoCheck`、`ProtobufUtils.WriteVarintNoCheck` 等尚未发布到 NuGet 的 API，
+> 因此 csproj 通过 `ProjectReference` 引用本地 QiWa.Common 源码（默认路径见 csproj 中的 `QiWaCommonProject`，
+> 可用 `-p:QiWaCommonProject=<路径>` 覆盖）；该文件不存在时退回到 NuGet 包 0.2.6。
+> （NuGet 上的 0.2.5 包内没有 `lib/` 目录，无法使用；0.2.6 已修复。）
 
 ## 指标与数据口径
 
@@ -107,6 +108,9 @@ python3 scripts/bench_report.py --only baohulu --only google_protobuf
 
 # 不重新跑，只重新渲染报告
 python3 scripts/bench_report.py --report-only
+
+# 把报告写到其它目录（默认 reports/），例如按机器和时间归档到 test/benchmark/ 下
+python3 scripts/bench_report.py --go-baseline --reports-dir ../reports_csharp_macos_m5_20261223_2050
 
 # 调整 BenchmarkDotNet job（默认 launch 3 / warmup 5 / iteration 10 / 250ms）
 python3 scripts/bench_report.py --launch-count 1 --iteration-count 5

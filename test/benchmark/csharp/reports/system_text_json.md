@@ -24,10 +24,10 @@ MB/s 按 canonical payload 计算；ns/op 为 BenchmarkDotNet 中位数；B/op �
 
 | 维度 | payload | MB/s | ops/sec | ns/op | B/op | Gen0/1k op | Gen1/1k op | 相对 BaoHuLu |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| AllTypes JSON encode | 128,234 | 1,171.74 | 9,137 | 109,439 | 312 | 0.000 | 0.000 | 1.20× |
-| AllTypes JSON decode | 128,234 | 462.62 | 3,608 | 277,192 | 622,480 | 71.429 | 26.786 | 0.85× |
-| ValueTypes JSON encode | 232 | 1,507.01 | 6,495,752 | 153.9 | 0 | 0.000 | 0.000 | 1.13× |
-| ValueTypes JSON decode | 232 | 644.81 | 2,779,336 | 359.8 | 96 | 0.010 | 0.000 | 0.80× |
+| AllTypes JSON encode | 128,234 | 1,188.63 | 9,269 | 107,884 | 312 | 0.000 | 0.000 | 0.91× |
+| AllTypes JSON decode | 128,234 | 458.75 | 3,577 | 279,531 | 622,480 | 71.429 | 26.786 | 0.85× |
+| ValueTypes JSON encode | 232 | 1,482.05 | 6,388,164 | 156.5 | 0 | 0.000 | 0.000 | 0.51× |
+| ValueTypes JSON decode | 232 | 643.40 | 2,773,283 | 360.6 | 96 | 0.011 | 0.000 | 0.80× |
 | AllTypes Protobuf encode | 80,839 | — | — | — | — | — | — | 不支持 |
 | AllTypes Protobuf decode | 80,839 | — | — | — | — | — | — | 不支持 |
 | ValueTypes Protobuf encode | 59 | — | — | — | — | — | — | 不支持 |
@@ -46,19 +46,16 @@ MB/s 按 canonical payload 计算；ns/op 为 BenchmarkDotNet 中位数；B/op �
 
 | 方法 | MB/s | ops/sec | ns/op | B/op | Gen0/1k op | Gen1/1k op |
 |---|---:|---:|---:|---:|---:|---:|
-| `AllTypes_JSONEncodeToArray` | 1,058.81 | 8,257 | 121,112 | 128,615 | 38.603 | 38.603 |
+| `AllTypes_JSONEncodeToArray` | 1,054.22 | 8,221 | 121,639 | 128,616 | 39.773 | 39.773 |
 
 `AllTypes_JSONEncodeToArray`：`JsonSerializer.SerializeToUtf8Bytes`（内部池化 buffer + 返回新数组）。
 
 ## 性能分析
 
-AllTypes JSON 编码第 2（1,172 MB/s），复用 `Utf8JsonWriter` 后每次只分配 312 B；ValueTypes 编码 1,507 MB/s，0 分配。解码是通用 converter 状态机 + 反射元数据，AllTypes 解码 463 MB/s、分配 622 KB（每次新建对象图），落后于 BaoHuLu 和 SpanJson/Utf8Json。反射版与源生成版在解码上几乎相同（源生成器只为序列化生成快速路径），编码上源生成版快约 3%。
+AllTypes JSON 编码第 3（1,189 MB/s，BaoHuLu 改进 JSON 编码模板之前它排第 1），复用 `Utf8JsonWriter` 后每次只分配 312 B；ValueTypes 编码 1,482 MB/s，0 分配。解码是通用 converter 状态机 + 反射元数据，AllTypes 解码 459 MB/s、分配 622 KB（每次新建对象图），落后于 BaoHuLu 和 SpanJson/Utf8Json。反射版与源生成版在解码上几乎相同（源生成器只为序列化生成快速路径）；编码上两者相差 1%–3%，先后顺序在不同运行中会互换（本次 AllTypes 源生成版快 1.0%、ValueTypes 源生成版快 3.4%；22:09 那次是 AllTypes 反射版快 0.7%、ValueTypes 源生成版快 2.0%），可以视为持平。
 
 ## 与 BaoHuLu 的比较
 
-- **AllTypes JSON encode**：本库 1,171.74 MB/s，BaoHuLu 977.51 MB/s，快 **1.20×**。
-  - 差距集中在 map 密集的部分，而不是字符串：逐组删除字段的消融实验（同一输入，两边同时删除）显示，删掉 10 个整数 key 的 map（3,030 个 entry）后差距缩小约 7–13 µs，删掉 `values`（303 个嵌套 ValueTypes）后缩小约 4–9 µs（两次运行的范围；总差距约 23–27 µs），只剩标量骨架时两者只差约 0.6 µs；而在字符串（`StringValue`/`Tags`）、`bytes`/`m13` 和字符串 key 的 map 上 BaoHuLu 反而更快。原因是 BaoHuLu 的 `RentedBuffer` 以“小片段追加”为单位：一个整数 key 的 entry 要调用 5 次 `Append`（`"`、key、`":`、value、分隔符），每次都做一次 `Extend` 容量检查并返回一个 `Error` 结构体；嵌套 ValueTypes 每个字段 4–6 次 `Append`，且 64 位整数额外写引号。`Utf8JsonWriter` 每个属性/值只做一次容量检查，并把 `,"name":` 作为一个预编码片段一次写入（源生成器的快速路径直接调用 `WriteNumber(encodedName, value)`）。此外 BaoHuLu 对 `bytes` 使用 `Convert.ToBase64String` 产生临时字符串（约 10.7 KB/op 分配），STJ 用 `Base64.EncodeToUtf8` 直接写入。
-- **ValueTypes JSON encode**：本库 1,507.01 MB/s，BaoHuLu 1,333.29 MB/s，快 **1.13×**。
-  - ValueTypes 只有 14 个标量字段（232 字节），固定开销占主导。BaoHuLu 每个字段要 4–6 次 `RentedBuffer.Append`（每次 `Extend` 检查 + `Error` 返回值），64 位整数还要多写两个引号（输出 242 字节）；System.Text.Json 每个字段只有一次“预编码属性名 + 数字格式化”的写入，容量检查和调用次数只有 BaoHuLu 的几分之一。
+在本库支持的所有维度上，BaoHuLu 都更快。
 
 原始数据：[`raw/system_text_json.json`](raw/system_text_json.json)、[`raw/system_text_json.md`](raw/system_text_json.md)

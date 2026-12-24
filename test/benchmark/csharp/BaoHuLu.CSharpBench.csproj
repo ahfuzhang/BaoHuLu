@@ -18,8 +18,6 @@
 
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
-    <!-- BaoHuLu C# runtime -->
-    <PackageReference Include="QiWa.Common" Version="0.2.3" />
     <!-- Protobuf -->
     <PackageReference Include="Google.Protobuf" Version="3.37.1" />
     <PackageReference Include="Grpc.Tools" Version="2.86.0" PrivateAssets="all" />
@@ -39,6 +37,19 @@
     <AdditionalFiles Include="proto/bench_pbnet.proto" />
     <!-- Canonical payloads shared with the Go suite (like go:embed) -->
     <EmbeddedResource Include="../internal/benchdata/data/*.json;../internal/benchdata/data/*.pb" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- BaoHuLu C# runtime: QiWa.Common is referenced from source (the generated code uses APIs such as
+       RentedBuffer.AppendNoCheck that may not be on NuGet yet). Override the path with
+       -p:QiWaCommonProject=<path to QiWa.Common.csproj>; if the file does not exist, the NuGet package is used. -->
+  <PropertyGroup>
+    <QiWaCommonProject Condition="'$(QiWaCommonProject)' == ''">/Users/ahfu/code/github.com/ahfuzhang/QiWa.Common/QiWa.Common.csproj</QiWaCommonProject>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(QiWaCommonProject)')">
+    <ProjectReference Include="$(QiWaCommonProject)" />
+  </ItemGroup>
+  <ItemGroup Condition="!Exists('$(QiWaCommonProject)')">
+    <PackageReference Include="QiWa.Common" Version="0.2.6" />
   </ItemGroup>
 
 </Project>

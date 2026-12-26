@@ -2,9 +2,14 @@
 
 本目录是 `doc/compare.md` 要求的独立 benchmark 套件，用于对比 BaoHuLu 与 JSON / protobuf
 生态中的常用库（Go 库、C++ simdjson，以及 Rust 生态中 JSON 和 Protobuf 各两个最快的库：
-sonic-rs、simd-json、prost、quick-protobuf）。BaoHuLu 的 Rust 模板生成的代码（库 id `baohulu_rust`）
-与这 4 个 Rust 库在同一个进程中同口径对比。所有库都在同一份 canonical 输入上测试 `AllTypes` 与
-`ValueTypes` 两种消息，覆盖 2 种格式 × 2 种操作 = 8 个核心维度。
+sonic-rs、simd-json、prost、quick-protobuf）。BaoHuLu 的三个实现——Go 模板（`baohulu`，基线）、
+Rust 模板（`baohulu_rust`，与 4 个 Rust 库在同一个进程中同口径运行）和 C# 模板（`baohulu_csharp`，
+由 `csharp/` 下的 BenchmarkDotNet 项目运行）——放在同一份报告里对比。所有库都在同一份 canonical 输入上测试
+`AllTypes` 与 `ValueTypes` 两种消息，覆盖 2 种格式 × 2 种操作 = 8 个核心维度。
+
+报告中**每个库名后面的括号是实现语言**：`(golang)`、`(rust)`、`(csharp)`、`(c++)`；全局报告另有
+“BaoHuLu 三种语言实现对比”一节（表格 + `charts/baohulu_languages.svg`），把三个实现在 8 个维度上的
+MB/s、在全部库中的名次、耗时与分配并排列出。
 
 最终结果、排行榜、柱图和每个库的详细报告在 [`reports/`](reports/) 下：
 
@@ -32,6 +37,8 @@ macOS Apple M5（4 P 核 + 6 E 核）上加入 Rust 库后的完整报告：
   （`scripts/rust_report.py`），8 个维度均为第一
 - [`reports_csharp_macos_m5_20261226_1212/`](reports_csharp_macos_m5_20261226_1212/global.md)：C# 套件，`FromJSON` 改用
   QiWa.Common 流式读取器后，BaoHuLu C# 8 个维度均为第一
+- [`reports_macos_m5_20261226_2002/`](reports_macos_m5_20261226_2002/global.md)：多语言总报告，BaoHuLu 的 golang / rust / csharp
+  三个实现与全部 Go 库、C++ simdjson、4 个 Rust 库放在一起，库名带语言后缀
 
 C# 版本（BaoHuLu C# 生成代码 vs System.Text.Json / Newtonsoft.Json / SpanJson / Utf8Json /
 Google.Protobuf / protobuf-net / LightProto）位于 [`csharp/`](csharp/)，使用同一份 canonical 输入和
@@ -79,7 +86,7 @@ test/benchmark/
 │   ├── src/main.rs              # 计时 harness + 计数分配器 + 正确性校验
 │   └── run.sh                   # cargo build --release 并运行，输出 JSONL
 ├── cmd/gendata/                 # 重新生成 canonical 数据并做一致性校验
-├── scripts/bench_report.py      # 运行 benchmark、解析结果、生成 Markdown/SVG
+├── scripts/bench_report.py      # 运行 benchmark（Go、C++ simdjson、Rust、BaoHuLu C#）、解析结果、生成 Markdown/SVG
 ├── scripts/rust_report.py       # Rust 生态报告：BaoHuLu (Rust) 为基线，对比 4 个 Rust 库
 ├── reports/
 └── csharp/                      # C# 版 benchmark 套件（BenchmarkDotNet），见 csharp/README.md
@@ -87,27 +94,28 @@ test/benchmark/
 
 ## 测试库
 
-| 库 | 版本 | 覆盖维度 |
+| 库（报告中的名称） | 版本 | 覆盖维度 |
 |---|---|---|
-| BaoHuLu | 当前工作区 | JSON + Protobuf（8 个维度） |
-| encoding/json | Go 1.27.5 stdlib | JSON |
-| encoding/json/v2 | Go 1.27.5 stdlib | JSON |
-| bytedance/sonic | v1.16.0 | JSON |
-| goccy/go-json | v0.12.0 | JSON |
-| json-iterator/go | v1.1.12 | JSON（默认 ConfigDefault） |
-| segmentio/encoding/json | v0.5.4 | JSON |
-| go-faster/jx | v1.2.0 | JSON（通过 `internal/jxcodec` 手写 schema 专用编解码） |
-| mailru/easyjson | v0.9.2 | JSON |
-| google.golang.org/protobuf | v1.36.11 | Protobuf |
-| planetscale/vtprotobuf | v0.6.0 | Protobuf |
-| cloudwego/fastpb | v0.0.6 | Protobuf |
-| gogo/protobuf | v1.3.2（protoc-gen-gofast v1.3.2） | Protobuf |
-| simdjson | minio/simdjson-go v0.4.5 + C++ simdjson v5.5.0 | JSON decode（解析 + 全量遍历） |
-| BaoHuLu (Rust) | 当前工作区（`templates/rust` + `dependencies/rust/baohulu`） | JSON + Protobuf（8 个维度） |
-| sonic-rs (Rust) | 0.5.12 | JSON（serde） |
-| simd-json (Rust) | 0.19.0 | JSON（serde） |
-| prost (Rust) | 0.14.6（prost-build 0.14.6） | Protobuf |
-| quick-protobuf (Rust) | 0.8.1（pb-rs 0.10.0） | Protobuf |
+| BaoHuLu (golang) | 当前工作区 | JSON + Protobuf（8 个维度） |
+| encoding/json (golang) | Go 1.27.5 stdlib | JSON |
+| encoding/json/v2 (golang) | Go 1.27.5 stdlib | JSON |
+| bytedance/sonic (golang) | v1.16.0 | JSON |
+| goccy/go-json (golang) | v0.12.0 | JSON |
+| json-iterator/go (golang) | v1.1.12 | JSON（默认 ConfigDefault） |
+| segmentio/encoding/json (golang) | v0.5.4 | JSON |
+| go-faster/jx (golang) | v1.2.0 | JSON（通过 `internal/jxcodec` 手写 schema 专用编解码） |
+| mailru/easyjson (golang) | v0.9.2 | JSON |
+| google.golang.org/protobuf (golang) | v1.36.11 | Protobuf |
+| planetscale/vtprotobuf (golang) | v0.6.0 | Protobuf |
+| cloudwego/fastpb (golang) | v0.0.6 | Protobuf |
+| gogo/protobuf (golang) | v1.3.2（protoc-gen-gofast v1.3.2） | Protobuf |
+| simdjson (c++) | minio/simdjson-go v0.4.5 + C++ simdjson v5.5.0 | JSON decode（解析 + 全量遍历） |
+| BaoHuLu (rust) | 当前工作区（`templates/rust` + `dependencies/rust/baohulu`） | JSON + Protobuf（8 个维度） |
+| sonic-rs (rust) | 0.5.12 | JSON（serde） |
+| simd-json (rust) | 0.19.0 | JSON（serde） |
+| prost (rust) | 0.14.6（prost-build 0.14.6） | Protobuf |
+| quick-protobuf (rust) | 0.8.1（pb-rs 0.10.0） | Protobuf |
+| BaoHuLu (csharp) | 当前工作区（`templates/csharp` + QiWa.Common 本地源码） | JSON + Protobuf（8 个维度），BenchmarkDotNet |
 
 Rust 库的选择：JSON 选 SIMD 加速、serde 兼容的两个最快实现 sonic-rs（CloudWeGo）和 simd-json
 （simdjson 的 Rust 移植）；Protobuf 选 Rust 生态事实标准 prost（tonic 默认）和以速度为目标、
@@ -150,6 +158,8 @@ Canonical 输入由 `cmd/gendata` 生成并嵌入 `internal/benchdata/data/`：
 - 运行 native simdjson 时需要 `clang++`、`curl`、`unzip`，以及首次下载 single-header 的网络
 - 运行 Rust 库时需要 Rust 工具链（`cargo`/`rustc`，本次使用 1.92.0）和 `protoc`（prost-build 需要）；
   首次构建需要从 crates.io 下载依赖
+- 运行 BaoHuLu (csharp) 时需要 .NET 10 SDK，以及 QiWa.Common 的本地源码（`feat/json-reader` 分支，路径见
+  `csharp/BaoHuLu.CSharpBench.csproj` 的 `QiWaCommonProject`；NuGet 上还没有生成代码需要的 0.3.0）
 
 在仓库根目录执行：
 
@@ -205,6 +215,17 @@ python3 scripts/bench_report.py --skip-native
 ```bash
 python3 scripts/bench_report.py --skip-rust
 ```
+
+跳过 BaoHuLu (csharp)（例如没有 .NET 10 SDK 时；与 `--only` 一起用时保留已有的 C# 结果）：
+
+```bash
+python3 scripts/bench_report.py --skip-csharp
+```
+
+BaoHuLu (csharp) 的运行方式：先 `dotnet build -c Release`，再 `verify BaoHuLu` 校验正确性，然后用 BenchmarkDotNet 只运行
+`BaoHuLuBenchmarks` 类（`--launchCount` 取 `--count`，`warmupCount=5`、`iterationCount=10`、`iterationTime=250ms`，
+与 C# 套件默认值相同）。BenchmarkDotNet 的完整 JSON 和日志保存在 `raw/baohulu_csharp.*`。.NET 不提供分配次数，
+报告中 BaoHuLu (csharp) 的 allocs/op 为 N/A，B/op 是 `MemoryDiagnoser` 统计的托管堆分配。
 
 只运行 Rust 库（4 个 Rust 库由同一个进程运行）：
 

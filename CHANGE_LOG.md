@@ -13,6 +13,7 @@
       - `pb::put_scalars` 改为接收闭包，字段在容量检查之后才读取，热路径不再占用并保存/恢复 callee-saved 寄存器。
       - `Scalar::put_tagged`：小于 128 的 varint、fixed32/sfixed32/float 与 tag 合成一次 store（约 1 ns）。
       - AllTypes protobuf 编码与解码不变。
+    - 生成的 `to_json` 在调用运行库 helper 之前显式判断字段是否有值（如 `if self.x != 0 { json::field::<C>(...) }`；空 string/bytes/list/map 与 `None` 不输出），helper 只负责写入，与 Go / C# 模板一致。
     - JSON 格式与 Go 运行库一致（64 位整数超过 2^53 加引号、浮点数不用指数形式、base64、`\b` `\f` 转义；字段按 proto 声明顺序输出），benchmark 的 AllTypes 输出与 Go 生成的 canonical 数据等长；解码接受数字字符串、`null` 视为缺失、跳过未知成员。
     - `@gen_test_code=on` 生成往返测试，`@gen_benchmark_code=on` 生成每个 message 的基准程序，`@gen_project_file=on` 生成 `Cargo.toml`。
     - 不支持：`@yaml`、`@UrlValues`、`@decimal`、import 的外部类型、RPC。
@@ -25,6 +26,11 @@
     - benchmark：8 个维度全部第一（此前 JSON 解码排第 3）；AllTypes / ValueTypes JSON 解码 237 µs → 129 µs、289 ns → 123 ns，领先 SpanJson 1.40× / 1.34×（`test/benchmark/reports_csharp_macos_m5_20261226_1212`）。
     - 依赖：需要 QiWa.Common 0.3.0（分支 `feat/json-reader`，尚未发布到 NuGet；本地源码存在时优先引用源码）。
     - 不变：`Reset()` 语义、类型定义、ToJSON / ToProtobuf / FromProtobuf。
+  - benchmark（多语言总报告 `test/benchmark/scripts/bench_report.py`）:
+    - 新增库 `baohulu_csharp`：构建 `test/benchmark/csharp`、`verify` 后用 BenchmarkDotNet 只运行 `BaoHuLuBenchmarks`（`--launchCount` 取 `--count`），结果并入同一份报告；新增 `--skip-csharp`。.NET 不提供分配次数，allocs/op 记为 N/A。
+    - 每个库名后加实现语言：`(golang)`、`(rust)`、`(csharp)`、`(c++)`；比值基线写明为 BaoHuLu (golang)。
+    - 全局报告新增“BaoHuLu 三种语言实现对比”一节（MB/s 与名次、耗时与分配、慢于 golang 版的原因）和 `charts/baohulu_languages.svg`；柱图中其它 BaoHuLu 实现单独着色；第一名与第二名相差 <1% 时标注为并列。
+    - 报告 `test/benchmark/reports_macos_m5_20261226_2002`（20 个库，Apple M5）：rust 版 7 个维度第一（AllTypes JSON 解码与 C++ simdjson 相差 0.01%，并列），ValueTypes Protobuf 编码 golang 版第一（4.87 ns；该次运行早于上面 rust 版的顶层编码优化，优化后 rust 版约 3.5～4.0 ns）；csharp 版相对 golang 版 JSON 解码 1.69× / 2.11×、AllTypes Protobuf 编码 1.61×。
 
 * 2026-12-22（未发布）：protobuf 解码安全加固。输入按“可能被恶意构造”处理；防护全部在生成代码中，Go 的 `utils.go` 和 C# 的 `QiWa.Common.ProtobufUtils` 不变。
   - golang:

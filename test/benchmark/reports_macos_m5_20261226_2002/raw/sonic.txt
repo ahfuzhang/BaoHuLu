@@ -1,0 +1,20 @@
+# command: GOMAXPROCS=4 taskpolicy -t 0 -l 0 go test ./sonic -run ^$ -bench . -benchmem -benchtime 1s -count 3
+# cpu_binding: taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=4
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/sonic
+cpu: Apple M5
+BenchmarkAllTypes_JSONEncode-4     	    5126	    216194 ns/op	 593.14 MB/s	  136774 B/op	      46 allocs/op
+BenchmarkAllTypes_JSONEncode-4     	    5785	    208609 ns/op	 614.71 MB/s	  136394 B/op	      46 allocs/op
+BenchmarkAllTypes_JSONEncode-4     	    5774	    210410 ns/op	 609.45 MB/s	  136361 B/op	      46 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 4366225	       276.3 ns/op	 839.54 MB/s	     260 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 4402526	       270.1 ns/op	 858.88 MB/s	     260 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 4451350	       273.0 ns/op	 849.71 MB/s	     260 B/op	       2 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    5347	    222510 ns/op	 576.31 MB/s	  304707 B/op	    1105 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    5458	    219824 ns/op	 583.35 MB/s	  305044 B/op	    1105 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    5458	    222600 ns/op	 576.07 MB/s	  306582 B/op	    1105 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 3223172	       378.7 ns/op	 612.69 MB/s	     401 B/op	       3 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 3189398	       379.4 ns/op	 611.51 MB/s	     402 B/op	       3 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 3102910	       388.3 ns/op	 597.48 MB/s	     390 B/op	       3 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/sonic	18.299s

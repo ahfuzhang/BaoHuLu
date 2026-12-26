@@ -211,9 +211,7 @@ BaoHuLu Rust 模板生成的代码与 sonic-rs、simd-json（JSON）和 prost、
 | ValueTypes Protobuf encode | 8,071.14 | prost 3,428.64 | 2.35× |
 | ValueTypes Protobuf decode | 5,292.43 | quick-protobuf 2,794.22 | 1.89× |
 
-放进包含 13 个 Go 库、C++ simdjson 和 4 个 Rust 库的[多语言总报告](test/benchmark/reports_macos_m5_20261226_1252/global.md)中，BaoHuLu (Rust) 在 6 个维度排第一；
-AllTypes JSON 解码与 C++ simdjson（只做 DOM 解析+遍历、不构建对象）基本持平（74.15 vs 73.89 µs）；ValueTypes Protobuf 编码 7.33 ns，
-仅次于 Go 版 BaoHuLu 的 4.90 ns。
+在包含全部 Go 库、C++ simdjson、Rust 库和 BaoHuLu C# 的多语言总报告中的名次，见下文“BaoHuLu 三种语言实现对比”。
 
 ![AllTypes JSON decode (Rust)](test/benchmark/reports_rust_macos_m5_20261226_1249/charts/alltypes_json_decode.svg)
 
@@ -227,6 +225,28 @@ Google.Protobuf、protobuf-net、LightProto 中 **8 个维度全部第一**（JS
 ![AllTypes JSON decode (C#)](test/benchmark/reports_csharp_macos_m5_20261226_1212/charts/alltypes_json_decode.svg)
 
 ![ValueTypes JSON decode (C#)](test/benchmark/reports_csharp_macos_m5_20261226_1212/charts/valuetypes_json_decode.svg)
+
+#### BaoHuLu 三种语言实现对比（golang / rust / csharp）
+
+同一份 schema 由 golang、rust、csharp 三套模板生成，与 13 个 Go 库、C++ simdjson、4 个 Rust 库放进同一份
+[多语言总报告](test/benchmark/reports_macos_m5_20261226_2002/global.md)（库名后的括号是实现语言）。单位 MB/s，括号内为在该维度全部库中的名次（Apple M5）：
+
+| 维度 | BaoHuLu (golang) | BaoHuLu (rust) | BaoHuLu (csharp) |
+|---|---:|---:|---:|
+| AllTypes JSON encode | 1,541.37（#3/13） | **3,501.90（#1/13）** | 1,316.66（#4/13） |
+| AllTypes JSON decode | 586.13（#6/14） | **1,668.86（#1/14）** | 989.98（#3/14） |
+| ValueTypes JSON encode | 2,729.73（#3/13） | **4,606.28（#1/13）** | 2,924.05（#2/13） |
+| ValueTypes JSON decode | 886.85（#9/14） | **2,890.75（#1/14）** | 1,867.64（#3/14） |
+| AllTypes Protobuf encode | 1,304.40（#5/9） | **8,265.85（#1/9）** | 2,094.96（#3/9） |
+| AllTypes Protobuf decode | 1,129.10（#2/9） | **2,005.10（#1/9）** | 1,014.50（#3/9） |
+| ValueTypes Protobuf encode | **12,105.05（#1/9）** | 7,977.29（#3/9） | 8,835.07（#2/9） |
+| ValueTypes Protobuf decode | 3,503.56（#2/9） | **5,069.60（#1/9）** | 3,451.46（#3/9） |
+
+rust 版在 7 个维度排第一（其中 AllTypes JSON 解码与 C++ simdjson 只差 0.01%，属于测量误差内的并列）；ValueTypes Protobuf 编码
+golang 版第一（4.87 ns，csharp 6.68 ns，rust 7.40 ns；这次运行早于 rust 版的顶层编码优化，优化后 rust 版同机约 3.5～4.0 ns）。csharp 版相对 golang 版：JSON 解码 1.69× / 2.11×、AllTypes Protobuf 编码 1.61×，
+AllTypes JSON 编码、AllTypes Protobuf 解码、ValueTypes Protobuf 编码较慢，ValueTypes Protobuf 解码持平。
+
+![BaoHuLu 三种语言实现对比](test/benchmark/reports_macos_m5_20261226_2002/charts/baohulu_languages.svg)
 
 See: [doc/Performance](./doc/Performance_cn.md)
 

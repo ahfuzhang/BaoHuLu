@@ -1,0 +1,20 @@
+# command: GOMAXPROCS=4 taskpolicy -t 0 -l 0 go test ./go_faster_jx -run ^$ -bench . -benchmem -benchtime 1s -count 3
+# cpu_binding: taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=4
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/go_faster_jx
+cpu: Apple M5
+BenchmarkAllTypes_JSONEncode-4     	    6784	    183411 ns/op	 699.16 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONEncode-4     	    6768	    177784 ns/op	 721.29 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONEncode-4     	    6615	    183812 ns/op	 697.64 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 4656793	       253.7 ns/op	 914.61 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 4683967	       263.7 ns/op	 879.66 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 4559288	       263.5 ns/op	 880.33 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    4160	    282066 ns/op	 454.62 MB/s	  354002 B/op	    3448 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    4327	    282527 ns/op	 453.88 MB/s	  354002 B/op	    3448 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    4258	    279831 ns/op	 458.26 MB/s	  354002 B/op	    3448 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 5127855	       224.3 ns/op	1034.35 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 5377557	       226.5 ns/op	1024.20 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 5331988	       224.6 ns/op	1033.15 MB/s	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/go_faster_jx	16.960s

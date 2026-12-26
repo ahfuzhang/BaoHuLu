@@ -1,0 +1,20 @@
+# command: GOMAXPROCS=4 taskpolicy -t 0 -l 0 go test ./goccy_go_json -run ^$ -bench . -benchmem -benchtime 1s -count 3
+# cpu_binding: taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=4
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/goccy_go_json
+cpu: Apple M5
+BenchmarkAllTypes_JSONEncode-4     	    3650	    331607 ns/op	 386.70 MB/s	  132857 B/op	       2 allocs/op
+BenchmarkAllTypes_JSONEncode-4     	    3637	    328427 ns/op	 390.45 MB/s	  132554 B/op	       2 allocs/op
+BenchmarkAllTypes_JSONEncode-4     	    3651	    336900 ns/op	 380.63 MB/s	  132397 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	10486221	       116.5 ns/op	1990.59 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	10608800	       113.8 ns/op	2038.30 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	10750150	       113.0 ns/op	2052.97 MB/s	     240 B/op	       1 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    4146	    285937 ns/op	 448.47 MB/s	  282356 B/op	    2518 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    4203	    288072 ns/op	 445.15 MB/s	  282374 B/op	    2517 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    4204	    286351 ns/op	 447.82 MB/s	  282344 B/op	    2517 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 8386789	       143.3 ns/op	1618.69 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 7226544	       147.1 ns/op	1576.94 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 8238579	       145.1 ns/op	1598.73 MB/s	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/goccy_go_json	16.411s

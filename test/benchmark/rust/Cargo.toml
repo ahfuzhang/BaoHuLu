@@ -1,0 +1,33 @@
+[package]
+name = "baohulu-rust-bench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Rust JSON (sonic-rs, simd-json) and Protobuf (prost, quick-protobuf) benchmarks for the BaoHuLu suite"
+
+# Standalone crate: keep it out of any parent workspace.
+[workspace]
+
+[dependencies]
+# JSON libraries under test (both drive the same serde model in src/json_model.rs).
+sonic-rs = "0.5.12"
+simd-json = "0.19.0"
+# Protobuf libraries under test (code generated from ../proto/bench.proto by build.rs).
+prost = "0.14.6"
+quick-protobuf = "0.8.1"
+# Only for the quick-protobuf `hashbrown` appendix variant (foldhash hasher).
+hashbrown = "0.17"
+serde = { version = "1", features = ["derive"] }
+base64 = "0.22"
+# Only used as a neutral oracle for correctness checks; never benchmarked.
+serde_json = "1"
+
+[build-dependencies]
+prost-build = "0.14.6"
+pb-rs = "0.10.0"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false

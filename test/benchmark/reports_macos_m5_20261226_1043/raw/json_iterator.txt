@@ -1,0 +1,20 @@
+# command: GOMAXPROCS=4 taskpolicy -t 0 -l 0 go test ./json_iterator -run ^$ -bench . -benchmem -benchtime 1s -count 3
+# cpu_binding: taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=4
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/json_iterator
+cpu: Apple M5
+BenchmarkAllTypes_JSONEncode-4     	    3853	    307484 ns/op	 417.04 MB/s	  150970 B/op	     269 allocs/op
+BenchmarkAllTypes_JSONEncode-4     	    3909	    313723 ns/op	 408.75 MB/s	  151102 B/op	     269 allocs/op
+BenchmarkAllTypes_JSONEncode-4     	    3922	    305465 ns/op	 419.80 MB/s	  150970 B/op	     269 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 1699551	       678.1 ns/op	 342.14 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 1688685	       673.8 ns/op	 344.31 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 1710553	       701.3 ns/op	 330.80 MB/s	     240 B/op	       1 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    2464	    488678 ns/op	 262.41 MB/s	  477255 B/op	   16335 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    2468	    484400 ns/op	 264.73 MB/s	  477254 B/op	   16335 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    2485	    495020 ns/op	 259.05 MB/s	  477254 B/op	   16335 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 2123229	       569.9 ns/op	 407.06 MB/s	     208 B/op	      14 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 2121968	       569.0 ns/op	 407.73 MB/s	     208 B/op	      14 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 2139471	       559.3 ns/op	 414.78 MB/s	     208 B/op	      14 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/json_iterator	19.396s

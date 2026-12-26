@@ -141,6 +141,186 @@ JSON_CAPS = {"json_encode": True, "json_decode": True, "protobuf_encode": False,
 PROTO_CAPS = {"json_encode": False, "json_decode": False, "protobuf_encode": True, "protobuf_decode": True}
 BOTH_CAPS = {"json_encode": True, "json_decode": True, "protobuf_encode": True, "protobuf_decode": True}
 
+# Prose for the Rust libraries. `{{kind:lib:Benchmark}}` placeholders are filled
+# from the current results (see fill_placeholders), so numbers stay in sync when
+# the suite is rerun or run on another platform. Profile percentages quoted in
+# why_faster come from CPU profiles taken on the Apple M5 host (`go test
+# -cpuprofile` for BaoHuLu, macOS `sample` for the Rust binary) and are labelled so.
+RUST_CONCLUSION = (
+    "- **Rust 库对比**：JSON 方面，sonic-rs 的 AllTypes 编码为 BaoHuLu 的 {{ratio:sonic_rs:AllTypes_JSONEncode}}、"
+    "ValueTypes 编码为 {{ratio:sonic_rs:ValueTypes_JSONEncode}}；两个 Rust JSON 库的解码都快于 BaoHuLu"
+    "（AllTypes：simd-json {{ratio:simd_json:AllTypes_JSONDecode}}、sonic-rs {{ratio:sonic_rs:AllTypes_JSONDecode}}；"
+    "ValueTypes：sonic-rs {{ratio:sonic_rs:ValueTypes_JSONDecode}}、simd-json {{ratio:simd_json:ValueTypes_JSONDecode}}），"
+    "但 AllTypes 解码要 {{allocs:simd_json:AllTypes_JSONDecode}}～{{allocs:sonic_rs:AllTypes_JSONDecode}} allocs/op"
+    "（BaoHuLu {{allocs:baohulu:AllTypes_JSONDecode}}）。Protobuf 方面，quick-protobuf 的 AllTypes 编码为 BaoHuLu 的 "
+    "{{ratio:quick_protobuf:AllTypes_ProtobufEncode}}、prost 为 {{ratio:prost:AllTypes_ProtobufEncode}}；其余 3 个 Protobuf 维度 "
+    "BaoHuLu 领先：ValueTypes 编码 {{ns:baohulu:ValueTypes_ProtobufEncode}} ns/op（prost {{ns:prost:ValueTypes_ProtobufEncode}}、"
+    "quick-protobuf {{ns:quick_protobuf:ValueTypes_ProtobufEncode}}），AllTypes 解码 {{ns:baohulu:AllTypes_ProtobufDecode}} ns/op"
+    "（quick-protobuf {{ns:quick_protobuf:AllTypes_ProtobufDecode}}、prost {{ns:prost:AllTypes_ProtobufDecode}}；"
+    "即使是零拷贝 `Cow` 版本 {{ns:quick_protobuf:AllTypes_ProtobufDecodeBorrowed}}、hashbrown 版本 "
+    "{{ns:quick_protobuf:AllTypes_ProtobufDecodeHashbrown}} ns/op 也仍落后）。这与 BaoHuLu `Readonly*` + `Reset()` 复用 map/slice 容量和 "
+    "parser cache 的设计一致（{{allocs:baohulu:AllTypes_ProtobufDecode}} allocs/op），而 Rust 库在“每次新建对象”的口径下要逐条分配。"
+    "Rust 编码领先的主因是 map 迭代：2026-12-26 Apple M5 拆解实验中，遍历一个 map entry Go 需要 4.24 ns（每个元素一次非内联的 "
+    "`runtime.mapIterNext`），Rust 只要 0.51 ns；BaoHuLu 的 AllTypes Protobuf 编码约一半时间（≈30 µs / 60 µs）花在 map 迭代上，"
+    "扣除后与 quick-protobuf 写字节的成本（≈30 µs）几乎相同，而 quick-protobuf 遍历 map 的次数反而多 1.8 倍。"
+    "JSON 编码的 profile 中 map 迭代也约占 BaoHuLu 的 21%。因此减少 map 遍历次数（例如嵌套消息先预留长度前缀、写完后回填，"
+    "避免 `ProtobufSize` + 写入两遍遍历）是 BaoHuLu AllTypes 编码最直接的优化方向。"
+)
+
+RUST_SONIC_IMPLEMENTATION = (
+    "CloudWeGo（字节跳动）的 Rust 版 sonic：serde 兼容、基于 SIMD（aarch64 NEON；x86 上需要 "
+    "`-C target-cpu=native` 才启用 AVX2）的 JSON 库。解码时直接从 JSON 字节流驱动 serde visitor 写入结构体，"
+    "不构建中间 tape/DOM；编码用 SIMD（16/32 字节一组）检查需要转义的字符，整数用 itoa、浮点用 zmij 格式化，"
+    "并通过 `WriteExt::reserve_with` 预留容量后直接写入调用方的 `Vec<u8>`。"
+    "本 benchmark 与 simd-json 共用 `rust/src/json_model.rs` 中同一份手写 serde 模型（字段名与 Go 模型的 JSON tag 一致，"
+    "map 为 `std::collections::HashMap`，`next` 为 `Option<Box<AllTypes>>`，bytes 用 base64 newtype，零值省略）。"
+    "编码复用调用方 buffer；解码每次构造新的结构体，字符串/bytes/map key 都从输入复制，与 Go 第三方库口径一致。"
+)
+RUST_SONIC_NOTES = (
+    "AllTypes 编码 {{ns:sonic_rs:AllTypes_JSONEncode}} ns/op（BaoHuLu 的 {{ratio:sonic_rs:AllTypes_JSONEncode}}），"
+    "0 allocs/op；ValueTypes 编码 {{ns:sonic_rs:ValueTypes_JSONEncode}} ns/op，与 BaoHuLu（{{ns:baohulu:ValueTypes_JSONEncode}} ns/op）"
+    "基本持平（{{ratio:sonic_rs:ValueTypes_JSONEncode}}）。解码：AllTypes 为 BaoHuLu 的 {{ratio:sonic_rs:AllTypes_JSONDecode}}"
+    "（{{allocs:sonic_rs:AllTypes_JSONDecode}} allocs/op、~{{kb:sonic_rs:AllTypes_JSONDecode}}/op，BaoHuLu 为 "
+    "{{allocs:baohulu:AllTypes_JSONDecode}} allocs/op；同口径下 simd-json 为 {{ratio:simd_json:AllTypes_JSONDecode}}），"
+    "ValueTypes 为 {{ratio:sonic_rs:ValueTypes_JSONDecode}}（0 allocs/op，simd-json 为 {{ratio:simd_json:ValueTypes_JSONDecode}}）。"
+    "AllTypes 解码的分配来自 map key 字符串、`Tags`、`m13` 的 bytes 以及每个 map 自身，"
+    "这是“每次解码新建对象”口径下的固有成本。"
+)
+RUST_SONIC_WHY = {
+    "AllTypes_JSONEncode": (
+        "Apple M5（darwin/arm64）上的 CPU profile：BaoHuLu `AllTypes.ToJSON` 约 21% 时间在 Go 运行时 map 迭代（`runtime.mapIterNext`，每个元素一次非内联调用），"
+        "约 25% 在 `strconv.AppendInt/AppendUint`（10 个整数 key map 的 key 和值），约 17% 在逐字节查表转义的 `utils.EncodeJSONString`。"
+        "sonic-rs 的 serde 派生代码按具体类型单态化，`HashMap` 迭代和 itoa 整数格式化都内联进序列化代码，profile 热点只剩 "
+        "SIMD 字符串转义（`serialize_str`）和 memcpy；输出用 `reserve_with` 预留后裸指针写入复用 buffer，0 allocs/op。"
+    ),
+    "ValueTypes_JSONEncode": (
+        "serde 单态化的序列化代码直接写入复用 buffer，14 个标量字段用 itoa/zmij 格式化，0 allocs/op。"
+    ),
+    "AllTypes_JSONDecode": (
+        "sonic-rs 不建 AST/tape，SIMD 扫描字符串和空白后直接由 serde visitor 写入目标结构体；"
+        "BaoHuLu 需要先构建 `fastjson` AST 再第二遍访问字段。sonic-rs 每次解码都要重新分配 map/字符串"
+        "（{{allocs:sonic_rs:AllTypes_JSONDecode}} allocs/op），但单遍解析省下的时间更多。"
+    ),
+    "ValueTypes_JSONDecode": (
+        "232 字节的纯标量消息：serde 生成的字段匹配 + SIMD 空白/字符串扫描直接写入结构体，0 allocs/op，"
+        "固定开销远低于 BaoHuLu 的 `fastjson` AST 构建 + `Object.Visit`。"
+    ),
+}
+
+RUST_SIMD_JSON_IMPLEMENTATION = (
+    "simdjson 的 Rust 移植（simd-lite）：stage 1 用 SIMD 一次性定位结构字符并校验 UTF-8，stage 2 生成 tape，"
+    "serde 反序列化再遍历 tape 写入结构体。它在原地反转义字符串，因此 API 需要可变输入 `&mut [u8]`："
+    "主指标每次迭代把 canonical 输入拷贝到复用的 `Vec<u8>`（这次拷贝计入计时），并复用 `simd_json::Buffers`"
+    "（结构索引与字符串缓冲）；不复用的 `clone()` + `from_slice` 放在附录。编码走 serde 序列化器，字符串转义使用 "
+    "`value-trait` 的 SIMD 扫描（aarch64 NEON / x86 AVX2·SSE2），整数/浮点用 itoa/ryu；主指标用 `to_writer` 写入复用的 "
+    "`Vec<u8>`（经由通用 `io::Write`），分配版 `to_vec` 放在附录。与 sonic-rs 共用同一份 serde 模型（`rust/src/json_model.rs`）。"
+)
+RUST_SIMD_JSON_NOTES = (
+    "AllTypes 解码为 BaoHuLu 的 {{ratio:simd_json:AllTypes_JSONDecode}}（Rust 库中最快），"
+    "B/op 约 {{kb:simd_json:AllTypes_JSONDecode}}（每次解码新建的 tape + 结构体内容），{{allocs:simd_json:AllTypes_JSONDecode}} allocs/op；"
+    "ValueTypes 解码为 {{ratio:simd_json:ValueTypes_JSONDecode}}，每次仍分配 1 次 tape。不复用输入拷贝和 `Buffers` 的附录版本在 AllTypes 上"
+    "几乎没有差别（{{ns:simd_json:AllTypes_JSONDecodeNoReuse}} ns/op），在 ValueTypes 上则慢约一倍"
+    "（{{ns:simd_json:ValueTypes_JSONDecodeNoReuse}} vs {{ns:simd_json:ValueTypes_JSONDecode}} ns/op），小消息上缓冲复用很重要。"
+    "编码 AllTypes 为 BaoHuLu 的 {{ratio:simd_json:AllTypes_JSONEncode}}、ValueTypes 为 {{ratio:simd_json:ValueTypes_JSONEncode}}，"
+    "明显慢于同为 serde + SIMD 转义的 sonic-rs（AllTypes {{ns:simd_json:AllTypes_JSONEncode}} vs {{ns:sonic_rs:AllTypes_JSONEncode}} ns/op）；"
+    "主指标的 `to_writer` 经由通用 `io::Write` 写入，附录中分配版 `to_vec`（内部直接写 `Vec`）反而更快"
+    "（AllTypes {{ns:simd_json:AllTypes_JSONEncodeAlloc}} ns/op）。"
+)
+RUST_SIMD_JSON_WHY = {
+    "AllTypes_JSONDecode": (
+        "stage 1 用 SIMD 一次性完成结构索引和 UTF-8 校验，字符串在输入缓冲内原地反转义；"
+        "serde 单态化代码随后顺序遍历 tape 写入结构体。BaoHuLu 的 `fastjson` 逐字节构建 AST，再第二遍访问字段，"
+        "因此即使 simd-json 每次要拷贝 128 KB 输入、为 map/字符串分配内存，整体仍更快。"
+    ),
+    "ValueTypes_JSONDecode": (
+        "232 字节输入上 SIMD 结构索引和 serde 单态化字段匹配的固定开销很低；`Buffers` 复用后每次只分配 1 次 tape。"
+    ),
+    "AllTypes_JSONEncode": (
+        "serde 单态化的序列化代码直接写入复用 buffer（0 allocs/op），字符串转义用 SIMD 扫描，整数/浮点用 itoa/ryu。"
+    ),
+    "ValueTypes_JSONEncode": (
+        "serde 单态化的序列化代码直接写入复用 buffer，0 allocs/op。"
+    ),
+}
+
+RUST_PROST_IMPLEMENTATION = (
+    "Rust 生态事实标准的 protobuf 实现（tonic 默认使用）。`prost-build` 从 `proto/bench.proto` 生成普通 Rust struct"
+    "（`String`/`Vec<u8>`/`std::collections::HashMap`，递归字段为 `Option<Box<AllTypes>>`）和 `#[derive(Message)]` "
+    "展开的编解码代码，无反射。`encode` 先计算 `encoded_len()` 检查容量，再写入复用的 `Vec<u8>`；嵌套消息和 map entry "
+    "的长度前缀在写入时再计算一次。prost 会省略 map entry 中等于默认值的 key/value（例如 key 为 0），"
+    "所以 AllTypes 输出为 80,717 字节，比 canonical 少 122 字节，语义一致（MB/s 仍按 canonical 80,839 字节计算）。"
+    "附录包含分配版 `encode_to_vec` 和复用消息的 `clear()` + `merge()` 解码。"
+)
+RUST_PROST_NOTES = (
+    "AllTypes 编码为 BaoHuLu 的 {{ratio:prost:AllTypes_ProtobufEncode}}（基本持平）；Apple M5 上的 profile 中约 44% 时间在非内联的 "
+    "`prost::encoding::varint::encode_varint`（逐字节 `BufMut::put_u8`）。ValueTypes 编码 {{ns:prost:ValueTypes_ProtobufEncode}} ns/op"
+    "（BaoHuLu {{ns:baohulu:ValueTypes_ProtobufEncode}} ns/op：BaoHuLu 对纯值类型消息按生成期已知的最大长度一次预留、单遍写入，"
+    "省掉了 `encoded_len()` 这一遍）。AllTypes 解码为 BaoHuLu 的 {{ratio:prost:AllTypes_ProtobufDecode}}"
+    "（{{allocs:prost:AllTypes_ProtobufDecode}} allocs/op，BaoHuLu 为 {{allocs:baohulu:AllTypes_ProtobufDecode}}）；"
+    "复用消息的 `clear()+merge()` 附录为 {{ns:prost:AllTypes_ProtobufDecodeReuse}} ns/op，只保留了顶层容量，"
+    "嵌套消息、map 条目和字符串每次仍重新分配（{{allocs:prost:AllTypes_ProtobufDecodeReuse}} allocs/op）。"
+    "ValueTypes 解码为 BaoHuLu 的 {{ratio:prost:ValueTypes_ProtobufDecode}}。"
+)
+RUST_PROST_WHY = {
+    "AllTypes_ProtobufEncode": (
+        "prost 同样享有 Rust `HashMap` 内联迭代的低成本（见 quick-protobuf 报告中的拆解：Go 4.24 ns/entry，Rust 0.51 ns/entry），"
+        "但 Apple M5 上的 profile 显示它约 44% 时间在非内联的 `encode_varint`（逐字节 `BufMut::put_u8`），写字节部分明显慢于 "
+        "quick-protobuf，把 map 迭代上的优势基本抵消，因此只比 BaoHuLu 略快；另外 prost 省略 map entry 中的默认 key，少写 122 字节。"
+    ),
+    "ValueTypes_ProtobufEncode": (
+        "14 个标量字段的 `encoded_len` + 写入内联为直线代码，写入复用 `Vec<u8>`（`BufMut`）。"
+    ),
+    "ValueTypes_ProtobufDecode": (
+        "`decode` 对每个字段号生成内联的 `match` 分派和 varint/fixed 读取，纯标量消息 0 allocs/op。"
+    ),
+    "AllTypes_ProtobufDecode": (
+        "生成的 `merge_field` 直接按字段号分派并内联 varint 读取；但每次解码都要新建 map、字符串和嵌套消息。"
+    ),
+}
+
+RUST_QPB_IMPLEMENTATION = (
+    "纯 Rust 的 protobuf 实现，`pb-rs` 在构建时生成 struct 与 `MessageRead`/`MessageWrite` 实现"
+    "（按完整 tag 值 `match` 分派、直接读写，无反射）。pb-rs 默认生成借用输入的 `Cow<'a, str>`/`Cow<'a, [u8]>`"
+    "（零拷贝）；为了与其它库“字符串/bytes 从输入复制”的口径一致，主指标使用 `dont_use_cow` 生成的 owned 版本"
+    "（`String`/`Vec<u8>`，map 为 `std::collections::HashMap`），零拷贝版本和 `hashbrown`（foldhash）map 版本放在附录。"
+    "编码先调用 `get_size()`，再通过 `Writer<BytesWriter>` 写入复用的字节切片（size 计算计入计时，"
+    "与 Go 套件的 `fastpb.Size + FastWrite` 口径一致）；输出与 canonical 等长（80,839 字节）。"
+)
+RUST_QPB_NOTES = (
+    "AllTypes 编码 {{ns:quick_protobuf:AllTypes_ProtobufEncode}} ns/op（BaoHuLu 的 {{ratio:quick_protobuf:AllTypes_ProtobufEncode}}），"
+    "ValueTypes 编码 {{ns:quick_protobuf:ValueTypes_ProtobufEncode}} ns/op（BaoHuLu 的 {{ratio:quick_protobuf:ValueTypes_ProtobufEncode}}；"
+    "`get_size()` + 带边界检查的 `BytesWriter` 写入，对 59 字节消息固定开销偏高）。AllTypes 解码为 BaoHuLu 的 "
+    "{{ratio:quick_protobuf:AllTypes_ProtobufDecode}}（{{allocs:quick_protobuf:AllTypes_ProtobufDecode}} allocs/op）；"
+    "附录中零拷贝 `Cow` 版本降到 {{allocs:quick_protobuf:AllTypes_ProtobufDecodeBorrowed}} allocs/op、"
+    "{{ns:quick_protobuf:AllTypes_ProtobufDecodeBorrowed}} ns/op，只把 map 换成 hashbrown（foldhash）的版本为 "
+    "{{ns:quick_protobuf:AllTypes_ProtobufDecodeHashbrown}} ns/op（主指标 {{ns:quick_protobuf:AllTypes_ProtobufDecode}} ns/op），"
+    "说明逐条复制字符串/bytes 和 std SipHash-1-3 哈希插入 map 都是 AllTypes 解码的显著成本；但单独去掉其中任一项后仍慢于 BaoHuLu"
+    "（{{ns:baohulu:AllTypes_ProtobufDecode}} ns/op），差距主要与 BaoHuLu `Readonly*` + `Reset()` 复用 map/slice 容量有关"
+    "（{{allocs:baohulu:AllTypes_ProtobufDecode}} allocs/op）。"
+    "ValueTypes 解码为 BaoHuLu 的 {{ratio:quick_protobuf:ValueTypes_ProtobufDecode}}。"
+)
+RUST_QPB_WHY = {
+    "AllTypes_ProtobufEncode": (
+        "两者做的是同一类工作（每个 map entry 都写 tag、长度、key、value），而且 quick-protobuf 做得更多："
+        "`get_size()` 先算整棵树，写 `next`/`children` 时 `Writer::write_message` 又各算一次，每次编码共遍历 map entry "
+        "12,726 次，BaoHuLu 只需 7,070 次（顶层 1 次，`next`、`children[0]` 各 2 次）。2026-12-26 在 Apple M5 上的拆解实验："
+        "只遍历一遍全部 4,243 个 map entry、不编码，Go 需要 18.0 µs（4.24 ns/entry，`for range` 每个元素一次非内联的 "
+        "`runtime.mapIterNext` 调用），Rust 只要 2.18 µs（0.51 ns/entry，hashbrown 迭代器内联为按控制字节组的位掩码扫描）。"
+        "按访问次数折算，map 迭代在 BaoHuLu 中约占 30 µs，在 quick-protobuf 中约 6.5 µs；扣除迭代后两者写字节的部分都约 30 µs，"
+        "几乎相同。也就是说差距几乎全部来自 Go 的 map 迭代开销，而不是 quick-protobuf 少做了工作。"
+        "（整棵树的 size 计算：quick-protobuf `get_size()` 4.45 µs，BaoHuLu `ProtobufSize()` 20.0 µs，差别同样主要来自 map 迭代。）"
+    ),
+    "ValueTypes_ProtobufEncode": (
+        "生成代码对 14 个标量字段直接 `write_with_tag`，`get_size` + 写入全部内联。"
+    ),
+    "ValueTypes_ProtobufDecode": (
+        "`from_reader` 按完整 tag 值 `match` 分派，每个字段一次内联读取，0 allocs/op。"
+    ),
+    "AllTypes_ProtobufDecode": (
+        "按完整 tag 值 `match` 分派、packed 字段直接读取；但每次解码都会新建 map、字符串和嵌套消息。"
+    ),
+}
+
 LIBRARIES: list[dict[str, Any]] = [
     {
         "id": "baohulu",
@@ -357,23 +537,24 @@ LIBRARIES: list[dict[str, Any]] = [
         "implementation": (
             "jx 本身是一个低层流式 JSON 编解码库，不提供反射式结构体映射。为了公平测试，本 benchmark "
             "在 `internal/jxcodec` 中为 `AllTypes`/`ValueTypes` 手写了 schema 专用编解码器：编码复用 "
-            "`jx.Encoder`，解码复用 `AllTypes` 状态（`Reset` 清空 map 但保留容量，字符串/字节复用 arena），"
-            "直接按 key 扫描字段，不构建 AST。"
+            "`jx.Encoder`；解码与其它第三方库一致，每次迭代把目标 `AllTypes`/`ValueTypes` 赋为零值，"
+            "map 按需创建，嵌套消息用 `new` 分配，字符串/字节/map key 从输入复制（不使用预分配 map、"
+            "对象池或 arena），只复用 `jx.Decoder`；直接按 key 扫描字段，不构建 AST。"
         ),
         "performance_notes": (
-            "jx 在 AllTypes/ValueTypes JSON decode 上均超过 BaoHuLu（因为手写 schema 解码器"
-            "避免了 AST 和分配）；其编码输出把 `\\b`/`\\f` 转义为 `\\u0008`/`\\u000c`，AllTypes 输出"
+            "jx 解码不构建 AST，ValueTypes（纯标量、0 allocs/op）JSON decode 的固定开销低于 BaoHuLu；"
+            "AllTypes 解码需要为每个 map、嵌套消息、字符串和字节切片分配内存，分配成本与 easyjson "
+            "等生成式解码器同一量级。其编码输出把 `\\b`/`\\f` 转义为 `\\u0008`/`\\u000c`，AllTypes 输出"
             "比 canonical JSON 多 24 字节。本报告 MB/s 仍按 canonical 数据大小计算，且语义一致性测试通过。"
         ),
         "why_faster": {
             "AllTypes_JSONDecode": (
-                "jx 是流式低层解码器；本 benchmark 的 `internal/jxcodec` 直接按字段扫描并写入复用状态，"
-                "map 清空但保留容量、字符串/字节使用可复用 arena，达到 0 allocs/op。BaoHuLu 的 "
-                "`ReadonlyAllTypes.FromJSON` 仍要构建 `fastjson` AST，且每次 `Reset` 后都会释放并重建字符串 "
-                "arena，加上 parser/map 相关分配约 62 allocs/op，因此在 AllTypes 解码上被 jx 超过。"
+                "jx 是流式低层解码器，`internal/jxcodec` 直接按字段扫描写入目标结构体，不构建 AST；"
+                "虽然每次解码都要重新分配 map/嵌套消息/字符串，但省掉了 BaoHuLu `ReadonlyAllTypes.FromJSON` "
+                "构建 `fastjson` AST 的开销。"
             ),
             "ValueTypes_JSONDecode": (
-                "ValueTypes 只有 14 个标量字段；jx 的专用扫描器不需要 AST，直接读取字段并写入复用结构体，"
+                "ValueTypes 只有 14 个标量字段；jx 的专用扫描器不需要 AST，直接读取字段并写入零值结构体，"
                 "固定开销低于 BaoHuLu 的 `fastjson` AST 构建 + `Object.Visit` 路径。"
             ),
         },
@@ -592,8 +773,97 @@ LIBRARIES: list[dict[str, Any]] = [
             },
         },
     },
+    # -----------------------------------------------------------------------
+    # Rust libraries: one crate in rust/ (run by rust/run.sh), see run_rust().
+    # -----------------------------------------------------------------------
+    {
+        "id": "sonic_rs",
+        "name": "sonic-rs (Rust)",
+        "chart_name": "sonic-rs (Rust)",
+        "version": "0.5.12",
+        "language": "Rust",
+        "url": "https://github.com/cloudwego/sonic-rs",
+        "package": "./rust",
+        "test_dir": "rust",
+        "runner": "rust",
+        "capabilities": JSON_CAPS,
+        "api": "`sonic_rs::to_writer(&mut Vec<u8>, &T)`（复用 buffer）/ `sonic_rs::from_slice::<T>`；serde 模型见 `rust/src/json_model.rs`",
+        "implementation": RUST_SONIC_IMPLEMENTATION,
+        "performance_notes": RUST_SONIC_NOTES,
+        "why_faster": RUST_SONIC_WHY,
+        "appendix_notes": {
+            "AllTypes_JSONEncodeAlloc": "`sonic_rs::to_vec` 分配版编码（每次返回新 `Vec<u8>`）。",
+            "ValueTypes_JSONEncodeAlloc": "`sonic_rs::to_vec` 分配版编码（ValueTypes）。",
+        },
+    },
+    {
+        "id": "simd_json",
+        "name": "simd-json (Rust)",
+        "chart_name": "simd-json (Rust)",
+        "version": "0.19.0",
+        "language": "Rust",
+        "url": "https://github.com/simd-lite/simd-json",
+        "package": "./rust",
+        "test_dir": "rust",
+        "runner": "rust",
+        "capabilities": JSON_CAPS,
+        "api": "`simd_json::serde::to_writer`（复用 buffer）/ `simd_json::serde::from_slice_with_buffers`（复用 `Buffers`，每次拷贝输入）",
+        "implementation": RUST_SIMD_JSON_IMPLEMENTATION,
+        "performance_notes": RUST_SIMD_JSON_NOTES,
+        "why_faster": RUST_SIMD_JSON_WHY,
+        "appendix_notes": {
+            "AllTypes_JSONEncodeAlloc": "`simd_json::serde::to_vec` 分配版编码。",
+            "ValueTypes_JSONEncodeAlloc": "`simd_json::serde::to_vec` 分配版编码（ValueTypes）。",
+            "AllTypes_JSONDecodeNoReuse": "最简用法：`data.clone()` + `simd_json::serde::from_slice`，不复用输入拷贝和 `Buffers`。",
+            "ValueTypes_JSONDecodeNoReuse": "最简用法 `data.clone()` + `simd_json::serde::from_slice`（ValueTypes），不复用输入拷贝和 `Buffers`。",
+        },
+    },
+    {
+        "id": "prost",
+        "name": "prost (Rust)",
+        "chart_name": "prost (Rust)",
+        "version": "0.14.6（prost-build 0.14.6 生成代码）",
+        "language": "Rust",
+        "url": "https://github.com/tokio-rs/prost",
+        "package": "./rust",
+        "test_dir": "rust",
+        "runner": "rust",
+        "capabilities": PROTO_CAPS,
+        "api": "`Message::encode(&mut Vec<u8>)`（内部 `encoded_len()` + 写入，复用 buffer）/ `Message::decode(&[u8])`",
+        "implementation": RUST_PROST_IMPLEMENTATION,
+        "performance_notes": RUST_PROST_NOTES,
+        "why_faster": RUST_PROST_WHY,
+        "appendix_notes": {
+            "AllTypes_ProtobufEncodeAlloc": "`encode_to_vec()` 分配版编码。",
+            "ValueTypes_ProtobufEncodeAlloc": "`encode_to_vec()` 分配版编码（ValueTypes）。",
+            "AllTypes_ProtobufDecodeReuse": "复用同一个消息：`clear()` + `merge()`，保留顶层 map/Vec/String 容量（最接近 BaoHuLu `Readonly*` + `Reset()` 的用法）。",
+            "ValueTypes_ProtobufDecodeReuse": "复用同一个 ValueTypes 消息：`clear()` + `merge()`。",
+        },
+    },
+    {
+        "id": "quick_protobuf",
+        "name": "quick-protobuf (Rust)",
+        "chart_name": "quick-protobuf (Rust)",
+        "version": "0.8.1（pb-rs 0.10.0 生成代码）",
+        "language": "Rust",
+        "url": "https://github.com/tafia/quick-protobuf",
+        "package": "./rust",
+        "test_dir": "rust",
+        "runner": "rust",
+        "capabilities": PROTO_CAPS,
+        "api": "`get_size()` + `write_message(&mut Writer<BytesWriter>)`（复用 buffer）/ `MessageRead::from_reader(&mut BytesReader, &[u8])`",
+        "implementation": RUST_QPB_IMPLEMENTATION,
+        "performance_notes": RUST_QPB_NOTES,
+        "why_faster": RUST_QPB_WHY,
+        "appendix_notes": {
+            "AllTypes_ProtobufDecodeBorrowed": "pb-rs 默认生成的 `Cow<'a, str>` / `Cow<'a, [u8]>` 版本：字符串和 bytes 直接借用输入（零拷贝），只剩 map/Vec 本身的分配。",
+            "AllTypes_ProtobufEncodeHashbrown": "与主指标相同的 owned 生成代码，但 map 为 `hashbrown::HashMap`（foldhash）。",
+            "AllTypes_ProtobufDecodeHashbrown": "与主指标相同的 owned 生成代码，只把 map 换成 `hashbrown::HashMap`（hasher 从 std SipHash-1-3 换成 foldhash），用于量化 hasher 的成本。",
+        },
+    },
 ]
 LIB_BY_ID = {lib["id"]: lib for lib in LIBRARIES}
+RUST_LIB_IDS = [lib["id"] for lib in LIBRARIES if lib.get("runner") == "rust"]
 LIB_ORDER = [lib["id"] for lib in LIBRARIES]
 
 
@@ -825,6 +1095,9 @@ def collect_environment(go_bin: str, binding: CPUBinding) -> dict[str, Any]:
         "goarch": goarch,
         "clang_version": output(["clang++", "--version"]).splitlines()[0] if shutil.which("clang++") else "",
         "cxxflags": os.environ.get("CXXFLAGS") or DEFAULT_CXXFLAGS,
+        "rustc_version": output(["rustc", "--version"]) if shutil.which("rustc") else "",
+        "rustflags": os.environ.get("RUSTFLAGS") or DEFAULT_RUSTFLAGS,
+        "rust_crates": rust_crate_versions(),
         "python_version": platform.python_version(),
     }
 
@@ -942,6 +1215,97 @@ def run_native_simdjson(count: int, benchtime: str, binding: CPUBinding) -> dict
     return native
 
 
+RUST_DIR = BENCH_ROOT / "rust"
+DEFAULT_RUSTFLAGS = "-C target-cpu=native"  # Must match the default in rust/run.sh.
+
+
+def rust_crate_versions() -> dict[str, str]:
+    """Versions of the benchmarked crates as pinned by rust/Cargo.lock."""
+    wanted = {"sonic-rs", "simd-json", "prost", "prost-build", "quick-protobuf", "pb-rs", "serde", "hashbrown"}
+    versions: dict[str, str] = {}
+    try:
+        text = (RUST_DIR / "Cargo.lock").read_text(encoding="utf-8")
+    except OSError:
+        return versions
+    for block in text.split("[[package]]"):
+        name = re.search(r'^name = "([^"]+)"', block, re.M)
+        version = re.search(r'^version = "([^"]+)"', block, re.M)
+        if name and version and name.group(1) in wanted:
+            versions[name.group(1)] = version.group(1)
+    return versions
+
+
+def run_rust(
+    lib_ids: list[str],
+    count: int,
+    benchtime: str,
+    binding: CPUBinding,
+) -> dict[str, dict[str, Any]]:
+    """Build and run rust/run.sh once for all selected Rust libraries.
+
+    The binary verifies every library against the canonical data first, then
+    prints one JSON line per sample; samples are grouped exactly like
+    `go test -count=N` output so the rest of the pipeline is shared.
+    """
+    duration_ms = parse_benchtime_ms(benchtime)
+    script = RUST_DIR / "run.sh"
+    rust_args = [
+        str(script),
+        "--libs", ",".join(lib_ids),
+        "--samples", str(count),
+        "--duration-ms", str(duration_ms),
+    ]
+    command = [*pcore_prefix(binding), *rust_args]
+    result = run_command(command, cwd=BENCH_ROOT, env=pcore_env(binding))
+    RAW_DIR.mkdir(parents=True, exist_ok=True)
+    raw_path = RAW_DIR / "rust.jsonl"
+    display_command = [
+        *binding_display_prefix(binding, include_gomaxprocs=False),
+        "./rust/run.sh",
+        *rust_args[1:],
+    ]
+    raw_header = f"# command: {' '.join(display_command)}\n"
+    raw_header += f"# RUSTFLAGS: {os.environ.get('RUSTFLAGS') or DEFAULT_RUSTFLAGS}\n"
+    if binding.enabled:
+        raw_header += f"# cpu_binding: {binding.method}\n"
+    raw_path.write_text(raw_header + result.stdout, encoding="utf-8")
+    if result.returncode != 0:
+        raise SystemExit(f"运行 Rust benchmark 失败（exit {result.returncode}）：\n{result.stdout}")
+
+    samples: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    payload: dict[tuple[str, str], int] = {}
+    verify: dict[str, dict[str, Any]] = {}
+    for line in result.stdout.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        row = json.loads(line)
+        if "verify" in row:
+            verify[row["library"]] = {k: v for k, v in row.items() if k not in ("verify", "library")}
+            continue
+        lib_id, name = row["library"], row["benchmark"]
+        payload[(lib_id, name)] = int(row["bytes"])
+        samples.setdefault(lib_id, {}).setdefault(name, []).append(
+            {
+                "iterations": int(row["iterations"]),
+                "ns_per_op": float(row["ns_per_op"]),
+                "reported_mb_per_sec": float(row["mb_per_sec"]),
+                "b_per_op": int(row["b_per_op"]),
+                "allocs_per_op": int(row["allocs_per_op"]),
+            }
+        )
+    entries: dict[str, dict[str, Any]] = {}
+    for lib_id in lib_ids:
+        benchmarks = {
+            name: build_benchmark_result(rows, payload[(lib_id, name)])
+            for name, rows in samples.get(lib_id, {}).items()
+        }
+        if not benchmarks:
+            raise SystemExit(f"Rust benchmark 没有输出 {lib_id} 的结果")
+        entries[lib_id] = {"benchmarks": benchmarks, "verify": verify.get(lib_id, {})}
+    return entries
+
+
 def read_loadavg() -> str:
     try:
         return " ".join(Path("/proc/loadavg").read_text().split()[:3])
@@ -965,7 +1329,7 @@ def run_all(args: argparse.Namespace) -> dict[str, Any]:
     libraries: dict[str, Any] = existing.get("libraries", {}) if args.only else {}
     for lib in LIBRARIES:
         lib_id = lib["id"]
-        if lib_id not in selected:
+        if lib_id not in selected or lib.get("runner") == "rust":
             continue
         print(f"==> running {lib_id} ...", flush=True)
         if lib_id == "simdjson":
@@ -988,6 +1352,16 @@ def run_all(args: argparse.Namespace) -> dict[str, Any]:
         else:
             libraries[lib_id] = run_go_library(go_bin, lib, args.benchtime, args.count, sizes, binding)
 
+    rust_selected = [lib_id for lib_id in RUST_LIB_IDS if lib_id in selected]
+    if rust_selected and not args.skip_rust:
+        print(f"==> running Rust benchmarks ({', '.join(rust_selected)}) ...", flush=True)
+        libraries.update(run_rust(rust_selected, args.count, args.benchtime, binding))
+    elif rust_selected:
+        # --skip-rust: keep previously recorded Rust results, if any.
+        for lib_id in rust_selected:
+            if lib_id in existing.get("libraries", {}):
+                libraries[lib_id] = existing["libraries"][lib_id]
+
     ordered_libraries = {lib_id: libraries[lib_id] for lib_id in LIB_ORDER if lib_id in libraries}
     binding_prefix = " ".join(binding_display_prefix(binding))
     if binding_prefix:
@@ -1005,6 +1379,11 @@ def run_all(args: argparse.Namespace) -> dict[str, Any]:
         "benchmark_command": (
             f"{binding_prefix}go test <package> -run '^$' -bench . -benchmem "
             f"-benchtime={args.benchtime} -count={args.count}"
+        ),
+        "rust_command": (
+            f"{' '.join(binding_display_prefix(binding, include_gomaxprocs=False))}"
+            f"{' ' if binding.enabled else ''}./rust/run.sh --libs <ids> --samples {args.count} "
+            f"--duration-ms {parse_benchtime_ms(args.benchtime)}"
         ),
         "cpu_binding": {
             "enabled": binding.enabled,
@@ -1319,7 +1698,7 @@ def render_library_report(lib: dict[str, Any], results: dict[str, Any], payloads
     lines.append(f"| 版本 | {lib['version']} |")
     lines.append(f"| 语言 | {lib['language']} |")
     lines.append(f"| 仓库 | {lib['url']} |")
-    lines.append(f"| 测试目录 | `test/benchmark/{lib_id}` |")
+    lines.append(f"| 测试目录 | `test/benchmark/{lib.get('test_dir', lib_id)}` |")
     lines.append(f"| 调用 API | {lib['api']} |")
     lines.append("")
 
@@ -1417,6 +1796,39 @@ def render_library_report(lib: dict[str, Any], results: dict[str, Any], payloads
                 f"{fmt_float(row['ns_per_op'])} | {fmt_int(row.get('b_per_op', 0))} | {fmt_int(row.get('allocs_per_op', 0))} |"
             )
         lines.append("")
+        notes = lib.get("appendix_notes", {})
+        described = [name for name in appendix_names if name in notes]
+        if described:
+            for name in described:
+                lines.append(f"- `{name}`：{notes[name]}")
+            lines.append("")
+
+    if lib.get("runner") == "rust":
+        env = results.get("environment", {})
+        lines.append("## Rust 构建与测量方式")
+        lines.append("")
+        lines.append(f"- 编译器：{env.get('rustc_version') or 'rustc'}；`RUSTFLAGS={env.get('rustflags') or DEFAULT_RUSTFLAGS}`；"
+                     "release profile：`opt-level=3`、`lto=\"fat\"`、`codegen-units=1`；依赖版本由 `rust/Cargo.lock` 固定。")
+        lines.append("- 计时：先做 N 翻倍的 ramp（同时作为预热）估算 ns/op，再按 benchtime 计算固定迭代次数，"
+                     f"运行 {results['count']} 个样本，取 ns/op 中位数（与 `go test -count` 的口径一致）。")
+        lines.append("- B/op、allocs/op：在计时之外单独运行最多 1,000 次，通过包装默认 `System` 分配器的计数 "
+                     "`GlobalAlloc` 统计每次操作的 `alloc`/`realloc` 次数和请求字节数（`realloc` 记为一次分配，"
+                     "类似 Go `append` 扩容）；计时循环中计数器关闭，不影响耗时。")
+        lines.append("- 解码计时包含上一次结果的 drop（释放内存）；Go 的 GC 则由后台 worker 并发完成，"
+                     "两者的内存回收成本计入方式不同。")
+        verify = entry.get("verify", {})
+        sizes = [
+            f"{key.removesuffix('_bytes')} {value:,} 字节"
+            for key, value in verify.items()
+            if key.endswith("_bytes")
+        ]
+        lines.append("- 编码输入：先在代码中构造结构体（`rust/src/benchdata.rs`，逐字段对应 Go 的 `benchdata.NewAllTypes()` / "
+                     "`NewValueTypes()`，map 预分配 101 容量），再通过结构体对象序列化；运行前校验构造出的结构体与 canonical 数据解码结果完全相等。"
+                     "计时循环写出的字节经过 `black_box`，防止编译器省略任何写入。")
+        lines.append("- 正确性：运行前先用 canonical 数据校验解码结果与编码输出（JSON 用 serde_json 做语义比较，"
+                     "protobuf 用 prost 重新解码比较）；每个编码 benchmark 计时结束后，再校验计时循环本身留在 buffer 中的输出。"
+                     + (f"本库实际输出：{'，'.join(sizes)}。" if sizes else ""))
+        lines.append("")
 
     if lib_id == "simdjson":
         lines.append("## simdjson 详细结果")
@@ -1474,10 +1886,16 @@ def render_library_report(lib: dict[str, Any], results: dict[str, Any], payloads
     pin = pin_prefix(results)
     go_prefix = pin + results_binding_prefix(results)
     native_prefix = pin + results_binding_prefix(results, include_gomaxprocs=False)
-    lines.append(
-        f"{go_prefix}go test {lib['package']} -run '^$' -bench . -benchmem "
-        f"-benchtime={results['benchtime']} -count={results['count']}"
-    )
+    if lib.get("runner") == "rust":
+        lines.append(
+            f"{native_prefix}./rust/run.sh --libs {lib_id} --samples {results['count']} "
+            f"--duration-ms {parse_benchtime_ms(results['benchtime'])}"
+        )
+    else:
+        lines.append(
+            f"{go_prefix}go test {lib['package']} -run '^$' -bench . -benchmem "
+            f"-benchtime={results['benchtime']} -count={results['count']}"
+        )
     if lib_id == "simdjson":
         lines.append(
             f"{native_prefix}./simdjson/native/run.sh --samples "
@@ -1518,12 +1936,23 @@ def simdjson_go_note(results: dict[str, Any]) -> str:
             "[simdjson 报告](simdjson.md)，但不计入排行榜；")
 
 
+def reported_libraries(results: dict[str, Any]) -> list[dict[str, Any]]:
+    """Libraries to report on: everything, except Rust libraries absent from
+    `results` (e.g. re-rendering a results.json recorded before they existed)."""
+    present = results.get("libraries", {})
+    return [lib for lib in LIBRARIES if lib.get("runner") != "rust" or lib["id"] in present]
+
+
 def render_global_report(results: dict[str, Any], payloads: dict[str, int]) -> str:
     env = results["environment"]
     lines: list[str] = []
     lines.append("# BaoHuLu 序列化/反序列化性能对比报告")
     lines.append("")
-    lines.append("本报告比较 BaoHuLu 与 13 个 JSON/protobuf 库在 `AllTypes`、`ValueTypes` 两种消息上的 "
+    has_rust = any(lib.get("runner") == "rust" and lib["id"] in results.get("libraries", {}) for lib in LIBRARIES)
+    others = [lib for lib in reported_libraries(results) if lib["id"] != "baohulu"]
+    rust_names = [lib["chart_name"].removesuffix(" (Rust)") for lib in others if lib.get("runner") == "rust"]
+    rust_text = f"（其中 {len(rust_names)} 个 Rust 库：{'、'.join(rust_names)}）" if rust_names else ""
+    lines.append(f"本报告比较 BaoHuLu 与 {len(others)} 个 JSON/protobuf 库{rust_text}在 `AllTypes`、`ValueTypes` 两种消息上的 "
                  "JSON/protobuf encode/decode 性能，共 8 个核心维度。所有代码位于 "
                  f"[`test/benchmark/`]({bench_root_link()})。")
     lines.append("")
@@ -1550,6 +1979,12 @@ def render_global_report(results: dict[str, Any], payloads: dict[str, int]) -> s
         lines.append(f"| 报告目录 | `{output_display}` |")
     lines.append(f"| Go | {env.get('go_version', '')} ({env.get('goos', '')}/{env.get('goarch', '')}) |")
     lines.append(f"| C++ 编译器 | {env.get('clang_version', '')} |")
+    if env.get("rustc_version"):
+        crates = env.get("rust_crates", {})
+        crate_text = "、".join(f"{name} {version}" for name, version in sorted(crates.items()))
+        lines.append(f"| Rust | {env['rustc_version']}；`RUSTFLAGS={env.get('rustflags') or DEFAULT_RUSTFLAGS}`；"
+                     "release + `lto=\"fat\"` + `codegen-units=1`"
+                     + (f"；crates（Cargo.lock）：{crate_text}" if crate_text else "") + " |")
     if env.get("cpu_affinity"):
         affinity = f"`{env['cpu_affinity']}`"
         core_type = env.get("cpu_affinity_core_type")
@@ -1557,7 +1992,8 @@ def render_global_report(results: dict[str, Any], payloads: dict[str, int]) -> s
             types = env.get("hybrid_core_types", {})
             type_desc = "，".join(f"{k}: `{v}`" for k, v in types.items())
             affinity += f"（{core_type}；本机 {type_desc}）"
-        affinity += f"；GOMAXPROCS={env.get('gomaxprocs', '?')}。`go test` 测试进程与 C++ simdjson 进程都继承该 CPU 亲和性"
+        inheritors = "`go test` 测试进程、C++ simdjson 与 Rust benchmark 进程都" if has_rust else "`go test` 测试进程与 C++ simdjson 进程都"
+        affinity += f"；GOMAXPROCS={env.get('gomaxprocs', '?')}。{inheritors}继承该 CPU 亲和性"
         lines.append(f"| CPU 绑定 | {affinity} |")
     if env.get("loadavg_start"):
         lines.append(f"| 系统负载 | loadavg（1/5/15 分钟）开始 `{env['loadavg_start']}`，结束 `{env.get('loadavg_end', '')}`；"
@@ -1567,7 +2003,10 @@ def render_global_report(results: dict[str, Any], payloads: dict[str, int]) -> s
         freq_text = f"，绑定核心最高 {int(freq) / 1e6:.1f} GHz" if freq and freq.isdigit() else ""
         epp = env.get("cpufreq_energy_performance_preference")
         lines.append(f"| 调频 | governor `{env['cpufreq_governor']}`" + (f"，EPP `{epp}`" if epp else "") + f"{freq_text} |")
-    lines.append(f"| 命令 | `{results['benchmark_command']}`；C++ simdjson 使用 `{env.get('cxxflags') or DEFAULT_CXXFLAGS}` |")
+    command_text = f"`{results['benchmark_command']}`"
+    if results.get("rust_command"):
+        command_text += f"；Rust：`{results['rust_command']}`"
+    lines.append(f"| 命令 | {command_text}；C++ simdjson 使用 `{env.get('cxxflags') or DEFAULT_CXXFLAGS}` |")
     lines.append(f"| 采样 | benchtime `{results['benchtime']}`，`-count={results['count']}`；表中取中位数 |")
     if pin_prefix(results):
         reports_rel = os.path.relpath(REPORTS_DIR, BENCH_ROOT)
@@ -1596,12 +2035,30 @@ def render_global_report(results: dict[str, Any], payloads: dict[str, int]) -> s
         lines.append(
             f"- CPU 绑定：本机 macOS Apple Silicon 有 P/E 两类核；macOS 没有公开的硬亲和 API，因此使用 "
             f"`taskpolicy -t 0 -l 0` 将任务提升到最高 latency/throughput QoS（调度器推荐 P 核），并设置 "
-            f"`GOMAXPROCS={env.get('p_cores')}` 限制 Go runtime 到 P 核数量；C++ simdjson 同样通过 "
-            f"`taskpolicy -t 0 -l 0` 运行。"
+            f"`GOMAXPROCS={env.get('p_cores')}` 限制 Go runtime 到 P 核数量；"
+            + ("C++ simdjson 和 Rust benchmark（单线程）" if has_rust else "C++ simdjson ")
+            + "同样通过 `taskpolicy -t 0 -l 0` 运行。"
         )
-    lines.append("- map 迭代顺序不确定，但所有编码器的 protobuf/JSON 字节长度一致（除上面 24 字节转义差异），语义一致性由各包测试验证。")
+    lines.append("- map 迭代顺序不确定，但所有编码器的 protobuf/JSON 字节长度一致（除上面 24 字节转义差异"
+                 + ("，以及下文 prost 省略默认 map key 的 122 字节差异" if has_rust else "")
+                 + "），语义一致性由各包测试验证。")
     lines.append(f"- {simdjson_go_note(results)}C++ simdjson v5.5.0 在同一台机器上运行。"
                  "全局榜单使用 DOM parse + 全量遍历作为主指标（最接近 decode 全部字段），on-demand 和 parse-only 放在附录；它不物化 Go struct。")
+    if has_rust:
+        lines.append("- **Rust 库**（标注 `(Rust)`）：`rust/` 下的独立 crate，由 `rust/run.sh` 构建（release + LTO + "
+                     "`-C target-cpu=native`）并运行，读取同一份 canonical 数据，运行前先做正确性校验。"
+                     "编码输入与 Go 一样先在代码中构造结构体（`rust/src/benchdata.rs` 逐字段对应 `benchdata.NewAllTypes()`，并校验与 canonical "
+                     "数据相等），再序列化该结构体；计时循环的输出经过 `black_box`，计时后再校验该输出。"
+                     "计时为“ramp 预热 + 固定迭代次数 × 样本数”取中位数；B/op、allocs/op 由计数 `GlobalAlloc`（包装默认 `System` 分配器）"
+                     "在计时之外单独统计。口径与 Go 第三方库一致：编码复用调用方 buffer（prost/quick-protobuf 的 size 计算计入计时），"
+                     "解码每次构造新对象，字符串/bytes/map key 从输入复制；map 一律使用库默认生成的 `std::collections::HashMap`"
+                     "（SipHash-1-3）。")
+        lines.append("- Rust JSON 库（sonic-rs、simd-json）通过 serde 驱动同一份手写模型（`rust/src/json_model.rs`），输出与 canonical 等长；"
+                     "simd-json 原地解析，主指标每次迭代把输入拷贝到复用 buffer（计入计时）并复用 `Buffers`。"
+                     "prost 省略 map entry 中等于默认值的 key（如 key 0），AllTypes 输出 80,717 字节（少 122 字节，语义一致），"
+                     "MB/s 仍按 canonical 大小计算。quick-protobuf 主指标使用 owned（`String`/`Vec<u8>`）生成代码，"
+                     "零拷贝 `Cow` 与 hashbrown map 版本见 [quick_protobuf 报告](quick_protobuf.md) 附录。"
+                     "Rust 解码计时包含上一次结果的 drop；Go 的 GC 由后台 worker 并发完成，两者回收成本的计入方式不同。")
     lines.append("")
 
     # Faster-than-BaoHuLu summary
@@ -1691,7 +2148,7 @@ def render_global_report(results: dict[str, Any], payloads: dict[str, int]) -> s
     lines.append("")
     lines.append("| 库 | 版本 | 报告 | 主要特点 |")
     lines.append("|---|---|---|---|")
-    for lib in LIBRARIES:
+    for lib in reported_libraries(results):
         lines.append(f"| {lib['name']} | {lib['version']} | [{lib['id']}.md]({lib['id']}.md) | {lib['api']} |")
     lines.append("")
     lines.append("## 结论")
@@ -1763,8 +2220,11 @@ def render_global_report(results: dict[str, Any], payloads: dict[str, int]) -> s
         "- **通用性 vs 专用性**：BaoHuLu 同时覆盖 JSON 与 Protobuf，并通过生成代码和可复用状态减少分配；"
         "simdjson 等解析器不物化 Go struct，vtprotobuf/gogo 侧重纯标量 Protobuf，因此应按实际使用场景选择。"
     )
+    if has_rust:
+        lines.append(fill_placeholders(RUST_CONCLUSION, results))
     lines.append("")
-    lines.append("完整原始结果见 [results.json](results.json)，原始 `go test` 输出见 [`raw/`](raw/)。")
+    lines.append("完整原始结果见 [results.json](results.json)，原始 `go test` "
+                 + ("/ native / Rust " if has_rust else "") + "输出见 [`raw/`](raw/)。")
     lines.append("")
     return "\n".join(lines)
 
@@ -1796,7 +2256,7 @@ def generate_reports(results: dict[str, Any]) -> None:
         )
 
     # Per-library reports.
-    for lib in LIBRARIES:
+    for lib in reported_libraries(results):
         report = render_library_report(lib, results, payloads)
         (REPORTS_DIR / f"{lib['id']}.md").write_text(report, encoding="utf-8")
 
@@ -1812,6 +2272,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--only", action="append", choices=LIB_ORDER, help="Only run selected library id(s); may be repeated")
     parser.add_argument("--report-only", action="store_true", help="Regenerate reports from <output-dir>/results.json without running benchmarks")
     parser.add_argument("--skip-native", action="store_true", help="Skip the native C++ simdjson benchmark")
+    parser.add_argument("--skip-rust", action="store_true",
+                        help="Skip the Rust benchmarks (sonic-rs, simd-json, prost, quick-protobuf); "
+                             "with --only, previously recorded Rust results are kept")
     parser.add_argument(
         "--output-dir",
         "--reports-dir",

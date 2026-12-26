@@ -6,6 +6,7 @@ package jxbench
 import (
 	"testing"
 
+	bhl "github.com/ahfuzhang/BaoHuLu/test/benchmark/gen/baohulu"
 	"github.com/ahfuzhang/BaoHuLu/test/benchmark/internal/benchdata"
 	"github.com/ahfuzhang/BaoHuLu/test/benchmark/internal/benchutil"
 	"github.com/ahfuzhang/BaoHuLu/test/benchmark/internal/jxcodec"
@@ -47,36 +48,44 @@ func BenchmarkValueTypes_JSONEncode(b *testing.B) {
 	}
 }
 
+// Decode benchmarks follow the same pattern as the other third-party
+// libraries: the target is an ordinary bhl.AllTypes / bhl.ValueTypes that is
+// reset to its zero value before every decode, so maps, nested messages,
+// strings and bytes are allocated by each decode. Only the jx.Decoder itself
+// is reused, which matches the internal decoder pooling the other libraries do.
+
 func BenchmarkAllTypes_JSONDecode(b *testing.B) {
 	data := benchdata.AllTypesJSON()
-	state := jxcodec.NewAllTypes()
 	d := jx.DecodeBytes(data)
 	b.SetBytes(int64(len(data)))
 	b.ResetTimer()
 	b.ReportAllocs()
+	var dst bhl.AllTypes
 	for i := 0; i < b.N; i++ {
+		dst = bhl.AllTypes{}
 		d.ResetBytes(data)
-		if err := state.Decode(d); err != nil {
+		if err := jxcodec.DecodeAllTypes(d, &dst); err != nil {
 			b.Fatal(err)
 		}
 	}
-	benchSinkInt = int(state.V.Int32Value)
+	benchSinkInt = int(dst.Int32Value)
 }
 
 func BenchmarkValueTypes_JSONDecode(b *testing.B) {
 	data := benchdata.ValueTypesJSON()
-	state := jxcodec.NewValueTypes()
 	d := jx.DecodeBytes(data)
 	b.SetBytes(int64(len(data)))
 	b.ResetTimer()
 	b.ReportAllocs()
+	var dst bhl.ValueTypes
 	for i := 0; i < b.N; i++ {
+		dst = bhl.ValueTypes{}
 		d.ResetBytes(data)
-		if err := state.Decode(d); err != nil {
+		if err := jxcodec.DecodeValueTypes(d, &dst); err != nil {
 			b.Fatal(err)
 		}
 	}
-	benchSinkInt = int(state.V.Int32Value)
+	benchSinkInt = int(dst.Int32Value)
 }
 
 func TestJSONRoundTrip(t *testing.T) {
@@ -87,12 +96,12 @@ func TestJSONRoundTrip(t *testing.T) {
 		t.Fatalf("AllTypes encode differs from canonical JSON: %v", err)
 	}
 
-	state := jxcodec.NewAllTypes()
+	var all bhl.AllTypes
 	d := jx.DecodeBytes(benchdata.AllTypesJSON())
-	if err := state.Decode(d); err != nil {
+	if err := jxcodec.DecodeAllTypes(d, &all); err != nil {
 		t.Fatal(err)
 	}
-	if err := benchutil.EqualJSON(state.V.ToJSON(nil), benchdata.AllTypesJSON()); err != nil {
+	if err := benchutil.EqualJSON(all.ToJSON(nil), benchdata.AllTypesJSON()); err != nil {
 		t.Fatalf("AllTypes decode roundtrip differs: %v", err)
 	}
 
@@ -102,12 +111,12 @@ func TestJSONRoundTrip(t *testing.T) {
 	if err := benchutil.EqualJSON(e.Bytes(), benchdata.ValueTypesJSON()); err != nil {
 		t.Fatalf("ValueTypes encode differs from canonical JSON: %v", err)
 	}
-	valuesState := jxcodec.NewValueTypes()
+	var decodedValues bhl.ValueTypes
 	d.ResetBytes(benchdata.ValueTypesJSON())
-	if err := valuesState.Decode(d); err != nil {
+	if err := jxcodec.DecodeValueTypes(d, &decodedValues); err != nil {
 		t.Fatal(err)
 	}
-	if err := benchutil.EqualJSON(valuesState.V.ToJSON(nil), benchdata.ValueTypesJSON()); err != nil {
+	if err := benchutil.EqualJSON(decodedValues.ToJSON(nil), benchdata.ValueTypesJSON()); err != nil {
 		t.Fatalf("ValueTypes decode roundtrip differs: %v", err)
 	}
 }

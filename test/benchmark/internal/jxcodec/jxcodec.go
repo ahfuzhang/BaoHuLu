@@ -3,9 +3,13 @@
 // without reflection-based struct marshaling, so this package plays the role
 // that generated code plays for the other libraries.
 //
-// The decoder is written for throughput: it reuses maps, slices, message
-// storage, and a byte arena across calls. The arena is sized before timing so
-// that unsafe.String views into it remain valid for the duration of a decode.
+// Decoding fills an ordinary baohulu.AllTypes / baohulu.ValueTypes value, the
+// same way encoding/json, sonic or easyjson fill their target structs: nil
+// maps are allocated on first use, nested messages are allocated with new,
+// and strings, bytes and map keys are copied out of the input. Nothing is
+// pooled or pre-sized across calls, so callers that reset the target to its
+// zero value before each decode pay the same allocation cost as the other
+// libraries in this benchmark.
 package jxcodec
 
 import (
@@ -16,366 +20,185 @@ import (
 	"github.com/go-faster/jx"
 )
 
-const (
-	maxMapEntries = 256
-	maxSlices     = 256
-	initialArena  = 256 * 1024
-)
-
-// ValueTypes is a reusable jx codec state for ValueTypes.
-type ValueTypes struct {
-	V baohulu.ValueTypes
-}
-
-// AllTypes is a reusable jx codec state for AllTypes. The exported V field is
-// populated by Decode and consumed by EncodeAllTypes.
-type AllTypes struct {
-	V baohulu.AllTypes
-
-	next         *AllTypes
-	children     []*AllTypes
-	childrenUsed int
-	values       []baohulu.ValueTypes
-	valuesUsed   int
-	arena        []byte
-}
-
-// NewValueTypes returns a reusable ValueTypes codec state.
-func NewValueTypes() *ValueTypes { return &ValueTypes{} }
-
-// NewAllTypes returns a reusable AllTypes codec state with all backing storage
-// preallocated.
-func NewAllTypes() *AllTypes {
-	a := &AllTypes{
-		V: baohulu.AllTypes{
-			Scores:   make(map[string]int32, maxMapEntries),
-			M1:       make(map[int32]int32, maxMapEntries),
-			M2:       make(map[int64]int32, maxMapEntries),
-			M3:       make(map[uint32]int32, maxMapEntries),
-			M4:       make(map[uint64]int32, maxMapEntries),
-			M5:       make(map[int32]int32, maxMapEntries),
-			M6:       make(map[int64]int32, maxMapEntries),
-			M7:       make(map[uint32]int32, maxMapEntries),
-			M8:       make(map[uint64]int32, maxMapEntries),
-			M9:       make(map[int32]int32, maxMapEntries),
-			M10:      make(map[int64]int32, maxMapEntries),
-			Values:   make(map[string]*baohulu.ValueTypes, maxMapEntries),
-			Children: make(map[uint64]*baohulu.AllTypes, 4),
-			M13:      make(map[string][]byte, maxMapEntries),
-			M14:      make(map[string]baohulu.Status, maxMapEntries),
-			Numbers:  make([]int32, 0, maxSlices),
-			Tags:     make([]string, 0, maxSlices),
-		},
-		values:   make([]baohulu.ValueTypes, 0, maxMapEntries),
-		children: make([]*AllTypes, 0, 4),
-		arena:    make([]byte, 0, initialArena),
-	}
-	a.next = newAllTypesBase()
-	for i := 0; i < 4; i++ {
-		a.children = append(a.children, newAllTypesBase())
-	}
-	return a
-}
-
-func newAllTypesBase() *AllTypes {
-	return &AllTypes{
-		V: baohulu.AllTypes{
-			Scores:   make(map[string]int32, maxMapEntries),
-			M1:       make(map[int32]int32, maxMapEntries),
-			M2:       make(map[int64]int32, maxMapEntries),
-			M3:       make(map[uint32]int32, maxMapEntries),
-			M4:       make(map[uint64]int32, maxMapEntries),
-			M5:       make(map[int32]int32, maxMapEntries),
-			M6:       make(map[int64]int32, maxMapEntries),
-			M7:       make(map[uint32]int32, maxMapEntries),
-			M8:       make(map[uint64]int32, maxMapEntries),
-			M9:       make(map[int32]int32, maxMapEntries),
-			M10:      make(map[int64]int32, maxMapEntries),
-			Values:   make(map[string]*baohulu.ValueTypes, maxMapEntries),
-			Children: make(map[uint64]*baohulu.AllTypes, 4),
-			M13:      make(map[string][]byte, maxMapEntries),
-			M14:      make(map[string]baohulu.Status, maxMapEntries),
-			Numbers:  make([]int32, 0, maxSlices),
-			Tags:     make([]string, 0, maxSlices),
-		},
-		values: make([]baohulu.ValueTypes, 0, maxMapEntries),
-		arena:  make([]byte, 0, initialArena),
-	}
-}
-
-// Reset clears the reusable state while preserving backing storage.
-func (a *AllTypes) Reset() {
-	clear(a.V.Scores)
-	clear(a.V.M1)
-	clear(a.V.M2)
-	clear(a.V.M3)
-	clear(a.V.M4)
-	clear(a.V.M5)
-	clear(a.V.M6)
-	clear(a.V.M7)
-	clear(a.V.M8)
-	clear(a.V.M9)
-	clear(a.V.M10)
-	clear(a.V.Values)
-	a.V.Next = nil
-	clear(a.V.Children)
-	clear(a.V.M13)
-	clear(a.V.M14)
-	a.V.StringValue = ""
-	a.V.BytesValue = a.V.BytesValue[:0]
-	a.V.Child = baohulu.Child{}
-	a.V.Numbers = a.V.Numbers[:0]
-	a.V.Tags = a.V.Tags[:0]
-	a.V.DoubleValue = 0
-	a.V.Int64Value = 0
-	a.V.Uint64Value = 0
-	a.V.Sint64Value = 0
-	a.V.Fixed64Value = 0
-	a.V.Sfixed64Value = 0
-	a.V.FloatValue = 0
-	a.V.Int32Value = 0
-	a.V.Uint32Value = 0
-	a.V.Sint32Value = 0
-	a.V.Fixed32Value = 0
-	a.V.Sfixed32Value = 0
-	a.V.Status = 0
-	a.V.BigTag = 0
-	a.V.BoolValue = false
-
-	a.valuesUsed = 0
-	a.childrenUsed = 0
-	a.arena = a.arena[:0]
-	if a.next != nil {
-		a.next.resetBase()
-	}
-}
-
-func (a *AllTypes) resetBase() {
-	clear(a.V.Scores)
-	clear(a.V.M1)
-	clear(a.V.M2)
-	clear(a.V.M3)
-	clear(a.V.M4)
-	clear(a.V.M5)
-	clear(a.V.M6)
-	clear(a.V.M7)
-	clear(a.V.M8)
-	clear(a.V.M9)
-	clear(a.V.M10)
-	clear(a.V.Values)
-	a.V.Next = nil
-	clear(a.V.Children)
-	clear(a.V.M13)
-	clear(a.V.M14)
-	a.V.StringValue = ""
-	a.V.BytesValue = a.V.BytesValue[:0]
-	a.V.Child = baohulu.Child{}
-	a.V.Numbers = a.V.Numbers[:0]
-	a.V.Tags = a.V.Tags[:0]
-	a.V.DoubleValue = 0
-	a.V.Int64Value = 0
-	a.V.Uint64Value = 0
-	a.V.Sint64Value = 0
-	a.V.Fixed64Value = 0
-	a.V.Sfixed64Value = 0
-	a.V.FloatValue = 0
-	a.V.Int32Value = 0
-	a.V.Uint32Value = 0
-	a.V.Sint32Value = 0
-	a.V.Fixed32Value = 0
-	a.V.Sfixed32Value = 0
-	a.V.Status = 0
-	a.V.BigTag = 0
-	a.V.BoolValue = false
-	a.valuesUsed = 0
-	a.childrenUsed = 0
-	a.arena = a.arena[:0]
-}
-
-// Decode resets the state and decodes one AllTypes JSON object.
-func (a *AllTypes) Decode(d *jx.Decoder) error {
-	a.Reset()
-	return a.decodeObject(d)
-}
-
-func (a *AllTypes) decodeObject(d *jx.Decoder) error {
+// DecodeAllTypes decodes one AllTypes JSON object into v. Fields that are
+// absent from the input keep their current values in v, so pass a zero value
+// to get a clean decode.
+func DecodeAllTypes(d *jx.Decoder, v *baohulu.AllTypes) error {
 	return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
 		switch unsafeString(key) {
 		case "Scores":
-			return decodeMapStringInt32(d, a.V.Scores)
+			return decodeMapStringInt32(d, &v.Scores)
 		case "m1":
-			return decodeMapInt32Int32(d, a.V.M1)
+			return decodeMapInt32Int32(d, &v.M1)
 		case "m2":
-			return decodeMapInt64Int32(d, a.V.M2)
+			return decodeMapInt64Int32(d, &v.M2)
 		case "m3":
-			return decodeMapUint32Int32(d, a.V.M3)
+			return decodeMapUint32Int32(d, &v.M3)
 		case "m4":
-			return decodeMapUint64Int32(d, a.V.M4)
+			return decodeMapUint64Int32(d, &v.M4)
 		case "m5":
-			return decodeMapInt32Int32(d, a.V.M5)
+			return decodeMapInt32Int32(d, &v.M5)
 		case "m6":
-			return decodeMapInt64Int32(d, a.V.M6)
+			return decodeMapInt64Int32(d, &v.M6)
 		case "m7":
-			return decodeMapUint32Int32(d, a.V.M7)
+			return decodeMapUint32Int32(d, &v.M7)
 		case "m8":
-			return decodeMapUint64Int32(d, a.V.M8)
+			return decodeMapUint64Int32(d, &v.M8)
 		case "m9":
-			return decodeMapInt32Int32(d, a.V.M9)
+			return decodeMapInt32Int32(d, &v.M9)
 		case "m10":
-			return decodeMapInt64Int32(d, a.V.M10)
+			return decodeMapInt64Int32(d, &v.M10)
 		case "values":
-			return a.decodeValues(d)
+			return decodeValues(d, &v.Values)
 		case "next":
-			a.next.resetBase()
-			if err := a.next.decodeObject(d); err != nil {
-				return err
+			if v.Next == nil {
+				v.Next = new(baohulu.AllTypes)
 			}
-			a.V.Next = &a.next.V
-			return nil
+			return DecodeAllTypes(d, v.Next)
 		case "children":
-			return a.decodeChildren(d)
+			return decodeChildren(d, &v.Children)
 		case "m13":
-			return decodeMapStringBytes(d, a.V.M13, &a.arena)
+			return decodeMapStringBytes(d, &v.M13)
 		case "m14":
-			return decodeMapStringStatus(d, a.V.M14)
+			return decodeMapStringStatus(d, &v.M14)
 		case "StringValue":
-			s, err := decodeString(d, &a.arena)
+			s, err := d.Str()
 			if err != nil {
 				return err
 			}
-			a.V.StringValue = s
+			v.StringValue = s
 			return nil
 		case "BytesValue":
-			b, err := decodeBase64(d, &a.arena)
+			b, err := d.Base64()
 			if err != nil {
 				return err
 			}
-			a.V.BytesValue = b
+			v.BytesValue = b
 			return nil
 		case "Child":
-			return decodeChild(d, &a.V.Child, &a.arena)
+			return decodeChild(d, &v.Child)
 		case "Numbers":
 			return d.Arr(func(d *jx.Decoder) error {
-				v, err := d.Int32()
+				x, err := d.Int32()
 				if err != nil {
 					return err
 				}
-				a.V.Numbers = append(a.V.Numbers, v)
+				v.Numbers = append(v.Numbers, x)
 				return nil
 			})
 		case "Tags":
 			return d.Arr(func(d *jx.Decoder) error {
-				s, err := decodeString(d, &a.arena)
+				s, err := d.Str()
 				if err != nil {
 					return err
 				}
-				a.V.Tags = append(a.V.Tags, s)
+				v.Tags = append(v.Tags, s)
 				return nil
 			})
 		case "DoubleValue":
-			v, err := d.Float64()
+			x, err := d.Float64()
 			if err != nil {
 				return err
 			}
-			a.V.DoubleValue = v
+			v.DoubleValue = x
 			return nil
 		case "Int64Value":
-			v, err := d.Int64()
+			x, err := d.Int64()
 			if err != nil {
 				return err
 			}
-			a.V.Int64Value = v
+			v.Int64Value = x
 			return nil
 		case "Uint64Value":
-			v, err := d.UInt64()
+			x, err := d.UInt64()
 			if err != nil {
 				return err
 			}
-			a.V.Uint64Value = v
+			v.Uint64Value = x
 			return nil
 		case "Sint64Value":
-			v, err := d.Int64()
+			x, err := d.Int64()
 			if err != nil {
 				return err
 			}
-			a.V.Sint64Value = v
+			v.Sint64Value = x
 			return nil
 		case "Fixed64Value":
-			v, err := d.UInt64()
+			x, err := d.UInt64()
 			if err != nil {
 				return err
 			}
-			a.V.Fixed64Value = v
+			v.Fixed64Value = x
 			return nil
 		case "Sfixed64Value":
-			v, err := d.Int64()
+			x, err := d.Int64()
 			if err != nil {
 				return err
 			}
-			a.V.Sfixed64Value = v
+			v.Sfixed64Value = x
 			return nil
 		case "FloatValue":
-			v, err := d.Float32()
+			x, err := d.Float32()
 			if err != nil {
 				return err
 			}
-			a.V.FloatValue = v
+			v.FloatValue = x
 			return nil
 		case "Int32Value":
-			v, err := d.Int32()
+			x, err := d.Int32()
 			if err != nil {
 				return err
 			}
-			a.V.Int32Value = v
+			v.Int32Value = x
 			return nil
 		case "Uint32Value":
-			v, err := d.UInt32()
+			x, err := d.UInt32()
 			if err != nil {
 				return err
 			}
-			a.V.Uint32Value = v
+			v.Uint32Value = x
 			return nil
 		case "Sint32Value":
-			v, err := d.Int32()
+			x, err := d.Int32()
 			if err != nil {
 				return err
 			}
-			a.V.Sint32Value = v
+			v.Sint32Value = x
 			return nil
 		case "Fixed32Value":
-			v, err := d.UInt32()
+			x, err := d.UInt32()
 			if err != nil {
 				return err
 			}
-			a.V.Fixed32Value = v
+			v.Fixed32Value = x
 			return nil
 		case "Sfixed32Value":
-			v, err := d.Int32()
+			x, err := d.Int32()
 			if err != nil {
 				return err
 			}
-			a.V.Sfixed32Value = v
+			v.Sfixed32Value = x
 			return nil
 		case "Status":
-			v, err := d.Int()
+			x, err := d.Int()
 			if err != nil {
 				return err
 			}
-			a.V.Status = baohulu.Status(v)
+			v.Status = baohulu.Status(x)
 			return nil
 		case "big_tag":
-			v, err := d.Int32()
+			x, err := d.Int32()
 			if err != nil {
 				return err
 			}
-			a.V.BigTag = v
+			v.BigTag = x
 			return nil
 		case "BoolValue":
-			v, err := d.Bool()
+			x, err := d.Bool()
 			if err != nil {
 				return err
 			}
-			a.V.BoolValue = v
+			v.BoolValue = x
 			return nil
 		default:
 			return d.Skip()
@@ -383,54 +206,41 @@ func (a *AllTypes) decodeObject(d *jx.Decoder) error {
 	})
 }
 
-func (a *AllTypes) decodeValues(d *jx.Decoder) error {
+func decodeValues(d *jx.Decoder, m *map[string]*baohulu.ValueTypes) error {
 	return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-		var v *baohulu.ValueTypes
-		if a.valuesUsed < cap(a.values) {
-			if a.valuesUsed == len(a.values) {
-				a.values = append(a.values, baohulu.ValueTypes{})
-			}
-			v = &a.values[a.valuesUsed]
-			*v = baohulu.ValueTypes{}
-		} else {
-			v = new(baohulu.ValueTypes)
+		if *m == nil {
+			*m = make(map[string]*baohulu.ValueTypes)
 		}
-		a.valuesUsed++
+		v := new(baohulu.ValueTypes)
 		if err := decodeValueTypesObject(d, v); err != nil {
 			return err
 		}
-		a.V.Values[unsafeString(key)] = v
+		(*m)[string(key)] = v
 		return nil
 	})
 }
 
-func (a *AllTypes) decodeChildren(d *jx.Decoder) error {
+func decodeChildren(d *jx.Decoder, m *map[uint64]*baohulu.AllTypes) error {
 	return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
 		k, err := parseUint64(key)
 		if err != nil {
 			return err
 		}
-		var child *AllTypes
-		if a.childrenUsed < len(a.children) {
-			child = a.children[a.childrenUsed]
-		} else {
-			child = newAllTypesBase()
-			a.children = append(a.children, child)
+		if *m == nil {
+			*m = make(map[uint64]*baohulu.AllTypes)
 		}
-		a.childrenUsed++
-		child.resetBase()
-		if err := child.decodeObject(d); err != nil {
+		child := new(baohulu.AllTypes)
+		if err := DecodeAllTypes(d, child); err != nil {
 			return err
 		}
-		a.V.Children[k] = &child.V
+		(*m)[k] = child
 		return nil
 	})
 }
 
-// Decode resets the state and decodes one ValueTypes JSON object.
-func (m *ValueTypes) Decode(d *jx.Decoder) error {
-	m.V = baohulu.ValueTypes{}
-	return decodeValueTypesObject(d, &m.V)
+// DecodeValueTypes decodes one ValueTypes JSON object into v.
+func DecodeValueTypes(d *jx.Decoder, v *baohulu.ValueTypes) error {
+	return decodeValueTypesObject(d, v)
 }
 
 func decodeValueTypesObject(d *jx.Decoder, v *baohulu.ValueTypes) error {
@@ -540,11 +350,11 @@ func decodeValueTypesObject(d *jx.Decoder, v *baohulu.ValueTypes) error {
 	})
 }
 
-func decodeChild(d *jx.Decoder, v *baohulu.Child, arena *[]byte) error {
+func decodeChild(d *jx.Decoder, v *baohulu.Child) error {
 	return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
 		switch unsafeString(key) {
 		case "ChildName":
-			s, err := decodeString(d, arena)
+			s, err := d.Str()
 			if err != nil {
 				return err
 			}
@@ -563,18 +373,21 @@ func decodeChild(d *jx.Decoder, v *baohulu.Child, arena *[]byte) error {
 	})
 }
 
-func decodeMapStringInt32(d *jx.Decoder, m map[string]int32) error {
+func decodeMapStringInt32(d *jx.Decoder, m *map[string]int32) error {
 	return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
 		v, err := d.Int32()
 		if err != nil {
 			return err
 		}
-		m[unsafeString(key)] = v
+		if *m == nil {
+			*m = make(map[string]int32)
+		}
+		(*m)[string(key)] = v
 		return nil
 	})
 }
 
-func decodeMapInt32Int32(d *jx.Decoder, m map[int32]int32) error {
+func decodeMapInt32Int32(d *jx.Decoder, m *map[int32]int32) error {
 	return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
 		k, err := parseInt32(key)
 		if err != nil {
@@ -584,12 +397,15 @@ func decodeMapInt32Int32(d *jx.Decoder, m map[int32]int32) error {
 		if err != nil {
 			return err
 		}
-		m[k] = v
+		if *m == nil {
+			*m = make(map[int32]int32)
+		}
+		(*m)[k] = v
 		return nil
 	})
 }
 
-func decodeMapInt64Int32(d *jx.Decoder, m map[int64]int32) error {
+func decodeMapInt64Int32(d *jx.Decoder, m *map[int64]int32) error {
 	return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
 		k, err := parseInt64(key)
 		if err != nil {
@@ -599,12 +415,15 @@ func decodeMapInt64Int32(d *jx.Decoder, m map[int64]int32) error {
 		if err != nil {
 			return err
 		}
-		m[k] = v
+		if *m == nil {
+			*m = make(map[int64]int32)
+		}
+		(*m)[k] = v
 		return nil
 	})
 }
 
-func decodeMapUint32Int32(d *jx.Decoder, m map[uint32]int32) error {
+func decodeMapUint32Int32(d *jx.Decoder, m *map[uint32]int32) error {
 	return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
 		k, err := parseUint32(key)
 		if err != nil {
@@ -614,12 +433,15 @@ func decodeMapUint32Int32(d *jx.Decoder, m map[uint32]int32) error {
 		if err != nil {
 			return err
 		}
-		m[k] = v
+		if *m == nil {
+			*m = make(map[uint32]int32)
+		}
+		(*m)[k] = v
 		return nil
 	})
 }
 
-func decodeMapUint64Int32(d *jx.Decoder, m map[uint64]int32) error {
+func decodeMapUint64Int32(d *jx.Decoder, m *map[uint64]int32) error {
 	return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
 		k, err := parseUint64(key)
 		if err != nil {
@@ -629,54 +451,44 @@ func decodeMapUint64Int32(d *jx.Decoder, m map[uint64]int32) error {
 		if err != nil {
 			return err
 		}
-		m[k] = v
+		if *m == nil {
+			*m = make(map[uint64]int32)
+		}
+		(*m)[k] = v
 		return nil
 	})
 }
 
-func decodeMapStringStatus(d *jx.Decoder, m map[string]baohulu.Status) error {
+func decodeMapStringStatus(d *jx.Decoder, m *map[string]baohulu.Status) error {
 	return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
 		v, err := d.Int()
 		if err != nil {
 			return err
 		}
-		m[unsafeString(key)] = baohulu.Status(v)
+		if *m == nil {
+			*m = make(map[string]baohulu.Status)
+		}
+		(*m)[string(key)] = baohulu.Status(v)
 		return nil
 	})
 }
 
-func decodeMapStringBytes(d *jx.Decoder, m map[string][]byte, arena *[]byte) error {
+func decodeMapStringBytes(d *jx.Decoder, m *map[string][]byte) error {
 	return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-		b, err := decodeBase64(d, arena)
+		b, err := d.Base64()
 		if err != nil {
 			return err
 		}
-		m[unsafeString(key)] = b
+		if *m == nil {
+			*m = make(map[string][]byte)
+		}
+		(*m)[string(key)] = b
 		return nil
 	})
 }
 
-func decodeString(d *jx.Decoder, arena *[]byte) (string, error) {
-	start := len(*arena)
-	var err error
-	*arena, err = d.StrAppend(*arena)
-	if err != nil {
-		return "", err
-	}
-	b := (*arena)[start:]
-	return unsafe.String(unsafe.SliceData(b), len(b)), nil
-}
-
-func decodeBase64(d *jx.Decoder, arena *[]byte) ([]byte, error) {
-	start := len(*arena)
-	var err error
-	*arena, err = d.Base64Append(*arena)
-	if err != nil {
-		return nil, err
-	}
-	return (*arena)[start:], nil
-}
-
+// parse* helpers only read the key bytes, so an unsafe string view is fine:
+// the parsed number does not retain it.
 func parseInt32(b []byte) (int32, error) {
 	v, err := strconv.ParseInt(unsafeString(b), 10, 32)
 	return int32(v), err

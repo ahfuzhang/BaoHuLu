@@ -1,8 +1,9 @@
 # BaoHuLu 序列化/反序列化性能对比
 
 本目录是 `doc/compare.md` 要求的独立 benchmark 套件，用于对比 BaoHuLu 与 JSON / protobuf
-生态中的常用库。所有库都在同一份 canonical 输入上测试 `AllTypes` 与 `ValueTypes` 两种消息，
-覆盖 2 种格式 × 2 种操作 = 8 个核心维度。
+生态中的常用库（Go 库、C++ simdjson，以及 Rust 生态中 JSON 和 Protobuf 各两个最快的库：
+sonic-rs、simd-json、prost、quick-protobuf）。所有库都在同一份 canonical 输入上测试 `AllTypes` 与
+`ValueTypes` 两种消息，覆盖 2 种格式 × 2 种操作 = 8 个核心维度。
 
 最终结果、排行榜、柱图和每个库的详细报告在 [`reports/`](reports/) 下：
 
@@ -20,6 +21,11 @@
 - [`reports_linux_amd64_20261223_1429/`](reports_linux_amd64_20261223_1429/global.md)：Protobuf 解码 tag/varint 内联优化后（`3c9109b`）
 - [`reports_linux_amd64_20261224_1009/`](reports_linux_amd64_20261224_1009/global.md)：基线（`1161966`）
 - [`reports_linux_amd64_20261224_1111/`](reports_linux_amd64_20261224_1111/global.md)：纯值类型消息的 Protobuf 编码改为“按生成期已知的最大长度一次预留 + 单遍正向写入”后
+
+macOS Apple M5（4 P 核 + 6 E 核）上加入 Rust 库后的完整报告：
+
+- [`reports_macos_m5_20261226_1043/`](reports_macos_m5_20261226_1043/global.md)：全部 Go 库 + C++ simdjson + 4 个 Rust 库
+  （sonic-rs、simd-json、prost、quick-protobuf）
 
 C# 版本（BaoHuLu C# 生成代码 vs System.Text.Json / Newtonsoft.Json / SpanJson / Utf8Json /
 Google.Protobuf / protobuf-net / LightProto）位于 [`csharp/`](csharp/)，使用同一份 canonical 输入和
@@ -58,6 +64,13 @@ test/benchmark/
 │   └── native/
 │       ├── main.cpp             # C++ simdjson DOM/on-demand benchmark
 │       └── run.sh               # 下载 single-header、编译并运行
+├── rust/                        # Rust 库：sonic-rs、simd-json（JSON）、prost、quick-protobuf（Protobuf）
+│   ├── Cargo.toml / Cargo.lock  # 依赖版本由 Cargo.lock 固定
+│   ├── build.rs                 # 用 prost-build / pb-rs 从 proto/bench.proto 生成代码
+│   ├── src/json_model.rs        # sonic-rs 与 simd-json 共用的 serde 模型
+│   ├── src/benchdata.rs         # 编码输入构造（对应 Go 的 benchdata.NewAllTypes/NewValueTypes）
+│   ├── src/main.rs              # 计时 harness + 计数分配器 + 正确性校验
+│   └── run.sh                   # cargo build --release 并运行，输出 JSONL
 ├── cmd/gendata/                 # 重新生成 canonical 数据并做一致性校验
 ├── scripts/bench_report.py      # 运行 benchmark、解析结果、生成 Markdown/SVG
 ├── reports/
@@ -82,6 +95,14 @@ test/benchmark/
 | cloudwego/fastpb | v0.0.6 | Protobuf |
 | gogo/protobuf | v1.3.2（protoc-gen-gofast v1.3.2） | Protobuf |
 | simdjson | minio/simdjson-go v0.4.5 + C++ simdjson v5.5.0 | JSON decode（解析 + 全量遍历） |
+| sonic-rs (Rust) | 0.5.12 | JSON（serde） |
+| simd-json (Rust) | 0.19.0 | JSON（serde） |
+| prost (Rust) | 0.14.6（prost-build 0.14.6） | Protobuf |
+| quick-protobuf (Rust) | 0.8.1（pb-rs 0.10.0） | Protobuf |
+
+Rust 库的选择：JSON 选 SIMD 加速、serde 兼容的两个最快实现 sonic-rs（CloudWeGo）和 simd-json
+（simdjson 的 Rust 移植）；Protobuf 选 Rust 生态事实标准 prost（tonic 默认）和以速度为目标、
+支持零拷贝的 quick-protobuf。
 
 ## 指标与数据口径
 
@@ -118,6 +139,8 @@ Canonical 输入由 `cmd/gendata` 生成并嵌入 `internal/benchdata/data/`：
 - Go 1.27.5（`go.mod` 使用 Go 1.27；`encoding/json/v2` 需要该版本）
 - Python 3（报告脚本只用标准库）
 - 运行 native simdjson 时需要 `clang++`、`curl`、`unzip`，以及首次下载 single-header 的网络
+- 运行 Rust 库时需要 Rust 工具链（`cargo`/`rustc`，本次使用 1.92.0）和 `protoc`（prost-build 需要）；
+  首次构建需要从 crates.io 下载依赖
 
 在仓库根目录执行：
 
@@ -166,6 +189,19 @@ python3 scripts/bench_report.py --report-only --output-dir "reports_macos_m5_ult
 
 ```bash
 python3 scripts/bench_report.py --skip-native
+```
+
+跳过 Rust 库（例如没有 Rust 工具链时；与 `--only` 一起用时保留 `results.json` 中已有的 Rust 结果）：
+
+```bash
+python3 scripts/bench_report.py --skip-rust
+```
+
+只运行 Rust 库（4 个 Rust 库由同一个进程运行）：
+
+```bash
+python3 scripts/bench_report.py --only sonic_rs --only simd_json --only prost --only quick_protobuf \
+  --output-dir reports_macos_m5_20261226_1043
 ```
 
 单独运行某个 Go benchmark 包：
@@ -281,6 +317,35 @@ simdjson 性能，`simdjson/native/` 提供 C++ benchmark：
 simdjson 是校验型 JSON 解析器，不提供 JSON 编码器，也不把字段物化成 Go struct；
 因此它的 JSON decode 数字代表“解析并读取全部值”的成本，不是等价的 Go struct 解码。
 
+## Rust 库
+
+`rust/` 是独立的 Cargo crate（不属于任何 workspace），`rust/run.sh` 用
+`cargo build --release --locked` 构建（`opt-level=3`、`lto="fat"`、`codegen-units=1`，
+`RUSTFLAGS` 默认 `-C target-cpu=native`，与 C++ 的 `-march=native` 同理；sonic-rs 在 x86 上需要它才启用 AVX2）后运行：
+
+```bash
+./rust/run.sh --samples 3 --duration-ms 1000                         # 全部 4 个库
+./rust/run.sh --libs sonic_rs,prost --filter AllTypes --samples 1    # 只跑部分
+./rust/run.sh --verify-only                                         # 只做正确性校验
+```
+
+- **代码生成**：`build.rs` 用 prost-build 和 pb-rs 从共享的 `proto/bench.proto` 生成代码。
+  quick-protobuf 生成三份：主指标用 owned（`String`/`Vec<u8>`，与其它库一样从输入复制字符串），
+  附录对比 pb-rs 默认的零拷贝 `Cow` 版本和 `hashbrown`（foldhash）map 版本。
+- **JSON 模型**：sonic-rs 与 simd-json 通过 serde 驱动同一份手写模型 `src/json_model.rs`（字段名与 Go 模型的
+  JSON tag 一致，零值省略，bytes 为 base64，map 为 `std::collections::HashMap`）。
+- **编码输入**：与 Go 套件一样，先在代码中构造结构体（`src/benchdata.rs` 逐字段对应 `internal/benchdata` 的
+  `NewAllTypes()` / `NewValueTypes()`，map 预分配 101 容量），再通过结构体对象序列化；不是对 canonical 字节解码得到的对象。
+  计时循环写出的字节经过 `std::hint::black_box`，防止编译器省略写入。
+- **正确性**：每次运行前先校验：构造出的结构体与 canonical 数据解码结果完全相等；JSON 解码结果与 serde_json 解码的参考模型相等、
+  编码输出与 canonical JSON 语义相等；protobuf 编码输出由 prost 重新解码后与参考消息相等，并交叉检查 protobuf 与 JSON canonical
+  数据一致。每个编码 benchmark 计时结束后，还会校验计时循环本身留在 buffer 中的输出。
+- **计时**：与 C++ simdjson 类似，先 ramp（N 翻倍，同时预热）估算 ns/op，再按 `--duration-ms` 计算固定迭代次数，
+  跑 `--samples` 个样本，报告取中位数。
+- **B/op、allocs/op**：包装默认 `System` 分配器的计数 `GlobalAlloc`，在计时之外单独运行最多 1,000 次统计；
+  计时循环中计数关闭。`realloc` 记为一次分配（类似 Go `append` 扩容）。
+- 输出为 JSONL（每个样本一行），`bench_report.py` 解析后与 Go 结果合并，原始输出保存在 `<output-dir>/raw/rust.jsonl`。
+
 ## 公平性与注意事项
 
 - **共享输入**：所有库都读取同一份嵌入的 canonical JSON / Protobuf 数据，编码输入也是
@@ -293,7 +358,10 @@ simdjson 是校验型 JSON 解析器，不提供 JSON 编码器，也不把字�
   `gogo.MarshalTo`、`fastpb.Size + FastWrite`。低层 `MarshalToSizedBuffer` 不作为主指标。
 - **Decode 目标重置**：BaoHuLu 复用同一个 `Readonly*` 对象，并在每次解码后调用 `Reset()`；
   `Reset()` 清空 map/slice 但保留底层容量和 parser cache，同时释放字符串 arena（下次解码重新创建）。
-  其它库每个迭代使用零值结构体。BaoHuLu 的复用是其 API 设计的一部分，不是遗漏 reset；
+  其它库每个迭代使用零值结构体。`go-faster/jx` 没有反射式解码，`internal/jxcodec` 的手写
+  解码器同样写入普通的 `AllTypes`/`ValueTypes`：每次迭代先赋零值，map 按需创建，嵌套消息用
+  `new` 分配，字符串/字节/map key 都从输入复制，不使用预分配 map、对象池或 arena，只复用
+  `jx.Decoder` 本身。BaoHuLu 的复用是其 API 设计的一部分，不是遗漏 reset；
   AllTypes Protobuf decode 的 allocs/op 优势主要来自 map/slice 容量和 parser cache 的复用。
 - **Map 顺序**：Go map 迭代顺序不确定，protobuf/JSON 输出字节顺序可能不同；各库测试用
   `proto.Equal` 或 JSON 语义比较校验，不比较原始字节顺序。
@@ -302,5 +370,11 @@ simdjson 是校验型 JSON 解析器，不提供 JSON 编码器，也不把字�
   语义一致性测试通过，报告中的 MB/s 统一按 canonical payload 大小计算。
 - **simdjson 非等价解码**：C++ simdjson 不物化 Go struct，且主指标包含全量 DOM 遍历，
   以避免只测 parse-only 而高估；它与 Go 解码器的比较需要结合这一语义差异阅读。
+- **Rust 库口径**：编码复用调用方 buffer（prost `encode(&mut Vec)` 内部先算 `encoded_len()`；quick-protobuf
+  先 `get_size()` 再写入，size 计算都计入计时）；解码每次构造新对象并从输入复制字符串/bytes/map key，
+  与 Go 第三方库一致。simd-json 原地解析，主指标每次把输入拷贝到复用 buffer（计入计时）并复用 `Buffers`。
+  prost 省略 map entry 中等于默认值的 key（如 key 0），AllTypes 输出 80,717 字节（比 canonical 少 122 字节，
+  语义一致），MB/s 仍按 canonical 大小计算。Rust 解码计时包含上一次结果的 drop，而 Go 的 GC 由后台 worker
+  并发完成，两者内存回收成本的计入方式不同。
 - **结果可复现性**：benchmark 结果与 CPU、Go 版本、编译器和系统负载有关。报告记录运行环境，
   并使用 `-count=3` 的中位数；在不同机器上复跑时数字会变化，但方法一致。

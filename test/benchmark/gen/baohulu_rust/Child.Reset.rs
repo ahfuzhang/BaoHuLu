@@ -22,10 +22,11 @@ impl ::baohulu::Reset for Child {
 
 impl<'a> ReadonlyChild<'a> {
     /// Clears all fields for reuse. Maps, vectors and nested messages keep their capacity, so a
-    /// reused object decodes the next input without re-allocating them.
+    /// reused object decodes the next input without re-allocating them; buffers of owned strings
+    /// and bytes (JSON escapes, base64) go back to a per-thread pool for the next decode.
     pub fn reset(&mut self) {
         self.child_id = Default::default();
-        self.child_name = Default::default();
+        ::baohulu::Recycle::recycle(&mut self.child_name);
     }
 }
 

@@ -2,7 +2,8 @@
 
 本目录是 `doc/compare.md` 要求的独立 benchmark 套件，用于对比 BaoHuLu 与 JSON / protobuf
 生态中的常用库（Go 库、C++ simdjson，以及 Rust 生态中 JSON 和 Protobuf 各两个最快的库：
-sonic-rs、simd-json、prost、quick-protobuf）。所有库都在同一份 canonical 输入上测试 `AllTypes` 与
+sonic-rs、simd-json、prost、quick-protobuf）。BaoHuLu 的 Rust 模板生成的代码（库 id `baohulu_rust`）
+与这 4 个 Rust 库在同一个进程中同口径对比。所有库都在同一份 canonical 输入上测试 `AllTypes` 与
 `ValueTypes` 两种消息，覆盖 2 种格式 × 2 种操作 = 8 个核心维度。
 
 最终结果、排行榜、柱图和每个库的详细报告在 [`reports/`](reports/) 下：
@@ -64,7 +65,8 @@ test/benchmark/
 │   └── native/
 │       ├── main.cpp             # C++ simdjson DOM/on-demand benchmark
 │       └── run.sh               # 下载 single-header、编译并运行
-├── rust/                        # Rust 库：sonic-rs、simd-json（JSON）、prost、quick-protobuf（Protobuf）
+├── gen/baohulu_rust/            # BaoHuLu Rust 模板生成的代码（hulu -template.dir=builtin:rust）
+├── rust/                        # Rust 库：BaoHuLu (Rust)、sonic-rs、simd-json（JSON）、prost、quick-protobuf（Protobuf）
 │   ├── Cargo.toml / Cargo.lock  # 依赖版本由 Cargo.lock 固定
 │   ├── build.rs                 # 用 prost-build / pb-rs 从 proto/bench.proto 生成代码
 │   ├── src/json_model.rs        # sonic-rs 与 simd-json 共用的 serde 模型
@@ -73,6 +75,7 @@ test/benchmark/
 │   └── run.sh                   # cargo build --release 并运行，输出 JSONL
 ├── cmd/gendata/                 # 重新生成 canonical 数据并做一致性校验
 ├── scripts/bench_report.py      # 运行 benchmark、解析结果、生成 Markdown/SVG
+├── scripts/rust_report.py       # Rust 生态报告：BaoHuLu (Rust) 为基线，对比 4 个 Rust 库
 ├── reports/
 └── csharp/                      # C# 版 benchmark 套件（BenchmarkDotNet），见 csharp/README.md
 ```
@@ -95,6 +98,7 @@ test/benchmark/
 | cloudwego/fastpb | v0.0.6 | Protobuf |
 | gogo/protobuf | v1.3.2（protoc-gen-gofast v1.3.2） | Protobuf |
 | simdjson | minio/simdjson-go v0.4.5 + C++ simdjson v5.5.0 | JSON decode（解析 + 全量遍历） |
+| BaoHuLu (Rust) | 当前工作区（`templates/rust` + `dependencies/rust/baohulu`） | JSON + Protobuf（8 个维度） |
 | sonic-rs (Rust) | 0.5.12 | JSON（serde） |
 | simd-json (Rust) | 0.19.0 | JSON（serde） |
 | prost (Rust) | 0.14.6（prost-build 0.14.6） | Protobuf |
@@ -319,12 +323,29 @@ simdjson 是校验型 JSON 解析器，不提供 JSON 编码器，也不把字�
 
 ## Rust 库
 
+BaoHuLu (Rust) 的生成代码在 `gen/baohulu_rust/`，修改 Rust 模板或运行库后用下面的命令重新生成
+（`bench.proto` 关闭了 project 文件，只生成 `mod.rs` 与类型/方法文件，由 `rust/src/main.rs` 通过 `#[path]` 引入）：
+
+```bash
+./build/hulu -src=test/benchmark/proto/bench.proto -template.dir=builtin:rust -out=test/benchmark/gen/baohulu_rust
+```
+
+BaoHuLu (Rust) 的口径与 Go 版 BaoHuLu 一致：编码追加到复用的 `Vec<u8>`；解码复用同一个 `ReadonlyX`，每次迭代先 `reset()`
+（只读类型借用输入中的字符串，零拷贝）。附录给出每次新建对象（`*DecodeFresh`）、解码后 `to_message()` 拷贝为 owned
+（`AllTypes_ProtobufDecodeOwned`，与其它 Rust 库“从输入复制字符串”的口径相同）和每次新建 buffer 的编码（`*EncodeAlloc`）。
+
+Rust 生态报告（BaoHuLu (Rust) 为基线）：
+
+```bash
+python3 scripts/rust_report.py --run --samples 3 --duration-ms 1000 --output-dir reports_rust_<机器>_$(date +%Y%m%d_%H%M)
+```
+
 `rust/` 是独立的 Cargo crate（不属于任何 workspace），`rust/run.sh` 用
 `cargo build --release --locked` 构建（`opt-level=3`、`lto="fat"`、`codegen-units=1`，
 `RUSTFLAGS` 默认 `-C target-cpu=native`，与 C++ 的 `-march=native` 同理；sonic-rs 在 x86 上需要它才启用 AVX2）后运行：
 
 ```bash
-./rust/run.sh --samples 3 --duration-ms 1000                         # 全部 4 个库
+./rust/run.sh --samples 3 --duration-ms 1000                         # 全部 5 个库
 ./rust/run.sh --libs sonic_rs,prost --filter AllTypes --samples 1    # 只跑部分
 ./rust/run.sh --verify-only                                         # 只做正确性校验
 ```

@@ -487,7 +487,7 @@ impl<'a> Reader<'a> {
                 }
             }
             b'\\' => {
-                let (s, rest) = self.read_escaped(raw)?;
+                let (s, rest) = self.read_escaped(raw, non_ascii != 0)?;
                 *self = rest;
                 Ok(Cow::Owned(s))
             }
@@ -496,9 +496,13 @@ impl<'a> Reader<'a> {
     }
 
     /// Continues a string at a backslash; `prefix` is the part already scanned.
+    /// Continues a string at a backslash; `prefix` is the part already scanned and `non_ascii`
+    /// whether it contains bytes >= 0x80.
     #[inline(never)]
-    fn read_escaped(mut self, prefix: &[u8]) -> Result<(String, Self)> {
-        let mut out: Vec<u8> = Vec::with_capacity(prefix.len() + 32);
+    fn read_escaped(mut self, prefix: &[u8], mut non_ascii: bool) -> Result<(String, Self)> {
+        // Strings with escapes are usually short; twice the prefix plus some slack avoids a
+        // reallocation in the common case without scanning ahead.
+        let mut out: Vec<u8> = crate::pool::take_buffer((prefix.len() * 2 + 64).min(prefix.len() + self.remaining()));
         out.extend_from_slice(prefix);
         loop {
             if self.pos == self.end {
@@ -518,49 +522,65 @@ impl<'a> Reader<'a> {
                     }
                     let e = unsafe { self.cur() };
                     self.bump();
-                    match e {
-                        b'"' => out.push(b'"'),
-                        b'\\' => out.push(b'\\'),
-                        b'/' => out.push(b'/'),
-                        b'b' => out.push(0x08),
-                        b'f' => out.push(0x0c),
-                        b'n' => out.push(b'\n'),
-                        b'r' => out.push(b'\r'),
-                        b't' => out.push(b'\t'),
+                    let b = match e {
+                        b'"' => b'"',
+                        b'\\' => b'\\',
+                        b'/' => b'/',
+                        b'b' => 0x08,
+                        b'f' => 0x0c,
+                        b'n' => b'\n',
+                        b'r' => b'\r',
+                        b't' => b'\t',
                         b'u' => {
+                            // encode_utf8 always produces valid UTF-8.
                             let ch = self.read_unicode_escape()?;
                             let mut buf = [0u8; 4];
                             out.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
+                            continue;
                         }
                         _ => return Err(self.err(ErrorKind::InvalidEscape)),
-                    }
+                    };
+                    out.push(b);
                 }
                 0..=0x1f => return Err(self.err(ErrorKind::Syntax)),
                 _ => {
-                    // Copy the run up to the next special byte.
+                    // Copy the run up to the next special byte, 8 bytes at a time.
                     let start = self.pos;
-                    while self.remaining() >= 8 {
-                        let v = u64::from_le(unsafe { (self.pos as *const u64).read_unaligned() });
-                        let m = string_special(v);
-                        if m != 0 {
-                            self.pos = unsafe { self.pos.add(m.trailing_zeros() as usize / 8) };
+                    let mut hi = 0u64;
+                    loop {
+                        if self.remaining() >= 8 {
+                            let v = u64::from_le(unsafe { (self.pos as *const u64).read_unaligned() });
+                            let m = string_special(v);
+                            if m == 0 {
+                                hi |= v & HI;
+                                self.pos = unsafe { self.pos.add(8) };
+                                continue;
+                            }
+                            let k = m.trailing_zeros() as usize / 8;
+                            hi |= v & HI & ((1u64 << (k * 8)) - 1);
+                            self.pos = unsafe { self.pos.add(k) };
                             break;
                         }
-                        self.pos = unsafe { self.pos.add(8) };
-                    }
-                    if self.remaining() < 8 {
-                        while self.pos < self.end {
-                            let c = unsafe { self.cur() };
-                            if c < 0x20 || c == b'"' || c == b'\\' {
-                                break;
-                            }
-                            self.bump();
+                        if self.pos == self.end {
+                            break;
                         }
+                        let c = unsafe { self.cur() };
+                        if c < 0x20 || c == b'"' || c == b'\\' {
+                            break;
+                        }
+                        hi |= (c & 0x80) as u64;
+                        self.bump();
                     }
+                    non_ascii |= hi != 0;
                     let run = unsafe { slice::from_raw_parts(start, self.pos as usize - start as usize) };
                     out.extend_from_slice(run);
                 }
             }
+        }
+        if !non_ascii {
+            // SAFETY: every byte copied from the input is ASCII, and escapes add ASCII bytes or
+            // UTF-8 encoded chars.
+            return Ok((unsafe { String::from_utf8_unchecked(out) }, self));
         }
         match String::from_utf8(out) {
             Ok(s) => Ok((s, self)),
@@ -610,7 +630,7 @@ impl<'a> Reader<'a> {
     pub fn read_base64(&mut self) -> Result<Vec<u8>> {
         let at = self.offset();
         let s = self.read_str()?;
-        let mut out = Vec::new();
+        let mut out = crate::pool::take_buffer(s.len() / 4 * 3 + 3);
         if !base64::decode_into(s.as_bytes(), &mut out) {
             return Err(Error::new(ErrorKind::InvalidBase64, at));
         }
@@ -724,6 +744,16 @@ impl<'a> Reader<'a> {
         let first = self.pos;
         let mut v = 0u64;
         let mut overflow = false;
+        // Up to 19 digits cannot overflow a u64; only a 20th digit needs a check.
+        let fast_end = if self.remaining() > 19 { unsafe { first.add(19) } } else { self.end };
+        while self.pos < fast_end {
+            let d = unsafe { self.cur() }.wrapping_sub(b'0');
+            if d > 9 {
+                break;
+            }
+            v = v * 10 + d as u64;
+            self.bump();
+        }
         while self.pos < self.end {
             let d = unsafe { self.cur() }.wrapping_sub(b'0');
             if d > 9 {

@@ -32,7 +32,7 @@ pub use std::borrow::Cow;
 
 pub use codec::{IntoOwned, ProtoEnum};
 pub use error::{Error, ErrorKind, Result};
-pub use pool::{reset_boxed, reset_map_pooled, reset_vec_pooled, take_boxed};
+pub use pool::{recycle_map, recycle_vec, reset_boxed, reset_map_pooled, reset_vec_pooled, take_boxed, MaybeRecycle, Recycle};
 pub use writer::Writer;
 
 /// Hash builder used by all generated maps: foldhash with a per-process random seed.

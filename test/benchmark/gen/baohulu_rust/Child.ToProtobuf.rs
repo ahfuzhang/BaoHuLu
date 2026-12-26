@@ -17,7 +17,9 @@ impl pb::Write for Child {
     fn write_pb(&self, w: &mut Writer) {
         // The cursor is copied to a local for the whole body so that it stays in registers.
         w.scope(|w| {
-            pb::put::<codec::Int32, 8>(w, self.child_id);
+            pb::put_scalars(w, (
+                pb::F::<codec::Int32, 8>(self.child_id),
+            ));
             pb::put_str::<18>(w, &self.child_name);
         })
     }

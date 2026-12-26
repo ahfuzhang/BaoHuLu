@@ -56,7 +56,8 @@ impl ::baohulu::Reset for AllTypes {
 
 impl<'a> ReadonlyAllTypes<'a> {
     /// Clears all fields for reuse. Maps, vectors and nested messages keep their capacity, so a
-    /// reused object decodes the next input without re-allocating them.
+    /// reused object decodes the next input without re-allocating them; buffers of owned strings
+    /// and bytes (JSON escapes, base64) go back to a per-thread pool for the next decode.
     pub fn reset(&mut self) {
         self.double_value = Default::default();
         self.float_value = Default::default();
@@ -71,13 +72,13 @@ impl<'a> ReadonlyAllTypes<'a> {
         self.sfixed32_value = Default::default();
         self.sfixed64_value = Default::default();
         self.bool_value = Default::default();
-        self.string_value = Default::default();
-        self.bytes_value = Default::default();
+        ::baohulu::Recycle::recycle(&mut self.string_value);
+        ::baohulu::Recycle::recycle(&mut self.bytes_value);
         self.status = Default::default();
         self.child.reset();
         self.numbers.clear();
-        self.tags.clear();
-        self.scores.clear();
+        ::baohulu::recycle_vec(&mut self.tags);
+        ::baohulu::recycle_map(&mut self.scores);
         self.m1.clear();
         self.m2.clear();
         self.m3.clear();
@@ -91,8 +92,8 @@ impl<'a> ReadonlyAllTypes<'a> {
         self.values.clear();
         ::baohulu::reset_boxed(&mut self.next, &mut self._next_pool);
         ::baohulu::reset_map_pooled(&mut self.children, &mut self._children_pool);
-        self.m13.clear();
-        self.m14.clear();
+        ::baohulu::recycle_map(&mut self.m13);
+        ::baohulu::recycle_map(&mut self.m14);
         self.big_tag = Default::default();
     }
 }

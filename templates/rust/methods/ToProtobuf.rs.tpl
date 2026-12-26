@@ -12,7 +12,14 @@ impl pb::Write for {{$m.Name}} {
     fn write_pb(&self, w: &mut Writer) {
         // The cursor is copied to a local for the whole body so that it stays in registers.
         w.scope(|w| {
-{{- range $m.ByNumber}}
+{{- range $m.PbGroups}}
+{{- if has . "Run"}}
+            pb::put_scalars(w, (
+{{- range .Run}}
+                pb::F::<{{.Codec}}, {{.Tag}}>(self.{{.Name}}),
+{{- end}}
+            ));
+{{- else}}{{with .Field}}
 {{- if eq .Label "map"}}
             pb::put_map::<{{.Key.Codec}}, {{.Codec}}, _, {{add (mul .Number 8) 2}}>(w, &self.{{.Name}});
 {{- else if eq .Label "repeated"}}
@@ -31,9 +38,8 @@ impl pb::Write for {{$m.Name}} {
             pb::put_str::<{{.Tag}}>(w, &self.{{.Name}});
 {{- else if eq .Kind "bytes"}}
             pb::put_bytes::<{{.Tag}}>(w, &self.{{.Name}});
-{{- else}}
-            pb::put::<{{.Codec}}, {{.Tag}}>(w, self.{{.Name}});
 {{- end}}
+{{- end}}{{end}}
 {{- end}}
         })
     }

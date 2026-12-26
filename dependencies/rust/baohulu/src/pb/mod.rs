@@ -82,8 +82,16 @@ const fn tag_bytes(tag: u32) -> (u64, usize) {
 #[inline(always)]
 pub unsafe fn put_tag_unchecked<const TAG: u32>(w: &mut Writer) {
     let (bytes, len) = const { tag_bytes(TAG) };
-    // SAFETY: caller reserved 8 bytes.
-    unsafe { w.put_u64_le_unchecked(bytes, len) }
+    // SAFETY: caller reserved 8 bytes. `len` is a constant, so only one branch remains.
+    unsafe {
+        if len == 1 {
+            w.put_u8_unchecked(bytes as u8);
+        } else if len == 2 {
+            w.put_u16_le_unchecked(bytes as u16);
+        } else {
+            w.put_u64_le_unchecked(bytes, len);
+        }
+    }
 }
 
 /// # Safety
@@ -235,6 +243,82 @@ pub fn put_msg_opt<M: Write, const TAG: u32>(w: &mut Writer, m: &Option<Box<M>>)
         unsafe { put_tag_unchecked::<TAG>(w) };
         put_nested(w, &**m);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Runs of scalar fields
+// ---------------------------------------------------------------------------
+
+/// Number of varint bytes of a tag.
+const fn tag_len(tag: u32) -> usize {
+    tag_bytes(tag).1
+}
+
+/// One scalar field (number, bool or enum) of a run written by [`put_scalars`]; omitted when zero.
+#[derive(Debug, Clone, Copy)]
+pub struct F<S: Scalar, const TAG: u32>(pub S::V);
+
+/// A run of scalar fields with a maximum encoded size known at compile time.
+pub trait ScalarRun {
+    /// Sum of the maximum sizes (tag + value) of the fields.
+    const MAX_LEN: usize;
+    /// # Safety
+    /// `MAX_LEN + 8` bytes must be reserved.
+    unsafe fn put_unchecked(&self, w: &mut Writer);
+}
+
+impl<S: Scalar, const TAG: u32> ScalarRun for F<S, TAG> {
+    const MAX_LEN: usize = tag_len(TAG) + S::MAX_LEN;
+    #[inline(always)]
+    unsafe fn put_unchecked(&self, w: &mut Writer) {
+        if self.0 != S::V::default() {
+            // SAFETY: the caller reserved MAX_LEN + 8 bytes for the whole run, so at least
+            // 8 + this field's maximum remain: the 8-byte tag store and the value fit.
+            unsafe {
+                put_tag_unchecked::<TAG>(w);
+                S::put(w, self.0);
+            }
+        }
+    }
+}
+
+macro_rules! impl_scalar_run {
+    ($($T:ident $i:tt),+) => {
+        impl<$($T: ScalarRun),+> ScalarRun for ($($T,)+) {
+            const MAX_LEN: usize = 0 $(+ $T::MAX_LEN)+;
+            #[inline(always)]
+            unsafe fn put_unchecked(&self, w: &mut Writer) {
+                // SAFETY: forwarded from the caller; each field writes at most its own MAX_LEN.
+                unsafe { $(self.$i.put_unchecked(w);)+ }
+            }
+        }
+    };
+}
+impl_scalar_run!(A 0);
+impl_scalar_run!(A 0, B 1);
+impl_scalar_run!(A 0, B 1, C 2);
+impl_scalar_run!(A 0, B 1, C 2, D 3);
+impl_scalar_run!(A 0, B 1, C 2, D 3, E 4);
+impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5);
+impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6);
+impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7);
+impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8);
+impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9);
+impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9, L 10);
+impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9, L 10, M 11);
+impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9, L 10, M 11, N 12);
+impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9, L 10, M 11, N 12, O 13);
+impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9, L 10, M 11, N 12, O 13, P 14);
+impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9, L 10, M 11, N 12, O 13, P 14, Q 15);
+
+/// Writes a run of consecutive scalar fields with a single capacity check: the maximum size of the
+/// whole run is a compile-time constant (the same idea as the Go runtime's "reserve the upper bound
+/// once, then write without checks" for messages of fixed-size scalars).
+#[inline(always)]
+pub fn put_scalars<R: ScalarRun>(w: &mut Writer, run: R) {
+    w.reserve(const { R::MAX_LEN + 8 });
+    // SAFETY: MAX_LEN + 8 bytes reserved.
+    unsafe { run.put_unchecked(w) }
 }
 
 // ---------------------------------------------------------------------------
@@ -526,6 +610,26 @@ pub fn read_str<'a>(r: &mut Reader<'a>, out: &mut Cow<'a, str>) -> Result<()> {
 mod tests {
     use super::*;
     use crate::codec::{Int32, SInt64, Str};
+
+    #[test]
+    fn scalar_run_matches_single_fields() {
+        let mut a = Vec::new();
+        let mut w = Writer::new(&mut a);
+        put_scalars(
+            &mut w,
+            (F::<Int32, { 3 << 3 }>(-1), F::<SInt64, { 8 << 3 }>(-2), F::<Int32, { 4 << 3 }>(0), F::<Int32, { 536870911 << 3 }>(7)),
+        );
+        w.finish();
+        let mut b = Vec::new();
+        let mut w = Writer::new(&mut b);
+        put::<Int32, { 3 << 3 }>(&mut w, -1);
+        put::<SInt64, { 8 << 3 }>(&mut w, -2);
+        put::<Int32, { 4 << 3 }>(&mut w, 0);
+        put::<Int32, { 536870911 << 3 }>(&mut w, 7);
+        w.finish();
+        assert_eq!(a, b);
+        assert_eq!(<(F<Int32, 24>, F<SInt64, 64>) as ScalarRun>::MAX_LEN, 1 + 10 + 1 + 10);
+    }
 
     #[test]
     fn tag_bytes_const() {

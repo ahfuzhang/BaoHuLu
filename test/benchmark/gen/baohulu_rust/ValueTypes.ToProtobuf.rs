@@ -17,20 +17,22 @@ impl pb::Write for ValueTypes {
     fn write_pb(&self, w: &mut Writer) {
         // The cursor is copied to a local for the whole body so that it stays in registers.
         w.scope(|w| {
-            pb::put::<codec::Double, 9>(w, self.double_value);
-            pb::put::<codec::Float, 21>(w, self.float_value);
-            pb::put::<codec::Int32, 24>(w, self.int32_value);
-            pb::put::<codec::Int64, 32>(w, self.int64_value);
-            pb::put::<codec::UInt32, 40>(w, self.uint32_value);
-            pb::put::<codec::UInt64, 48>(w, self.uint64_value);
-            pb::put::<codec::SInt32, 56>(w, self.sint32_value);
-            pb::put::<codec::SInt64, 64>(w, self.sint64_value);
-            pb::put::<codec::Fixed32, 77>(w, self.fixed32_value);
-            pb::put::<codec::Fixed64, 81>(w, self.fixed64_value);
-            pb::put::<codec::SFixed32, 93>(w, self.sfixed32_value);
-            pb::put::<codec::SFixed64, 97>(w, self.sfixed64_value);
-            pb::put::<codec::Bool, 104>(w, self.bool_value);
-            pb::put::<codec::Enum<Status>, 128>(w, self.status);
+            pb::put_scalars(w, (
+                pb::F::<codec::Double, 9>(self.double_value),
+                pb::F::<codec::Float, 21>(self.float_value),
+                pb::F::<codec::Int32, 24>(self.int32_value),
+                pb::F::<codec::Int64, 32>(self.int64_value),
+                pb::F::<codec::UInt32, 40>(self.uint32_value),
+                pb::F::<codec::UInt64, 48>(self.uint64_value),
+                pb::F::<codec::SInt32, 56>(self.sint32_value),
+                pb::F::<codec::SInt64, 64>(self.sint64_value),
+                pb::F::<codec::Fixed32, 77>(self.fixed32_value),
+                pb::F::<codec::Fixed64, 81>(self.fixed64_value),
+                pb::F::<codec::SFixed32, 93>(self.sfixed32_value),
+                pb::F::<codec::SFixed64, 97>(self.sfixed64_value),
+                pb::F::<codec::Bool, 104>(self.bool_value),
+                pb::F::<codec::Enum<Status>, 128>(self.status),
+            ));
         })
     }
 }

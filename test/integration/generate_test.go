@@ -175,7 +175,7 @@ func TestBuiltinExternalEquivalence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, language := range []string{"golang", "csharp"} {
+	for _, language := range []string{"golang", "csharp", "rust"} {
 		var baseline []codegen.Output
 		for _, name := range []string{"builtin:" + language, "../../templates/" + language} {
 			resources, err := templates.Open(name)
@@ -222,6 +222,57 @@ func TestAllTypesCSharp(t *testing.T) {
 	_, err = codegen.Generate(codegen.Options{Source: "testdata/AllTypes.proto", TemplateDir: "builtin:csharp", OutputDir: output, Version: "dev"}, bundle)
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestAllTypesRust generates every Rust output for AllTypes.proto (tests and benchmarks on) and,
+// with BAOHULU_BUILD_GENERATED=1, builds the crate against the local runtime and runs the
+// generated round-trip tests.
+func TestAllTypesRust(t *testing.T) {
+	output := t.TempDir()
+	if configured := os.Getenv("BAOHULU_GENERATED_TEST_DIR"); configured != "" {
+		output = configured
+	}
+	bundle, err := templates.Open("builtin:rust")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := codegen.Generate(codegen.Options{Source: "testdata/AllTypes.proto", TemplateDir: "builtin:rust", OutputDir: output, Version: "dev"}, bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written := strings.Join(result.Written, " ")
+	for _, want := range []string{"mod.rs", "AllTypes.rs", "AllTypes.FromJSON.rs", "Status.rs", "AllTypes_test.rs", "benches/AllTypes_bench.rs", "Cargo.toml"} {
+		if !strings.Contains(" "+written+" ", " "+want+" ") {
+			t.Fatalf("missing %s in %v", want, result.Written)
+		}
+	}
+	if os.Getenv("BAOHULU_BUILD_GENERATED") != "1" {
+		return
+	}
+	runtime, err := filepath.Abs("../../dependencies/rust/baohulu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(output, "Cargo.toml")
+	contents, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Build against the local runtime instead of the git dependency of the generated manifest.
+	local := strings.Replace(string(contents), `baohulu = { git = "https://github.com/ahfuzhang/BaoHuLu" }`, fmt.Sprintf("baohulu = { path = %q }", runtime), 1)
+	if local == string(contents) {
+		t.Fatal("generated Cargo.toml has no baohulu git dependency to replace")
+	}
+	if err := os.WriteFile(manifest, []byte(local+"\n[workspace]\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"test", "--release"}, {"bench", "--no-run"}} {
+		process := exec.Command("cargo", args...)
+		process.Dir = output
+		if combined, err := process.CombinedOutput(); err != nil {
+			t.Fatalf("cargo %v: %v\n%s", args, err, combined)
+		}
 	}
 }
 

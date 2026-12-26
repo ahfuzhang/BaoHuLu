@@ -29,6 +29,7 @@
 * 为多种编程语言生成代码：
   - golang
   - csharp
+  - rust
 
 ## 性能优势
 
@@ -46,7 +47,8 @@
   - 对于 JSON 反序列化
     - 使用 JSON 的流式解析库，避免了 DOM 模式的 JSON 解析
       - golang 中使用了：https://github.com/valyala/fastjson
-      - csharp 中使用了：`System.Text.Json.Utf8JsonReader`
+      - csharp 中使用了 QiWa.Common 自研的流式读取器 `QiWa.Common.Json.JsonReader`（无 DOM、无异常）
+      - rust 中使用了运行库 `baohulu` 自带的流式读取器（读取器只有两个指针，整个解码循环保存在寄存器中）
    - json key 的判断使用 switch-case，编译器会为多个常量字符串生成比 hash 查找更快的方法(eg: perfect hash )
 * protobuf 格式
   - 序列化：逐个 tag 追加到一个 buffer 中
@@ -56,6 +58,7 @@
   * 对于数据序列化：做到 0 内存分配：只需要不断把各个字段追加到目标缓冲区即可
   * 对于数据反序列化：
     * Golang: 对 string 类型进行了 arena 模式的拷贝。(这里的拷贝无法省略，否则引用字符串会因为原始缓冲区失效而发生问题)
+    * Rust: 只读类型的 string/bytes 直接借用输入（`Cow<'a, str>`），由借用检查保证输入比解码结果活得久，protobuf 解码不拷贝字符串
 * 代码中大量使用了 switch-case 生成 jump table，以及循环展开的技术
   - 避免了分支预测失效
   - 天然内联，顺序执行的长函数对 CPU 的流水线更友好
@@ -94,6 +97,11 @@
     - 尽可能减少发生 throw exception, 例如使用 TryParse() 代替 Parse()
     - 支持生成每个类型对应的 test 和 benchmark 代码
     - 使用值类型，便于利用栈空间来减少分配
+  * rust（`-template.dir=builtin:rust`，详见 [templates/rust/README.md](templates/rust/README.md)）
+    - 运行库为 crate [`baohulu`](dependencies/rust/baohulu)；生成代码中每个字段只调用一次泛型 helper，由 rustc 单态化并内联，不按类型展开代码
+    - 只读类型 `ReadonlyX<'a>` 借用输入，`reset()` 保留 map/Vec 容量并复用嵌套 message；编码追加到复用的 `Vec<u8>`，零分配
+    - protobuf 编码单遍完成：嵌套 message / map entry 的长度前缀写完后回填，不需要预先计算 size
+    - 支持生成每个 proto 文件的往返测试与 benchmark 代码，以及 `Cargo.toml`
 * 其他:
   * 优化 struct 中的成员布局，GC 扫描友好，且节约内存
 
@@ -199,6 +207,7 @@ See: [doc/Performance](./doc/Performance_cn.md)
 ```sh
 hulu -src=examples/DemoServer/proto/Demo.proto -template.dir=builtin:golang -out=build/generated/golang
 hulu -src=examples/DemoServer/proto/Demo.proto -template.dir=builtin:csharp -out=build/generated/csharp
+hulu -src=examples/DemoServer/proto/Demo.proto -template.dir=builtin:rust -out=build/generated/rust
 ```
 
 只有三个必填参数：输入 proto、模板包、输出目录。两种语言使用同一套参数；
@@ -214,7 +223,7 @@ hulu -src=examples/DemoServer/proto/Demo.proto -template.dir=builtin:csharp -out
 syntax = "proto3";
 ```
 
-默认分别为 `off/off/on`。项目文件包括 Go 的 `go.mod`、C# 的 `.csproj`。
+默认分别为 `off/off/on`。项目文件包括 Go 的 `go.mod`、C# 的 `.csproj`、Rust 的 `Cargo.toml`。
 没有 `-with.*`、`-dry-run`、`-types.manifest` 或语言专属参数。
 `hulu --help` 显示完整参数与迁移提示。
 

@@ -27,6 +27,7 @@ English | [中文](./README_cn.md)
 * Generate code for multiple programming languages:
   - golang
   - csharp
+  - rust
 
 ## Performance Advantages
 
@@ -44,7 +45,8 @@ High-performance serialization/deserialization is achieved with the following te
   - JSON deserialization
     - A streaming JSON parser is used, avoiding DOM-style JSON parsing
       - Go uses: https://github.com/valyala/fastjson
-      - C# uses: `System.Text.Json.Utf8JsonReader`
+      - C# uses QiWa.Common's own streaming reader `QiWa.Common.Json.JsonReader` (no DOM, no exceptions)
+      - Rust uses the streaming reader of the `baohulu` runtime crate (two pointers, the whole decoding loop stays in registers)
    - JSON keys are matched with switch-case; for many constant strings the compiler generates something faster than hash lookup (e.g. perfect hashing)
 * Protobuf format
   - Serialization: tags are appended to a buffer one by one
@@ -54,6 +56,7 @@ High-performance serialization/deserialization is achieved with the following te
   * Serialization achieves zero allocations: fields are simply appended to the destination buffer
   * Deserialization:
     * Golang: strings are copied using an arena pattern. (This copy cannot be skipped; otherwise referenced strings would break once the original buffer becomes invalid)
+    * Rust: read-only types borrow strings/bytes from the input (`Cow<'a, str>`); the borrow checker guarantees the input outlives the decoded object, so protobuf decoding copies no strings
 * The generated code makes heavy use of switch-case (producing jump tables) and loop unrolling
   - Avoids branch mispredictions
   - Naturally inlined; long, sequentially executed functions are friendlier to the CPU pipeline
@@ -92,6 +95,11 @@ High-performance serialization/deserialization is achieved with the following te
     - Minimizes thrown exceptions, e.g. by using `TryParse()` instead of `Parse()`
     - Can generate test and benchmark code for every type
     - Uses value types to take advantage of stack space and reduce allocations
+  * rust (`-template.dir=builtin:rust`, see [templates/rust/README.md](templates/rust/README.md))
+    - Runtime crate [`baohulu`](dependencies/rust/baohulu); every field is one call to a generic helper that rustc monomorphizes and inlines — no per-type code is generated
+    - Read-only types `ReadonlyX<'a>` borrow from the input; `reset()` keeps map/Vec capacity and reuses nested messages; encoding appends to a reused `Vec<u8>` with zero allocations
+    - Protobuf encoding is single-pass: length prefixes of nested messages and map entries are back-patched, no size pre-computation
+    - Can generate round-trip tests and benchmarks per proto file, plus `Cargo.toml`
 * Others:
   * Optimized struct member layout: GC-scan friendly and memory efficient
 
@@ -197,6 +205,7 @@ See: [doc/Performance](./doc/Performance.md)
 ```sh
 hulu -src=examples/DemoServer/proto/Demo.proto -template.dir=builtin:golang -out=build/generated/golang
 hulu -src=examples/DemoServer/proto/Demo.proto -template.dir=builtin:csharp -out=build/generated/csharp
+hulu -src=examples/DemoServer/proto/Demo.proto -template.dir=builtin:rust -out=build/generated/rust
 ```
 
 There are only three required parameters: the input proto, the template bundle, and the output directory. Both languages use the same set of parameters.
@@ -212,7 +221,7 @@ Declare generation switches before `syntax` in the proto file:
 syntax = "proto3";
 ```
 
-The defaults are `off/off/on` respectively. Project files include Go's `go.mod` and C#'s `.csproj`.
+The defaults are `off/off/on` respectively. Project files include Go's `go.mod`, C#'s `.csproj` and Rust's `Cargo.toml`.
 There are no `-with.*`, `-dry-run`, `-types.manifest` or language-specific parameters.
 `hulu --help` shows the full list of parameters and migration hints.
 

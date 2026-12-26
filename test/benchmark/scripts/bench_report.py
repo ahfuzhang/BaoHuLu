@@ -321,6 +321,61 @@ RUST_QPB_WHY = {
     ),
 }
 
+RUST_BHL_IMPLEMENTATION = (
+    "本仓库 `templates/rust` 生成的代码（`gen/baohulu_rust`），运行库为 `dependencies/rust/baohulu`。每个 message 生成写类型 "
+    "`X`（`to_protobuf` / `to_json` 追加到复用的 `Vec<u8>`）和只读类型 `ReadonlyX<'a>`（`from_protobuf` / `from_json`）。"
+    "只读类型的 string/bytes 是借用输入的 `Cow<'a, ...>`（protobuf 零拷贝；JSON 中含转义的字符串和 base64 解码出的 bytes 才分配），"
+    "借用检查保证输入比解码结果活得久；`reset()` 清空字段但保留 map/Vec 容量，并把嵌套 message（递归的 `next`、"
+    "`children` 的值）放进内部对象池复用。每个字段只调用一次运行库的泛型 helper（codec 标记类型作为类型参数、tag 作为 const 泛型），"
+    "由 rustc 单态化并内联；读写游标从不以引用形式传给非内联函数，整段编解码函数里游标都在寄存器中。"
+    "map 为 `std::collections::HashMap` + foldhash（每进程随机种子）。"
+)
+RUST_BHL_NOTES = (
+    "解码与 Go 版 BaoHuLu 同口径：复用同一个只读对象，每次迭代 `reset()` 后解码"
+    "（AllTypes Protobuf 解码 {{allocs:baohulu_rust:AllTypes_ProtobufDecode}} allocs/op，"
+    "JSON 解码 {{allocs:baohulu_rust:AllTypes_JSONDecode}} allocs/op，主要是含转义的 `Tags` 字符串和 `m13` 的 base64 bytes）。"
+    "附录给出每次新建对象（`*DecodeFresh`）和“解码后拷贝为 owned 写类型”（`AllTypes_ProtobufDecodeOwned`，与其它 Rust 库"
+    "从输入复制字符串的口径相同）的数字。Protobuf 编码单遍写入：嵌套 message 和 map entry 的长度前缀先占 1 字节、写完回填，"
+    "标量 map entry 不超过 127 字节，永远不需要计算 size；连续的标量字段合成一组，按编译期求出的最大长度只做一次容量检查。"
+)
+RUST_BHL_WHY = {
+    "AllTypes_JSONEncode": (
+        "与 Go 版同样逐字段追加到复用 buffer，但：map 迭代被内联为 hashbrown 按控制字节组的位掩码扫描（Go 每个元素一次非内联的 "
+        "`runtime.mapIterNext`，约占 Go `ToJSON` 的 21%）；整数格式化内联为两位查表；对象成员一律先写逗号、闭合时把第一个逗号改成 `{`，"
+        "省去每个字段的“是否第一个成员”判断；写游标在整个函数内保存在寄存器中。"
+    ),
+    "AllTypes_JSONDecode": (
+        "流式解析，不建 AST（Go 版先用 fastjson 建 AST 再第二遍 `Object.Visit`）；字段名按 8/4/2 字节字比较；"
+        "字符串借用输入，只有含转义的字符串才分配；`reset()` 保留 map 容量和嵌套 message 的容器，"
+        "{{allocs:baohulu_rust:AllTypes_JSONDecode}} allocs/op 主要是含转义的 `Tags` 和 `m13` 的 base64 bytes。"
+    ),
+    "ValueTypes_JSONEncode": (
+        "14 个标量字段：整数两位查表格式化、浮点数用 ryu 最短表示（与 Go 输出逐字节一致），成员先写逗号最后回填 `{`，"
+        "写游标在寄存器中，没有任何函数调用开销。"
+    ),
+    "ValueTypes_JSONDecode": (
+        "单遍流式扫描直接写字段：读取器只有两个指针、整个循环在寄存器中；字段名字比较；整数逐位累加、浮点数走 Clinger 快速路径"
+        "（尾数 < 2^53 且 |指数| ≤ 22 时一次乘/除即为正确舍入结果）。Go 版需要先构建 fastjson AST。"
+    ),
+    "AllTypes_ProtobufEncode": (
+        "单遍正向写入：map entry 与嵌套 message 的长度前缀先占 1 字节、写完回填（≥128 字节时整体后移一次），"
+        "不需要 Go 版对嵌套 message 先 `ProtobufSize()` 再写入的两遍遍历；tag 在编译期算出、一次 8 字节写入；"
+        "标量 map entry 的长度前缀永远是 1 字节，整条 entry 只做一次容量检查；hashbrown 迭代内联。"
+    ),
+    "AllTypes_ProtobufDecode": (
+        "字符串和 bytes 零拷贝借用输入（Go 版要复制进 arena）；`reset()` 复用 map 容量和嵌套 message（`next`、`children` 值）的对象池；"
+        "map 首次填充前数出紧邻的同字段 entry 个数一次性 reserve；tag 和 varint 的 1~2 字节快速路径内联，读取器在寄存器中。"
+    ),
+    "ValueTypes_ProtobufEncode": (
+        "14 个标量字段合成一组：最大编码长度在编译期由各 codec 求和，只做一次容量检查，随后无检查写入"
+        "（与 Go 版“按生成期已知最大长度一次预留”的思路相同，但由泛型 helper 完成，不按类型展开代码）。"
+    ),
+    "ValueTypes_ProtobufDecode": (
+        "按完整 tag 值（字段号 + wire type）一次 match 分派为跳转表，varint 单字节快速路径内联，"
+        "读取器两个指针始终在寄存器中；Go 版每字段还要额外检查 wire type。"
+    ),
+}
+
 LIBRARIES: list[dict[str, Any]] = [
     {
         "id": "baohulu",
@@ -776,6 +831,29 @@ LIBRARIES: list[dict[str, Any]] = [
     # -----------------------------------------------------------------------
     # Rust libraries: one crate in rust/ (run by rust/run.sh), see run_rust().
     # -----------------------------------------------------------------------
+    {
+        "id": "baohulu_rust",
+        "name": "BaoHuLu (Rust)",
+        "chart_name": "BaoHuLu (Rust)",
+        "version": "local workspace（`templates/rust` + `dependencies/rust/baohulu`）",
+        "language": "Rust",
+        "url": "https://github.com/ahfuzhang/BaoHuLu",
+        "package": "./rust",
+        "test_dir": "rust",
+        "runner": "rust",
+        "capabilities": BOTH_CAPS,
+        "api": "生成代码：`to_json` / `to_protobuf`（追加到复用 `Vec<u8>`）/ `ReadonlyX::from_json` / `from_protobuf`，配合 `reset()` 复用",
+        "implementation": RUST_BHL_IMPLEMENTATION,
+        "performance_notes": RUST_BHL_NOTES,
+        "why_faster": RUST_BHL_WHY,
+        "appendix_notes": {
+            "AllTypes_JSONEncodeAlloc": "每次新建 `Vec<u8>` 的编码。",
+            "AllTypes_ProtobufEncodeAlloc": "每次新建 `Vec<u8>` 的编码。",
+            "AllTypes_JSONDecodeFresh": "每次新建只读对象（不复用、不 `reset()`）。",
+            "AllTypes_ProtobufDecodeFresh": "每次新建只读对象（不复用、不 `reset()`）。",
+            "AllTypes_ProtobufDecodeOwned": "复用只读对象解码后再 `to_message()` 拷贝成 owned 写类型（字符串、bytes、map key 全部复制），与其它 Rust 库“从输入复制字符串”的口径相同。",
+        },
+    },
     {
         "id": "sonic_rs",
         "name": "sonic-rs (Rust)",

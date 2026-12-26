@@ -103,9 +103,29 @@
 {{- if or (ne $field.Label "single") $field.Boxed (and (eq $field.Kind "message") (get $pooled $field.Value.MessageID)) -}}{{- $needsPool = true -}}{{- end -}}
 {{- end -}}
 {{- set $pooled .ID $needsPool -}}
-{{- set $messages .ID (dict "Name" .Name "ReaderName" (concat "Readonly" .Name) "Fields" $fields "ByNumber" (sortBy $fields "Number") "Comments" .Comments "AsMap" .AsMap "AsArray" .AsArray "Module" (snakeCase .Name)) -}}
+{{- $leaf := true -}}{{- range $fields -}}{{- if or (ne .Label "single") (eq .Kind "message") -}}{{- $leaf = false -}}{{- end -}}{{- end -}}
+{{- set $messages .ID (dict "Name" .Name "ReaderName" (concat "Readonly" .Name) "Fields" $fields "ByNumber" (sortBy $fields "Number") "PbGroups" (rsPbGroups (sortBy $fields "Number")) "Comments" .Comments "AsMap" .AsMap "AsArray" .AsArray "Module" (snakeCase .Name) "Leaf" $leaf) -}}
 {{- end -}}{{- end -}}
 {{- return (dict "Messages" $messages "Pooled" $pooled) -}}
+{{end}}
+
+{{- /*
+  Protobuf 编码的字段分组（按字段号顺序）：连续的标量/enum 单值字段合成一组（最多 16 个），
+  整组交给 pb::put_scalars，一次容量检查（最大长度在编译期由 codec 求和）；其它字段各自一组。
+*/ -}}
+{{define "fn/rsPbGroups"}}
+{{- $groups := list -}}{{- $run := list -}}
+{{- range index .Args 0 -}}
+{{- if and (eq .Label "single") (eq .Kind "scalar" "enum") (not .Boxed) -}}
+{{- $run = append $run . -}}
+{{- if eq (len $run) 16 -}}{{- $groups = append $groups (dict "Run" $run) -}}{{- $run = list -}}{{- end -}}
+{{- else -}}
+{{- if $run -}}{{- $groups = append $groups (dict "Run" $run) -}}{{- $run = list -}}{{- end -}}
+{{- $groups = append $groups (dict "Field" .) -}}
+{{- end -}}
+{{- end -}}
+{{- if $run -}}{{- $groups = append $groups (dict "Run" $run) -}}{{- end -}}
+{{- return $groups -}}
 {{end}}
 
 {{define "fn/rsModel"}}

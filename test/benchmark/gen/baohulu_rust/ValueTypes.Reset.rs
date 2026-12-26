@@ -34,7 +34,8 @@ impl ::baohulu::Reset for ValueTypes {
 
 impl<'a> ReadonlyValueTypes<'a> {
     /// Clears all fields for reuse. Maps, vectors and nested messages keep their capacity, so a
-    /// reused object decodes the next input without re-allocating them.
+    /// reused object decodes the next input without re-allocating them; buffers of owned strings
+    /// and bytes (JSON escapes, base64) go back to a per-thread pool for the next decode.
     pub fn reset(&mut self) {
         self.double_value = Default::default();
         self.float_value = Default::default();

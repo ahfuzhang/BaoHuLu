@@ -25,8 +25,11 @@ type Config struct {
 	Tests      map[string]string `yaml:"tests"`
 	Benchmarks map[string]string `yaml:"benchmarks"`
 	Project    map[string]string `yaml:"project"`
-	Service    string            `yaml:"service"`
-	RPC        string            `yaml:"rpc"`
+	// Module lists file-level outputs that are always generated and overwritten, independent of
+	// @gen_project_file (e.g. a Rust mod.rs that declares the per-type files as modules).
+	Module  map[string]string `yaml:"module"`
+	Service string            `yaml:"service"`
+	RPC     string            `yaml:"rpc"`
 }
 
 type Bundle struct {
@@ -142,7 +145,7 @@ func LoadBundle(resources fs.FS, identity string) (*Bundle, error) {
 			return nil, fmt.Errorf("empty template for %s", key.Value)
 		}
 	}
-	for _, entries := range []map[string]string{bundle.Config.JSON, bundle.Config.Protobuf, bundle.Config.YAML, bundle.Config.URLValues, bundle.Config.Lifecycle, bundle.Config.Tests, bundle.Config.Benchmarks, bundle.Config.Project} {
+	for _, entries := range []map[string]string{bundle.Config.JSON, bundle.Config.Protobuf, bundle.Config.YAML, bundle.Config.URLValues, bundle.Config.Lifecycle, bundle.Config.Tests, bundle.Config.Benchmarks, bundle.Config.Project, bundle.Config.Module} {
 		for key, name := range entries {
 			if name == "" {
 				return nil, fmt.Errorf("empty template for %s", key)
@@ -150,7 +153,7 @@ func LoadBundle(resources fs.FS, identity string) (*Bundle, error) {
 			paths[name] = true
 		}
 	}
-	for _, entries := range []map[string]string{bundle.Config.Tests, bundle.Config.Benchmarks, bundle.Config.Project} {
+	for _, entries := range []map[string]string{bundle.Config.Tests, bundle.Config.Benchmarks, bundle.Config.Project, bundle.Config.Module} {
 		for output := range entries {
 			expanded := strings.NewReplacer("{message}", "Message", "{file}", "File").Replace(output)
 			if strings.ContainsAny(expanded, "{}") {

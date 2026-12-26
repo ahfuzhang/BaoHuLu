@@ -73,6 +73,7 @@ func genericFunctions() template.FuncMap {
 			}
 			return string(characters)
 		},
+		"snakeCase": snakeCase,
 		"padRight": func(value string, width int) string {
 			if width <= len(value) {
 				return value
@@ -107,4 +108,29 @@ func genericFunctions() template.FuncMap {
 			return result, nil
 		},
 	}
+}
+
+// snakeCase converts an identifier such as "Int32Value", "ChildID" or "big_tag" to lower snake case
+// ("int32_value", "child_id", "big_tag"). Words split at underscores, at a lower-case letter or digit
+// followed by an upper-case letter, and before the last upper-case letter of an acronym ("HTTPServer" -> "http_server").
+func snakeCase(value string) string {
+	characters := []rune(value)
+	var builder strings.Builder
+	for index, character := range characters {
+		if character == '_' || character == '-' || character == ' ' {
+			if builder.Len() > 0 && !strings.HasSuffix(builder.String(), "_") {
+				builder.WriteByte('_')
+			}
+			continue
+		}
+		if unicode.IsUpper(character) && index > 0 && builder.Len() > 0 && !strings.HasSuffix(builder.String(), "_") {
+			previous := characters[index-1]
+			nextIsLower := index+1 < len(characters) && unicode.IsLower(characters[index+1])
+			if unicode.IsLower(previous) || unicode.IsDigit(previous) || (unicode.IsUpper(previous) && nextIsLower) {
+				builder.WriteByte('_')
+			}
+		}
+		builder.WriteRune(unicode.ToLower(character))
+	}
+	return strings.TrimSuffix(builder.String(), "_")
 }

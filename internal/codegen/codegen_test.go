@@ -312,3 +312,39 @@ func TestWriteRecoversInterruptedRunBeforeGenerating(t *testing.T) {
 		}
 	}
 }
+
+// module outputs are file-level, always generated (independent of @gen_project_file) and
+// overwritten like any generated file (not create-only).
+func TestModuleOutputsAlwaysGenerated(t *testing.T) {
+	document, err := protofile.Parse(strings.NewReader("// @gen_project_file=off\nsyntax = \"proto3\"; package demo;\nmessage Thing { int32 id = 1; }\n"), "input.proto")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle := fixtureBundle(t, `message: type.txt.tpl
+module:
+  "mod.txt": mod.txt.tpl
+  "{file}.index.txt": mod.txt.tpl
+project:
+  "{file}.project": mod.txt.tpl
+`, map[string]string{"type.txt.tpl": "{{.Message.Name}}", "mod.txt.tpl": "{{range .Schema.Messages}}{{.Name}}{{end}}"})
+	outputs, err := bundle.Plan(document, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, output := range outputs {
+		paths = append(paths, output.Path)
+		if output.CreateOnly {
+			t.Fatalf("module output %s must not be create-only", output.Path)
+		}
+	}
+	if !reflect.DeepEqual(paths, []string{"Thing.txt", "input.index.txt", "mod.txt"}) {
+		t.Fatalf("paths: %v", paths)
+	}
+	if _, err := LoadBundle(fstest.MapFS{
+		"tpl_config.yaml": {Data: []byte("module:\n  \"{bad}.txt\": mod.txt.tpl\n")},
+		"mod.txt.tpl":     {Data: []byte("x")},
+	}, "test"); err == nil {
+		t.Fatal("unknown placeholder in a module path must be rejected")
+	}
+}

@@ -156,6 +156,7 @@ func (bundle *Bundle) Plan(document *schema.Schema, options Options) ([]Output, 
 		{"tests", bundle.Config.Tests, document.File.GenTestCode.Value},
 		{"benchmarks", bundle.Config.Benchmarks, document.File.GenBenchmarkCode.Value},
 		{"project", bundle.Config.Project, document.File.GenProjectFile.Value},
+		{"module", bundle.Config.Module, true},
 	} {
 		if !family.enabled {
 			continue

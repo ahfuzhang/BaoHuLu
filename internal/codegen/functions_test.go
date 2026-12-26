@@ -105,3 +105,16 @@ func TestMemoryLayout(t *testing.T) {
 		}
 	}
 }
+
+func TestSnakeCase(t *testing.T) {
+	for input, want := range map[string]string{
+		"DoubleValue": "double_value", "Int32Value": "int32_value", "Sfixed64Value": "sfixed64_value",
+		"ChildID": "child_id", "child_id": "child_id", "big_tag": "big_tag", "m1": "m1", "M10": "m10",
+		"HTTPServer": "http_server", "ChildName": "child_name", "one_to_many": "one_to_many", "A": "a",
+		"__x__y": "x_y", "XMLHttpRequest": "xml_http_request",
+	} {
+		if got := snakeCase(input); got != want {
+			t.Errorf("snakeCase(%q) = %q, want %q", input, got, want)
+		}
+	}
+}

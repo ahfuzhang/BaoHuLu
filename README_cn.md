@@ -29,6 +29,7 @@
 * 为多种编程语言生成代码：
   - golang
   - csharp
+  - rust
 
 ## 性能优势
 
@@ -46,7 +47,8 @@
   - 对于 JSON 反序列化
     - 使用 JSON 的流式解析库，避免了 DOM 模式的 JSON 解析
       - golang 中使用了：https://github.com/valyala/fastjson
-      - csharp 中使用了：`System.Text.Json.Utf8JsonReader`
+      - csharp 中使用了 QiWa.Common 自研的流式读取器 `QiWa.Common.Json.JsonReader`（无 DOM、无异常）
+      - rust 中使用了运行库 `baohulu` 自带的流式读取器（读取器只有两个指针，整个解码循环保存在寄存器中）
    - json key 的判断使用 switch-case，编译器会为多个常量字符串生成比 hash 查找更快的方法(eg: perfect hash )
 * protobuf 格式
   - 序列化：逐个 tag 追加到一个 buffer 中
@@ -56,6 +58,7 @@
   * 对于数据序列化：做到 0 内存分配：只需要不断把各个字段追加到目标缓冲区即可
   * 对于数据反序列化：
     * Golang: 对 string 类型进行了 arena 模式的拷贝。(这里的拷贝无法省略，否则引用字符串会因为原始缓冲区失效而发生问题)
+    * Rust: 只读类型的 string/bytes 直接借用输入（`Cow<'a, str>`），由借用检查保证输入比解码结果活得久，protobuf 解码不拷贝字符串
 * 代码中大量使用了 switch-case 生成 jump table，以及循环展开的技术
   - 避免了分支预测失效
   - 天然内联，顺序执行的长函数对 CPU 的流水线更友好
@@ -94,6 +97,11 @@
     - 尽可能减少发生 throw exception, 例如使用 TryParse() 代替 Parse()
     - 支持生成每个类型对应的 test 和 benchmark 代码
     - 使用值类型，便于利用栈空间来减少分配
+  * rust（`-template.dir=builtin:rust`，详见 [templates/rust/README.md](templates/rust/README.md)）
+    - 运行库为 crate [`baohulu`](dependencies/rust/baohulu)；生成代码中每个字段只调用一次泛型 helper，由 rustc 单态化并内联，不按类型展开代码
+    - 只读类型 `ReadonlyX<'a>` 借用输入，`reset()` 保留 map/Vec 容量并复用嵌套 message；编码追加到复用的 `Vec<u8>`，零分配
+    - protobuf 编码单遍完成：嵌套 message / map entry 的长度前缀写完后回填，不需要预先计算 size
+    - 支持生成每个 proto 文件的往返测试与 benchmark 代码，以及 `Cargo.toml`
 * 其他:
   * 优化 struct 中的成员布局，GC 扫描友好，且节约内存
 
@@ -187,6 +195,59 @@
 
 ![ValueTypes Protobuf decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_protobuf_decode.svg)
 
+#### Rust：BaoHuLu (Rust) 与 Rust 生态库
+
+BaoHuLu Rust 模板生成的代码与 sonic-rs、simd-json（JSON）和 prost、quick-protobuf（Protobuf）在同一进程、同一份 canonical 数据上对比，
+**8 个维度全部第一**（Apple M5，详见 [Rust 报告](test/benchmark/reports_rust_macos_m5_20261226_1249/global.md)）：
+
+| 维度 | BaoHuLu (Rust) MB/s | 最快的其它 Rust 库 | 倍数 |
+|---|---:|---|---:|
+| AllTypes JSON encode | 3,583.86 | sonic-rs 1,913.17 | 1.87× |
+| AllTypes JSON decode | 1,743.15 | simd-json 765.59 | 2.28× |
+| ValueTypes JSON encode | 4,637.68 | sonic-rs 2,570.18 | 1.80× |
+| ValueTypes JSON decode | 2,914.39 | sonic-rs 1,752.68 | 1.66× |
+| AllTypes Protobuf encode | 8,125.57 | quick-protobuf 2,182.55 | 3.72× |
+| AllTypes Protobuf decode | 2,106.73 | quick-protobuf 543.60 | 3.88× |
+| ValueTypes Protobuf encode | 8,071.14 | prost 3,428.64 | 2.35× |
+| ValueTypes Protobuf decode | 5,292.43 | quick-protobuf 2,794.22 | 1.89× |
+
+在包含全部 Go 库、C++ simdjson、Rust 库和 BaoHuLu C# 的多语言总报告中的名次，见下文“BaoHuLu 三种语言实现对比”。
+
+![AllTypes JSON decode (Rust)](test/benchmark/reports_rust_macos_m5_20261226_1249/charts/alltypes_json_decode.svg)
+
+![AllTypes Protobuf encode (Rust)](test/benchmark/reports_rust_macos_m5_20261226_1249/charts/alltypes_protobuf_encode.svg)
+
+#### C#：BaoHuLu C# 与 .NET 生态库
+
+C# 的 `FromJSON` 改用 QiWa.Common 的流式读取器后，BaoHuLu C# 在 System.Text.Json、Newtonsoft.Json、SpanJson、Utf8Json、
+Google.Protobuf、protobuf-net、LightProto 中 **8 个维度全部第一**（JSON 解码此前排第 3；Apple M5，详见 [C# 报告](test/benchmark/reports_csharp_macos_m5_20261226_1212/global.md)）。
+
+![AllTypes JSON decode (C#)](test/benchmark/reports_csharp_macos_m5_20261226_1212/charts/alltypes_json_decode.svg)
+
+![ValueTypes JSON decode (C#)](test/benchmark/reports_csharp_macos_m5_20261226_1212/charts/valuetypes_json_decode.svg)
+
+#### BaoHuLu 三种语言实现对比（golang / rust / csharp）
+
+同一份 schema 由 golang、rust、csharp 三套模板生成，与 13 个 Go 库、C++ simdjson、4 个 Rust 库放进同一份
+[多语言总报告](test/benchmark/reports_macos_m5_20261226_2002/global.md)（库名后的括号是实现语言）。单位 MB/s，括号内为在该维度全部库中的名次（Apple M5）：
+
+| 维度 | BaoHuLu (golang) | BaoHuLu (rust) | BaoHuLu (csharp) |
+|---|---:|---:|---:|
+| AllTypes JSON encode | 1,541.37（#3/13） | **3,501.90（#1/13）** | 1,316.66（#4/13） |
+| AllTypes JSON decode | 586.13（#6/14） | **1,668.86（#1/14）** | 989.98（#3/14） |
+| ValueTypes JSON encode | 2,729.73（#3/13） | **4,606.28（#1/13）** | 2,924.05（#2/13） |
+| ValueTypes JSON decode | 886.85（#9/14） | **2,890.75（#1/14）** | 1,867.64（#3/14） |
+| AllTypes Protobuf encode | 1,304.40（#5/9） | **8,265.85（#1/9）** | 2,094.96（#3/9） |
+| AllTypes Protobuf decode | 1,129.10（#2/9） | **2,005.10（#1/9）** | 1,014.50（#3/9） |
+| ValueTypes Protobuf encode | **12,105.05（#1/9）** | 7,977.29（#3/9） | 8,835.07（#2/9） |
+| ValueTypes Protobuf decode | 3,503.56（#2/9） | **5,069.60（#1/9）** | 3,451.46（#3/9） |
+
+rust 版在 7 个维度排第一（其中 AllTypes JSON 解码与 C++ simdjson 只差 0.01%，属于测量误差内的并列）；ValueTypes Protobuf 编码
+golang 版第一（4.87 ns，csharp 6.68 ns，rust 7.40 ns；这次运行早于 rust 版的顶层编码优化，优化后 rust 版同机约 3.5～4.0 ns）。csharp 版相对 golang 版：JSON 解码 1.69× / 2.11×、AllTypes Protobuf 编码 1.61×，
+AllTypes JSON 编码、AllTypes Protobuf 解码、ValueTypes Protobuf 编码较慢，ValueTypes Protobuf 解码持平。
+
+![BaoHuLu 三种语言实现对比](test/benchmark/reports_macos_m5_20261226_2002/charts/baohulu_languages.svg)
+
 See: [doc/Performance](./doc/Performance_cn.md)
 
 ## How to use, 命令行说明
@@ -199,6 +260,7 @@ See: [doc/Performance](./doc/Performance_cn.md)
 ```sh
 hulu -src=examples/DemoServer/proto/Demo.proto -template.dir=builtin:golang -out=build/generated/golang
 hulu -src=examples/DemoServer/proto/Demo.proto -template.dir=builtin:csharp -out=build/generated/csharp
+hulu -src=examples/DemoServer/proto/Demo.proto -template.dir=builtin:rust -out=build/generated/rust
 ```
 
 只有三个必填参数：输入 proto、模板包、输出目录。两种语言使用同一套参数；
@@ -214,7 +276,7 @@ hulu -src=examples/DemoServer/proto/Demo.proto -template.dir=builtin:csharp -out
 syntax = "proto3";
 ```
 
-默认分别为 `off/off/on`。项目文件包括 Go 的 `go.mod`、C# 的 `.csproj`。
+默认分别为 `off/off/on`。项目文件包括 Go 的 `go.mod`、C# 的 `.csproj`、Rust 的 `Cargo.toml`。
 没有 `-with.*`、`-dry-run`、`-types.manifest` 或语言专属参数。
 `hulu --help` 显示完整参数与迁移提示。
 

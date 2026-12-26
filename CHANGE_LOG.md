@@ -1,3 +1,37 @@
+* 2026-12-26（未发布，分支 `feat/rust-template`）：新增 Rust 模板包；C# JSON 解码改为自研流式读取器。
+  - 核心:
+    - 模板协议新增语言无关的 `module` 映射：文件级输出，每次生成都覆盖，不受 `@gen_project_file` 控制（用于 Rust 的 `mod.rs`）。新增通用模板函数 `snakeCase`。
+  - rust（新增，`-template.dir=builtin:rust`，见 [templates/rust/README.md](templates/rust/README.md)）:
+    - 生成写类型 `X`（`to_protobuf` / `to_json` 追加到调用方 buffer）与只读类型 `ReadonlyX<'a>`（`from_protobuf` / `from_json`、`reset`、`to_message`）；开放枚举；`@AsMap` / `@AsArray`；递归字段用 `Option<Box<_>>`。
+    - 运行库 crate `dependencies/rust/baohulu`：每个字段只调用一次泛型 helper（codec 标记类型 + const tag），由 rustc 单态化内联，模板不按类型展开代码。
+    - 只读类型的 string/bytes 借用输入（`Cow`，protobuf 零拷贝）；`reset()` 保留 map/Vec 容量，嵌套 message 进入内部对象池复用（借用检查保证无法在 `reset()` 后持有旧引用，因此不改变可观察语义）。
+    - 读写游标不以引用形式传给任何非内联函数（慢路径按值传入/返回，读取器只有两个指针，编码器用 `Writer::scope` 分离出局部副本），整段编解码函数中游标都在寄存器里。
+    - protobuf 编码单遍写入：嵌套 message / map entry 的长度前缀先占 1 字节、写完回填；连续标量字段合成一组，编译期求出最大长度、只做一次容量检查。
+    - perf: ValueTypes protobuf 编码 7.4 ns → 约 3.6～4.0 ns（同机 Go 版 4.9 ns，此前 rust 版慢于 Go 版）。原因与修改：
+      - 生成代码的消息体改为 `pb::Write::write_fields`（`#[inline(always)]`），`pb::encode` 改为每个 message 类型一个非内联函数并内联消息体，游标是局部变量；此前它以 `&mut Writer` 调用非内联的 `write_pb`，4 个字的游标每次经栈内存传递（约 2 ns）。嵌套 message 仍走 `write_pb`（默认实现 = `Writer::scope` + `write_fields`）。
+      - 新增 `Writer::with_reserve`，`pb::encode` 先 `reserve` 再读取 buffer 基址：`Writer::new` 会让编译器把基址和长度合成一条 `ldp`，紧跟在调用方 `buf.clear()` 之后时读到刚写入的长度，store-to-load forwarding 失败（约 1.3 ns）。
+      - `pb::put_scalars` 改为接收闭包，字段在容量检查之后才读取，热路径不再占用并保存/恢复 callee-saved 寄存器。
+      - `Scalar::put_tagged`：小于 128 的 varint、fixed32/sfixed32/float 与 tag 合成一次 store（约 1 ns）。
+      - AllTypes protobuf 编码与解码不变。
+    - 生成的 `to_json` 在调用运行库 helper 之前显式判断字段是否有值（如 `if self.x != 0 { json::field::<C>(...) }`；空 string/bytes/list/map 与 `None` 不输出），helper 只负责写入，与 Go / C# 模板一致。
+    - JSON 格式与 Go 运行库一致（64 位整数超过 2^53 加引号、浮点数不用指数形式、base64、`\b` `\f` 转义；字段按 proto 声明顺序输出），benchmark 的 AllTypes 输出与 Go 生成的 canonical 数据等长；解码接受数字字符串、`null` 视为缺失、跳过未知成员。
+    - `@gen_test_code=on` 生成往返测试，`@gen_benchmark_code=on` 生成每个 message 的基准程序，`@gen_project_file=on` 生成 `Cargo.toml`。
+    - 不支持：`@yaml`、`@UrlValues`、`@decimal`、import 的外部类型、RPC。
+    - benchmark：`test/benchmark/rust` 新增库 `baohulu_rust`，与 sonic-rs、simd-json、prost、quick-protobuf 同口径对比，8 个维度均为 Rust 生态第一，领先 1.66×～3.88×（`test/benchmark/reports_rust_macos_m5_20261226_1249`）；多语言总报告（`reports_macos_m5_20261226_1252`）中 6 个维度第一，AllTypes JSON 解码与 C++ simdjson（不构建对象）持平，ValueTypes Protobuf 编码 7.33 ns 仅次于 Go 版 BaoHuLu 的 4.90 ns。
+    - 新增 `test/benchmark/scripts/rust_report.py`（Rust 生态报告，BaoHuLu (Rust) 为基线）。
+  - csharp:
+    - `FromJSON` 不再使用 `System.Text.Json.Utf8JsonReader`，改为 QiWa.Common 新增的 `QiWa.Common.Json.JsonReader`（ref struct 流式读取器，无 DOM、无异常、错误“粘滞”）；每个字段一行，map/list/递归字段调用 `JsonDecode` 的泛型 helper（codec 结构体作为类型参数，JIT 特化内联）。错误以 `Error` 返回，不再抛出/捕获 `JsonException`。
+    - 字段名按长度+字比较，数字在字节上直接解析，短 ASCII 字符串（map key 等）经每线程缓存复用同一个 string 实例。
+    - bug fix: `@AsArray` message 遇到非数组输入时返回错误（此前生成测试 `FromJSON_InvalidInput_ReturnsError` 失败）。
+    - benchmark：8 个维度全部第一（此前 JSON 解码排第 3）；AllTypes / ValueTypes JSON 解码 237 µs → 129 µs、289 ns → 123 ns，领先 SpanJson 1.40× / 1.34×（`test/benchmark/reports_csharp_macos_m5_20261226_1212`）。
+    - 依赖：需要 QiWa.Common 0.3.0（分支 `feat/json-reader`，尚未发布到 NuGet；本地源码存在时优先引用源码）。
+    - 不变：`Reset()` 语义、类型定义、ToJSON / ToProtobuf / FromProtobuf。
+  - benchmark（多语言总报告 `test/benchmark/scripts/bench_report.py`）:
+    - 新增库 `baohulu_csharp`：构建 `test/benchmark/csharp`、`verify` 后用 BenchmarkDotNet 只运行 `BaoHuLuBenchmarks`（`--launchCount` 取 `--count`），结果并入同一份报告；新增 `--skip-csharp`。.NET 不提供分配次数，allocs/op 记为 N/A。
+    - 每个库名后加实现语言：`(golang)`、`(rust)`、`(csharp)`、`(c++)`；比值基线写明为 BaoHuLu (golang)。
+    - 全局报告新增“BaoHuLu 三种语言实现对比”一节（MB/s 与名次、耗时与分配、慢于 golang 版的原因）和 `charts/baohulu_languages.svg`；柱图中其它 BaoHuLu 实现单独着色；第一名与第二名相差 <1% 时标注为并列。
+    - 报告 `test/benchmark/reports_macos_m5_20261226_2002`（20 个库，Apple M5）：rust 版 7 个维度第一（AllTypes JSON 解码与 C++ simdjson 相差 0.01%，并列），ValueTypes Protobuf 编码 golang 版第一（4.87 ns；该次运行早于上面 rust 版的顶层编码优化，优化后 rust 版约 3.5～4.0 ns）；csharp 版相对 golang 版 JSON 解码 1.69× / 2.11×、AllTypes Protobuf 编码 1.61×。
+
 * 2026-12-22（未发布）：protobuf 解码安全加固。输入按“可能被恶意构造”处理；防护全部在生成代码中，Go 的 `utils.go` 和 C# 的 `QiWa.Common.ProtobufUtils` 不变。
   - golang:
     - 安全: 只有 tag、没有值的截断数据（如 `[]byte{0x18}`）会让 utils 的读函数访问空切片而 panic；现在返回 `io.ErrUnexpectedEOF`。该检查与 ConsumeTag 的错误判断合并为一个分支，热路径不增加判断。

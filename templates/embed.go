@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-//go:embed all:golang all:csharp
+//go:embed all:golang all:csharp all:rust
 var FS embed.FS
 
 func Open(directory string) (fs.FS, error) {

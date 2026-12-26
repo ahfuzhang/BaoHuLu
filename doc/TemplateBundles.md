@@ -34,13 +34,17 @@ benchmarks:
   "{file}.bench-support.txt": benchmarks/support.txt.tpl
 project:
   "{file}.project": project/project.tpl
+module:
+  "mod.txt": module/mod.txt.tpl
 service: service/server.txt.tpl
 rpc: method/context.txt.tpl
 ```
 
 Every section may be omitted; values cannot be empty or null. Unknown keys, duplicate YAML keys, multiple YAML documents, unknown method keys, missing files, duplicate non-empty defines and out-of-bounds paths are rejected. Explicitly referenced files and all `.tpl` files under `partials/` are loaded; the whole directory is never output automatically. Symlinks are not allowed inside a bundle.
 
-Type output is `original type name + template extension`; method output is `TypeName.MethodName + extension`. For service/RPC file names see section 9.2 of the plan. Keys under tests/benchmarks/project are relative output paths, and only `{file}` and `{message}` are substituted; the former is the basename of the input file without extension.
+Type output is `original type name + template extension`; method output is `TypeName.MethodName + extension`. For service/RPC file names see section 9.2 of the plan. Keys under tests/benchmarks/project/module are relative output paths, and only `{file}` and `{message}` are substituted; the former is the basename of the input file without extension.
+
+`module` lists file-level outputs that are always generated and overwritten like any other generated file, independent of `@gen_project_file` (project files are create-only). It is for module roots that tie the per-type files together, such as the Rust `mod.rs`; Go and C# do not need it.
 
 Enums run only the enum template; only messages that are not deprecated and have active fields run the message/codec templates. YAML propagates to all local message references; URL Values does not propagate to map values. Empty types are not generated; when referenced by other fields/RPCs a diagnostic is reported instead of emitting a missing type.
 

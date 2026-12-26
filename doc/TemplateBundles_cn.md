@@ -34,13 +34,17 @@ benchmarks:
   "{file}.bench-support.txt": benchmarks/support.txt.tpl
 project:
   "{file}.project": project/project.tpl
+module:
+  "mod.txt": module/mod.txt.tpl
 service: service/server.txt.tpl
 rpc: method/context.txt.tpl
 ```
 
 各部分可省略；值不能为空或 null。拒绝未知键、重复 YAML 键、多 YAML 文档、未知方法键、缺文件、重复非空 define 和越界路径。加载显式引用的文件及 `partials/` 下全部 `.tpl`；不会自动输出整个目录。包内不允许 symlink。
 
-类型输出是 `原始类型名 + 模板扩展名`；方法是 `类型名.方法名 + 扩展名`。service/RPC 文件名见计划 9.2。tests/benchmarks/project 的键是相对输出路径，只替换 `{file}`、`{message}`；前者是不含扩展名的输入文件 basename。
+类型输出是 `原始类型名 + 模板扩展名`；方法是 `类型名.方法名 + 扩展名`。service/RPC 文件名见计划 9.2。tests/benchmarks/project/module 的键是相对输出路径，只替换 `{file}`、`{message}`；前者是不含扩展名的输入文件 basename。
+
+`module` 列出文件级输出：每次生成都输出并像普通生成文件一样覆盖，不受 `@gen_project_file` 控制（project 文件只在不存在时创建）。用于把按类型拆分的文件组织起来的模块根，例如 Rust 的 `mod.rs`；Go 与 C# 不需要。
 
 enum 仅运行 enum 模板；未废弃且有有效字段的 message 才运行 message/codec 模板。YAML 传播到所有本地 message 引用；URL Values 不传播 map 值。空类型不生成，被其他字段/RPC 引用时诊断而不是输出缺失类型。
 

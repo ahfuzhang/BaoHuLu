@@ -24,7 +24,7 @@
     <ProjectReference Include="$(QiWaCommonProject)" />
   </ItemGroup>
   <ItemGroup Condition="!Exists('$(QiWaCommonProject)')">
-    <PackageReference Include="QiWa.Common" Version="0.2.6" />
+    <PackageReference Include="QiWa.Common" Version="0.3.0" /><!-- 0.3.0 adds QiWa.Common.Json (JsonReader) used by FromJSON -->
   </ItemGroup>
 
 </Project>

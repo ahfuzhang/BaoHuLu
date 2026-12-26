@@ -1,0 +1,20 @@
+# command: GOMAXPROCS=4 taskpolicy -t 0 -l 0 go test ./encoding_json -run ^$ -bench . -benchmem -benchtime 1s -count 3
+# cpu_binding: taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=4
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/encoding_json
+cpu: Apple M5
+BenchmarkAllTypes_JSONEncode-4     	    1861	    586989 ns/op	 218.46 MB/s	  427948 B/op	    3878 allocs/op
+BenchmarkAllTypes_JSONEncode-4     	    2062	    581151 ns/op	 220.66 MB/s	  427394 B/op	    3878 allocs/op
+BenchmarkAllTypes_JSONEncode-4     	    2055	    581652 ns/op	 220.46 MB/s	  427388 B/op	    3878 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 3031363	       404.2 ns/op	 573.98 MB/s	     352 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 2997742	       399.5 ns/op	 580.67 MB/s	     352 B/op	       2 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 3025794	       389.5 ns/op	 595.66 MB/s	     352 B/op	       2 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    1905	    642752 ns/op	 199.51 MB/s	  283120 B/op	    1966 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    1926	    624785 ns/op	 205.24 MB/s	  283116 B/op	    1966 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    1922	    630379 ns/op	 203.42 MB/s	  283118 B/op	    1966 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 1736847	       701.1 ns/op	 330.93 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 1741232	       685.4 ns/op	 338.48 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 1778497	       678.3 ns/op	 342.03 MB/s	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/encoding_json	19.367s

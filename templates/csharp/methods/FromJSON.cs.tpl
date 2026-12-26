@@ -1,381 +1,130 @@
+{{- /*
+  JSON 解码：基于 QiWa.Common.Json.JsonReader（自研流式 UTF-8 读取器，无 DOM、无异常、错误“粘滞”）。
+  每个字段只生成一行：标量直接调用 r.ReadXxx()，map / repeated / 递归字段调用一次 JsonDecode 的泛型 helper，
+  类型差异由 codec 结构体（Int32Json、StringJson、Readonly{X}Json ...）作为泛型参数表达，由 JIT 特化并内联。
+  每个 message 另外只生成两个很小的 codec 结构体，供泛型 helper 构造嵌套消息。
+*/ -}}
+{{define "CsJsonCodec"}}
+{{- $t := .CS -}}
+{{- if .IsMsg}}{{.MsgCodec}}
+{{- else if .IsEnum}}global::QiWa.Common.Json.EnumJson<{{$t}}>
+{{- else if eq $t "string"}}global::QiWa.Common.Json.StringJson
+{{- else if eq $t "byte[]"}}global::QiWa.Common.Json.BytesJson
+{{- else if eq $t "bool"}}global::QiWa.Common.Json.BoolJson
+{{- else if eq $t "double"}}global::QiWa.Common.Json.DoubleJson
+{{- else if eq $t "float"}}global::QiWa.Common.Json.SingleJson
+{{- else if eq $t "long"}}global::QiWa.Common.Json.Int64Json
+{{- else if eq $t "ulong"}}global::QiWa.Common.Json.UInt64Json
+{{- else if eq $t "uint"}}global::QiWa.Common.Json.UInt32Json
+{{- else}}global::QiWa.Common.Json.Int32Json
+{{- end}}
+{{- end}}
+{{define "CsJsonRead"}}
+{{- if .IsMap -}}
+global::QiWa.Common.Json.JsonDecode.Map<{{.MapKeyCS}}, {{if .MapValIsMsg}}{{.WrapReadonlyMapValCS}}{{else}}{{.ReadonlyMapValCS}}{{end}}, {{template "CsJsonCodec" (dict "CS" .MapKeyCS "IsMsg" false "IsEnum" false)}}, {{template "CsJsonCodec" (dict "CS" .ReadonlyMapValCS "IsMsg" .MapValIsMsg "IsEnum" .MapValIsEnum "MsgCodec" (concat .WrapReadonlyMapValCS "Json"))}}>(ref r, depth, ref {{.Name}})
+{{- else if .IsRepeated -}}
+global::QiWa.Common.Json.JsonDecode.List<{{.ReadonlyElemTypeCS}}, {{template "CsJsonCodec" (dict "CS" .ElemTypeCS "IsMsg" .ElemIsMsg "IsEnum" .IsEnum "MsgCodec" (concat .ReadonlyElemTypeCS "Json"))}}>(ref r, depth, ref {{.Name}})
+{{- else if .UseDirectWrapper -}}
+global::QiWa.Common.Json.JsonDecode.Boxed<{{.EffReadonlyType}}, {{.EffReadonlyType}}Json>(ref r, depth, ref {{.Name}})
+{{- else if .IsMsg -}}
+{{.Name}}.MergeJson(ref r, depth + 1)
+{{- else if .IsDecimal -}}
+{{.Name}} = global::QiWa.Common.Json.JsonDecode.Decimal(ref r, {{.DecimalRound}})
+{{- else if .IsEnum -}}
+{{.Name}} = ({{.ElemTypeCS}})r.ReadInt32()
+{{- else if .IsString -}}
+{{.Name}} = r.ReadString()
+{{- else if .IsBytes -}}
+{{.Name}} = r.ReadBytes()
+{{- else if .IsBool -}}
+{{.Name}} = r.ReadBool()
+{{- else if eq .ElemTypeCS "double" -}}
+{{.Name}} = r.ReadDouble()
+{{- else if eq .ElemTypeCS "float" -}}
+{{.Name}} = r.ReadSingle()
+{{- else if eq .ElemTypeCS "long" -}}
+{{.Name}} = r.ReadInt64()
+{{- else if eq .ElemTypeCS "ulong" -}}
+{{.Name}} = r.ReadUInt64()
+{{- else if eq .ElemTypeCS "uint" -}}
+{{.Name}} = r.ReadUInt32()
+{{- else -}}
+{{.Name}} = r.ReadInt32()
+{{- end -}}
+{{- end}}
 {{with csModel .}}
 {{template "CsFileHeader" .}}
 {{with .Msg}}
 {{- $goName := .GoName}}
-public partial struct Readonly{{$goName}}
+public partial struct Readonly{{$goName}} : global::QiWa.Common.Json.IJsonMessage
 {
+    /// <summary>
+    /// Decodes a UTF-8 JSON document into this message, merging with what it already holds
+    /// (call <c>Reset()</c> first to reuse an object). Errors are returned, never thrown.
+    /// </summary>
     public Error FromJSON(ReadOnlySpan<byte> text)
     {
-        try
-        {
-            var _reader = new Utf8JsonReader(text, new JsonReaderOptions
-            {
-                AllowTrailingCommas = true,
-                CommentHandling = JsonCommentHandling.Skip
-            });
-            return FromJSONReader(ref _reader);
-        }
-        catch (System.Text.Json.JsonException ex)
-        {
-            return global::QiWa.Common.Error.WithLoc(1, ex.Message);
-        }
+        var r = new global::QiWa.Common.Json.JsonReader(text);
+        MergeJson(ref r, 0);
+        return r.Finish();
     }
 
-    internal Error FromJSONReader(ref Utf8JsonReader reader)
+    /// <summary>Merges a JSON value at nesting <paramref name="depth"/> into this message (nested messages).</summary>
+    public void MergeJson(ref global::QiWa.Common.Json.JsonReader r, int depth)
     {
-{{- if .AsArray}}
+{{- if or .AsArray .AsMap}}
 {{- $f := index .Fields 0}}
-        // @AsArray: the JSON value IS the array — read elements directly into the single repeated field.
-        // A JSON null value (e.g. a null field) means "no data": leave defaults, consume nothing further.
-        if (reader.TokenType == JsonTokenType.Null)
-            return default;
-        // If the reader is freshly created (None) or not yet at StartArray, advance.
-        // When called from a nested context, caller already advanced to StartArray.
-        if (reader.TokenType != JsonTokenType.StartArray)
+        // @{{if .AsMap}}AsMap{{else}}AsArray{{end}}: the JSON value is the field itself.
+        {{template "CsJsonRead" $f}};
+{{- else}}
+        if (!r.BeginObject(depth))
         {
-            if (!reader.Read() || reader.TokenType != JsonTokenType.StartArray)
-                return global::QiWa.Common.Error.WithLoc(1, "expected [");
+            return;
         }
-        var _{{$f.Name}}List = this.{{$f.Name}} ?? new {{$f.LocalType}}();
-        _{{$f.Name}}List.Clear();
-        while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+        bool first = true;
+        while (r.NextMember(ref first, out ReadOnlySpan<byte> key))
         {
-{{- if $f.ElemIsMsg}}
-            {{$f.ReadonlyElemTypeCS}} _arrMsg{{$f.Name}} = default;
-            var _arrErr{{$f.Name}} = _arrMsg{{$f.Name}}.FromJSONReader(ref reader);
-            if (_arrErr{{$f.Name}}.Err()) return _arrErr{{$f.Name}};
-            _{{$f.Name}}List.Add(_arrMsg{{$f.Name}});
-{{- else if $f.IsString}}
-            _{{$f.Name}}List.Add(reader.GetString() ?? string.Empty);
-{{- else if $f.IsBytes}}
-            _{{$f.Name}}List.Add(reader.GetBytesFromBase64());
-{{- else if $f.IsBool}}
-            _{{$f.Name}}List.Add(reader.ValueSpan.SequenceEqual("true"u8));
-{{- else if eq $f.ElemTypeCS "double"}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out double _arrdv{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad list elem {{$f.Name}}");
-            _{{$f.Name}}List.Add(_arrdv{{$f.Name}});
-{{- else if eq $f.ElemTypeCS "float"}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out float _arrfv{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad list elem {{$f.Name}}");
-            _{{$f.Name}}List.Add(_arrfv{{$f.Name}});
-{{- else if $f.IsFixed64}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out long _arrfl{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad list elem {{$f.Name}}");
-            _{{$f.Name}}List.Add(({{$f.ElemTypeCS}})_arrfl{{$f.Name}});
-{{- else if eq $f.ElemTypeCS "long"}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out long _arrl{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad list elem {{$f.Name}}");
-            _{{$f.Name}}List.Add(_arrl{{$f.Name}});
-{{- else if eq $f.ElemTypeCS "ulong"}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out ulong _arrul{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad list elem {{$f.Name}}");
-            _{{$f.Name}}List.Add(_arrul{{$f.Name}});
-{{- else}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out int _arriv{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad list elem {{$f.Name}}");
-            _{{$f.Name}}List.Add(({{$f.ElemTypeCS}})_arriv{{$f.Name}});
-{{- end}}
-        }
-        this.{{$f.Name}} = _{{$f.Name}}List;
-        return default;
-    }
-{{- else}}
-        // A JSON null value (e.g. a null message field) means "no data": leave defaults, consume nothing further.
-        if (reader.TokenType == JsonTokenType.Null)
-            return default;
-        // If the reader is freshly created (None) or not yet at StartObject, advance.
-        // When called from a nested context, caller already advanced to StartObject.
-        if (reader.TokenType != JsonTokenType.StartObject)
-        {
-            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
-                return global::QiWa.Common.Error.WithLoc(1, "expected {");
-        }
-{{- if .AsMap}}
-{{- $f := index .Fields 0}}
-        // @AsMap: the JSON object IS the map — iterate keys directly.
-        var _{{$f.Name}}Dict = this.{{$f.Name}} ?? new {{$f.EffLocalType}}();
-        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
-        {
-            if (reader.TokenType != JsonTokenType.PropertyName)
-                return global::QiWa.Common.Error.WithLoc(1, "expected property name");
-{{- if eq $f.MapKeyCS "string"}}
-            string _mke{{$f.Name}} = reader.GetString()!;
-{{- else if eq $f.MapKeyCS "bool"}}
-            bool _mke{{$f.Name}} = reader.ValueSpan.SequenceEqual("true"u8);
-{{- else}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out {{$f.MapKeyCS}} _mke{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad map key {{$f.Name}}");
-{{- end}}
-            reader.Read();
-{{- if $f.MapValIsMsg}}
-            {{$f.ReadonlyMapValCS}} _mvInner{{$f.Name}} = default;
-            var _mvErr{{$f.Name}} = _mvInner{{$f.Name}}.FromJSONReader(ref reader);
-            if (_mvErr{{$f.Name}}.Err()) return _mvErr{{$f.Name}};
-{{- if $f.UseMapValWrapper}}
-            _{{$f.Name}}Dict[_mke{{$f.Name}}] = new {{$f.WrapReadonlyMapValCS}}() { Value = _mvInner{{$f.Name}} };
-{{- else}}
-            _{{$f.Name}}Dict[_mke{{$f.Name}}] = _mvInner{{$f.Name}};
-{{- end}}
-{{- else if eq $f.MapVal "string"}}
-            _{{$f.Name}}Dict[_mke{{$f.Name}}] = reader.GetString() ?? string.Empty;
-{{- else if eq $f.MapVal "bytes"}}
-            _{{$f.Name}}Dict[_mke{{$f.Name}}] = reader.GetBytesFromBase64();
-{{- else if eq $f.MapVal "bool"}}
-            _{{$f.Name}}Dict[_mke{{$f.Name}}] = reader.ValueSpan.SequenceEqual("true"u8);
-{{- else if eq $f.MapVal "double"}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out double _mvdv{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad map value {{$f.Name}}");
-            _{{$f.Name}}Dict[_mke{{$f.Name}}] = _mvdv{{$f.Name}};
-{{- else if eq $f.MapVal "float"}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out float _mvfv{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad map value {{$f.Name}}");
-            _{{$f.Name}}Dict[_mke{{$f.Name}}] = _mvfv{{$f.Name}};
-{{- else if eq $f.MapVal "int64"}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out long _mvl{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad map value {{$f.Name}}");
-            _{{$f.Name}}Dict[_mke{{$f.Name}}] = _mvl{{$f.Name}};
-{{- else if eq $f.MapVal "uint64"}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out ulong _mvul{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad map value {{$f.Name}}");
-            _{{$f.Name}}Dict[_mke{{$f.Name}}] = _mvul{{$f.Name}};
-{{- else if eq $f.MapVal "sint64"}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out long _mvl{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad map value {{$f.Name}}");
-            _{{$f.Name}}Dict[_mke{{$f.Name}}] = _mvl{{$f.Name}};
-{{- else if eq $f.MapVal "sfixed64"}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out long _mvl{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad map value {{$f.Name}}");
-            _{{$f.Name}}Dict[_mke{{$f.Name}}] = _mvl{{$f.Name}};
-{{- else if eq $f.MapVal "fixed64"}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out ulong _mvul{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad map value {{$f.Name}}");
-            _{{$f.Name}}Dict[_mke{{$f.Name}}] = _mvul{{$f.Name}};
-{{- else}}
-            if (!Utf8Parser.TryParse(reader.ValueSpan, out int _mviv{{$f.Name}}, out _))
-                return global::QiWa.Common.Error.WithLoc(1, "bad map value {{$f.Name}}");
-            _{{$f.Name}}Dict[_mke{{$f.Name}}] = ({{$f.MapValCS}})_mviv{{$f.Name}};
-{{- end}}
-        }
-        this.{{$f.Name}} = _{{$f.Name}}Dict;
-        return default;
-    }
-{{- else}}
-
-        // local decode variables
 {{- range .Fields}}
-{{- if .IsMap}}
-        var _{{.Name}}Dict = this.{{.Name}} ?? new {{.EffLocalType}}();
-{{- else if .IsRepeated}}
-        var _{{.Name}}List = this.{{.Name}} ?? new {{.LocalType}}();
-        _{{.Name}}List.Clear();
-{{- end}}
-{{- end}}
-
-        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
-        {
-            if (reader.TokenType != JsonTokenType.PropertyName)
-                return global::QiWa.Common.Error.WithLoc(1, "expected property name");
-            var _propSpan = reader.ValueSpan;
-            if (!reader.Read()) return global::QiWa.Common.Error.WithLoc(1, "unexpected end");
-            // JSON null is treated as an unset field: skip null values for fields of any type (scalar/message/map/array).
-            if (reader.TokenType == JsonTokenType.Null)
+            if (key.SequenceEqual("{{.JsonName}}"u8))
+            {
+                {{template "CsJsonRead" .}};
                 continue;
-{{- range $i, $f := .Fields}}
-            {{if $i}}else {{end}}if (_propSpan.SequenceEqual({{$goName}}Tags.JsonKey{{.Name}}))
-{{- if .IsMap}}
-            {
-                if (reader.TokenType == JsonTokenType.StartObject)
-                {
-                    while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
-                    {
-{{- if eq .MapKeyCS "string"}}
-                        string _mke{{.Name}} = reader.GetString()!;
-{{- else if eq .MapKeyCS "bool"}}
-                        bool _mke{{.Name}} = reader.ValueSpan.SequenceEqual("true"u8);
-{{- else}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out {{.MapKeyCS}} _mke{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad map key {{.Name}}");
-{{- end}}
-                        reader.Read();
-{{- if .MapValIsMsg}}
-                        {{.ReadonlyMapValCS}} _mvInner{{.Name}} = default;
-                        var _mvErr{{.Name}} = _mvInner{{.Name}}.FromJSONReader(ref reader);
-                        if (_mvErr{{.Name}}.Err()) return _mvErr{{.Name}};
-{{- if .UseMapValWrapper}}
-                        _{{.Name}}Dict[_mke{{.Name}}] = new {{.WrapReadonlyMapValCS}}() { Value = _mvInner{{.Name}} };
-{{- else}}
-                        _{{.Name}}Dict[_mke{{.Name}}] = _mvInner{{.Name}};
-{{- end}}
-{{- else if eq .MapVal "string"}}
-                        _{{.Name}}Dict[_mke{{.Name}}] = reader.GetString() ?? string.Empty;
-{{- else if eq .MapVal "bytes"}}
-                        _{{.Name}}Dict[_mke{{.Name}}] = reader.GetBytesFromBase64();
-{{- else if eq .MapVal "bool"}}
-                        _{{.Name}}Dict[_mke{{.Name}}] = reader.ValueSpan.SequenceEqual("true"u8);
-{{- else if eq .MapVal "double"}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out double _mvdv{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad map value {{.Name}}");
-                        _{{.Name}}Dict[_mke{{.Name}}] = _mvdv{{.Name}};
-{{- else if eq .MapVal "float"}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out float _mvfv{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad map value {{.Name}}");
-                        _{{.Name}}Dict[_mke{{.Name}}] = _mvfv{{.Name}};
-{{- else if eq .MapVal "int64"}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out long _mvl{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad map value {{.Name}}");
-                        _{{.Name}}Dict[_mke{{.Name}}] = _mvl{{.Name}};
-{{- else if eq .MapVal "uint64"}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out ulong _mvul{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad map value {{.Name}}");
-                        _{{.Name}}Dict[_mke{{.Name}}] = _mvul{{.Name}};
-{{- else if eq .MapVal "sint64"}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out long _mvl{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad map value {{.Name}}");
-                        _{{.Name}}Dict[_mke{{.Name}}] = _mvl{{.Name}};
-{{- else if eq .MapVal "sfixed64"}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out long _mvl{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad map value {{.Name}}");
-                        _{{.Name}}Dict[_mke{{.Name}}] = _mvl{{.Name}};
-{{- else if eq .MapVal "fixed64"}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out ulong _mvul{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad map value {{.Name}}");
-                        _{{.Name}}Dict[_mke{{.Name}}] = _mvul{{.Name}};
-{{- else}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out int _mviv{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad map value {{.Name}}");
-                        _{{.Name}}Dict[_mke{{.Name}}] = ({{.MapValCS}})_mviv{{.Name}};
-{{- end}}
-                    }
-                }
-            }
-{{- else if .IsRepeated}}
-            {
-                _{{.Name}}List ??= new {{.LocalType}}();
-                if (reader.TokenType == JsonTokenType.StartArray)
-                {
-                    while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
-                    {
-{{- if .ElemIsMsg}}
-                        {{.ReadonlyElemTypeCS}} _arrMsg{{.Name}} = default;
-                        var _arrErr{{.Name}} = _arrMsg{{.Name}}.FromJSONReader(ref reader);
-                        if (_arrErr{{.Name}}.Err()) return _arrErr{{.Name}};
-                        _{{.Name}}List.Add(_arrMsg{{.Name}});
-{{- else if .IsString}}
-                        _{{.Name}}List.Add(reader.GetString() ?? string.Empty);
-{{- else if .IsBytes}}
-                        _{{.Name}}List.Add(reader.GetBytesFromBase64());
-{{- else if .IsBool}}
-                        _{{.Name}}List.Add(reader.ValueSpan.SequenceEqual("true"u8));
-{{- else if eq .ElemTypeCS "double"}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out double _arrdv{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad list elem {{.Name}}");
-                        _{{.Name}}List.Add(_arrdv{{.Name}});
-{{- else if eq .ElemTypeCS "float"}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out float _arrfv{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad list elem {{.Name}}");
-                        _{{.Name}}List.Add(_arrfv{{.Name}});
-{{- else if .IsFixed64}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out long _arrfl{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad list elem {{.Name}}");
-                        _{{.Name}}List.Add(({{.ElemTypeCS}})_arrfl{{.Name}});
-{{- else if eq .ElemTypeCS "long"}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out long _arrl{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad list elem {{.Name}}");
-                        _{{.Name}}List.Add(_arrl{{.Name}});
-{{- else if eq .ElemTypeCS "ulong"}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out ulong _arrul{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad list elem {{.Name}}");
-                        _{{.Name}}List.Add(_arrul{{.Name}});
-{{- else}}
-                        if (!Utf8Parser.TryParse(reader.ValueSpan, out int _arriv{{.Name}}, out _))
-                            return global::QiWa.Common.Error.WithLoc(1, "bad list elem {{.Name}}");
-                        _{{.Name}}List.Add(({{.ElemTypeCS}})_arriv{{.Name}});
-{{- end}}
-                    }
-                }
-            }
-{{- else if .IsMsg}}
-            {
-{{- if .UseDirectWrapper}}
-                if (this.{{.Name}} == null) this.{{.Name}} = new {{.EffReadonlyType}}();
-                var _jerr{{.Name}} = this.{{.Name}}.Value.FromJSONReader(ref reader);
-{{- else}}
-                var _jerr{{.Name}} = this.{{.Name}}.FromJSONReader(ref reader);
-{{- end}}
-                if (_jerr{{.Name}}.Err()) return _jerr{{.Name}};
-            }
-{{- else if .IsString}}
-                this.{{.Name}} = reader.GetString() ?? string.Empty;
-{{- else if .IsBytes}}
-                this.{{.Name}} = reader.GetBytesFromBase64();
-{{- else if .IsBool}}
-                this.{{.Name}} = reader.ValueSpan.SequenceEqual("true"u8);
-{{- else if .IsEnum}}
-            {
-                if (!Utf8Parser.TryParse(reader.ValueSpan, out int _ev{{.Name}}, out _))
-                    return global::QiWa.Common.Error.WithLoc(1, "bad {{.Name}}");
-                this.{{.Name}} = ({{.WriterType}})_ev{{.Name}};
-            }
-{{- else if .IsDecimal}}
-            {
-                if (!Utf8Parser.TryParse(reader.ValueSpan, out double _dv{{.Name}}, out _))
-                    return global::QiWa.Common.Error.WithLoc(1, "bad {{.Name}}");
-                this.{{.Name}} = Math.Round((decimal)_dv{{.Name}}, {{.DecimalRound}}, MidpointRounding.AwayFromZero);
-            }
-{{- else if eq .WriterType "double"}}
-            {
-                if (!Utf8Parser.TryParse(reader.ValueSpan, out double _dv{{.Name}}, out _))
-                    return global::QiWa.Common.Error.WithLoc(1, "bad {{.Name}}");
-                this.{{.Name}} = _dv{{.Name}};
-            }
-{{- else if eq .WriterType "float"}}
-            {
-                if (!Utf8Parser.TryParse(reader.ValueSpan, out float _fv{{.Name}}, out _))
-                    return global::QiWa.Common.Error.WithLoc(1, "bad {{.Name}}");
-                this.{{.Name}} = _fv{{.Name}};
-            }
-{{- else if .IsFixed64}}
-            {
-                if (!Utf8Parser.TryParse(reader.ValueSpan, out long _fl{{.Name}}, out _))
-                    return global::QiWa.Common.Error.WithLoc(1, "bad {{.Name}}");
-                this.{{.Name}} = ({{.WriterType}})_fl{{.Name}};
-            }
-{{- else if eq .WriterType "long"}}
-            {
-                if (!Utf8Parser.TryParse(reader.ValueSpan, out long _fl{{.Name}}, out _))
-                    return global::QiWa.Common.Error.WithLoc(1, "bad {{.Name}}");
-                this.{{.Name}} = _fl{{.Name}};
-            }
-{{- else if eq .WriterType "ulong"}}
-            {
-                if (!Utf8Parser.TryParse(reader.ValueSpan, out ulong _ful{{.Name}}, out _))
-                    return global::QiWa.Common.Error.WithLoc(1, "bad {{.Name}}");
-                this.{{.Name}} = _ful{{.Name}};
-            }
-{{- else}}
-            {
-                if (!Utf8Parser.TryParse(reader.ValueSpan, out int _iv{{.Name}}, out _))
-                    return global::QiWa.Common.Error.WithLoc(1, "bad {{.Name}}");
-                this.{{.Name}} = ({{.WriterType}})_iv{{.Name}};
             }
 {{- end}}
-{{- end}}
-            else
-            {
-                reader.Skip();
-            }
+            r.SkipValue();
         }
-{{- range .Fields}}
-{{- if .IsMap}}
-        this.{{.Name}} = _{{.Name}}Dict;
-{{- else if .IsRepeated}}
-        this.{{.Name}} = _{{.Name}}List;
 {{- end}}
-{{- end}}
-        return default;
     }
-{{- end}}
-{{- end}}
+}
+
+/// <summary>JSON codec of <see cref="Readonly{{$goName}}"/> for the generic map/list helpers.</summary>
+public struct Readonly{{$goName}}Json : global::QiWa.Common.Json.IJsonValue<Readonly{{$goName}}>
+{
+    /// <inheritdoc/>
+    public static Readonly{{$goName}} Read(ref global::QiWa.Common.Json.JsonReader r, int depth)
+    {
+        Readonly{{$goName}} value = default;
+        value.MergeJson(ref r, depth + 1);
+        return value;
+    }
+}
+
+/// <summary>JSON codec of <see cref="Readonly{{$goName}}Wrapper"/> (map values, recursive fields).</summary>
+public struct Readonly{{$goName}}WrapperJson : global::QiWa.Common.Json.IJsonValue<Readonly{{$goName}}Wrapper>, global::QiWa.Common.Json.IJsonMerge<Readonly{{$goName}}Wrapper>
+{
+    /// <inheritdoc/>
+    public static Readonly{{$goName}}Wrapper Read(ref global::QiWa.Common.Json.JsonReader r, int depth)
+    {
+        var box = new Readonly{{$goName}}Wrapper();
+        box.Value.MergeJson(ref r, depth + 1);
+        return box;
+    }
+
+    /// <inheritdoc/>
+    public static void Merge(ref global::QiWa.Common.Json.JsonReader r, int depth, ref Readonly{{$goName}}Wrapper box)
+    {
+        box ??= new Readonly{{$goName}}Wrapper();
+        box.Value.MergeJson(ref r, depth + 1);
+    }
 }
 {{end}}{{end}}

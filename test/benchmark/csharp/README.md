@@ -70,10 +70,9 @@ test/benchmark/csharp/
   **MessagePack-CSharp / MemoryPack** 等不是 JSON/protobuf 格式，不在本次对比范围内。
 - **simdjson 的 .NET 绑定（SimdJsonSharp）**：已多年未维护；C++ simdjson 的数字见 Go 版报告。
 
-> **QiWa.Common 版本**：生成代码用到了 `RentedBuffer.AppendNoCheck`、`ProtobufUtils.WriteVarintNoCheck` 等尚未发布到 NuGet 的 API，
-> 因此 csproj 通过 `ProjectReference` 引用本地 QiWa.Common 源码（默认路径见 csproj 中的 `QiWaCommonProject`，
-> 可用 `-p:QiWaCommonProject=<路径>` 覆盖）；该文件不存在时退回到 NuGet 包 0.2.6。
-> （NuGet 上的 0.2.5 包内没有 `lib/` 目录，无法使用；0.2.6 已修复。）
+> **QiWa.Common 版本**：csproj 默认引用 NuGet 包 QiWa.Common 0.3.0（包含生成代码用到的 `QiWa.Common.Json`、
+> `RentedBuffer.AppendNoCheck`、`ProtobufUtils.WriteVarintNoCheck` 等 API）。如需改用本地 QiWa.Common 源码，
+> 构建时传 `-p:QiWaCommonProject=<QiWa.Common.csproj 路径>`，此时改为 `ProjectReference`。
 
 ## 指标与数据口径
 

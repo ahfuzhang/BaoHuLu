@@ -14,6 +14,11 @@
       - `Scalar::put_tagged`：小于 128 的 varint、fixed32/sfixed32/float 与 tag 合成一次 store（约 1 ns）。
       - AllTypes protobuf 编码与解码不变。
     - 生成的 `to_json` 在调用运行库 helper 之前显式判断字段是否有值（如 `if self.x != 0 { json::field::<C>(...) }`；空 string/bytes/list/map 与 `None` 不输出），helper 只负责写入，与 Go / C# 模板一致。
+    - 生成的 `to_protobuf` 同样先判断字段是否有值再写入（`if self.x != 0`、`if !self.s.is_empty()`、`if let Some(v) = self.next.as_deref()`），与 Go 模板一致；运行库的 `pb::put`、`put_str`、`put_bytes`、`put_packed`、`put_map` 改为只负责写入。
+      - 连续 2～16 个标量字段：`let mut s = pb::scalars::<N>(w);` 一次容量检查，N 由模板求和（各字段 tag 字节数 + 值的最大字节数，`rsScalars` 新增 `Max`），组内 `if 有值 { s.put::<C, TAG>(v) }`。`Scalars` 记录剩余空间（只取决于写了哪些字段），编译器折叠掉组内的检查；N 偏小只会多做容量检查，不会越界。取代 `pb::put_scalars` / `pb::F` / `ScalarRun`。
+      - message 字段：`pb::put_msg` 改为写入存在的 message（`Some`，即使为空），取代 `put_msg_opt`；内联 message 改用 `pb::put_msg_nonempty`（编码为空时省略，与 Go 一致）。
+      - 模板新增 `rsIsSet`（字段有值的条件表达式），ToJSON / ToProtobuf 共用；ToJSON 输出不变。
+      - 性能不变：ValueTypes / AllTypes protobuf 编码与修改前同机交替测量持平（3.54 ns / 约 9.4 µs）。
     - JSON 格式与 Go 运行库一致（64 位整数超过 2^53 加引号、浮点数不用指数形式、base64、`\b` `\f` 转义；字段按 proto 声明顺序输出），benchmark 的 AllTypes 输出与 Go 生成的 canonical 数据等长；解码接受数字字符串、`null` 视为缺失、跳过未知成员。
     - `@gen_test_code=on` 生成往返测试，`@gen_benchmark_code=on` 生成每个 message 的基准程序，`@gen_project_file=on` 生成 `Cargo.toml`。
     - 不支持：`@yaml`、`@UrlValues`、`@decimal`、import 的外部类型、RPC。

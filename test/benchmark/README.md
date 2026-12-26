@@ -158,8 +158,8 @@ Canonical 输入由 `cmd/gendata` 生成并嵌入 `internal/benchdata/data/`：
 - 运行 native simdjson 时需要 `clang++`、`curl`、`unzip`，以及首次下载 single-header 的网络
 - 运行 Rust 库时需要 Rust 工具链（`cargo`/`rustc`，本次使用 1.92.0）和 `protoc`（prost-build 需要）；
   首次构建需要从 crates.io 下载依赖
-- 运行 BaoHuLu (csharp) 时需要 .NET 10 SDK，以及 QiWa.Common 的本地源码（`feat/json-reader` 分支，路径见
-  `csharp/BaoHuLu.CSharpBench.csproj` 的 `QiWaCommonProject`；NuGet 上还没有生成代码需要的 0.3.0）
+- 运行 BaoHuLu (csharp) 时需要 .NET 10 SDK；运行库 QiWa.Common 0.3.0 从 NuGet 获取
+  （如需改用本地源码，构建时传 `-p:QiWaCommonProject=<QiWa.Common.csproj 路径>`）
 
 在仓库根目录执行：
 

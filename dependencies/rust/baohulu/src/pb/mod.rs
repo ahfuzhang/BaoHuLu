@@ -243,42 +243,54 @@ pub fn put_nested<M: Write + ?Sized>(w: &mut Writer, m: &M) {
 
 // ---------------------------------------------------------------------------
 // Singular fields
+//
+// The field writers write unconditionally: the generated `write_fields` checks every field first
+// (`if self.x != 0 { ... }`, `if !self.s.is_empty() { ... }`, `if let Some(m) = ...`), so zero,
+// false, empty and absent values are never passed in. The exception is a message stored inline,
+// which [`put_msg`] omits when it encodes to nothing (like Go).
 // ---------------------------------------------------------------------------
 
-/// Scalar field; omitted when zero.
+/// Scalar field (number, bool or enum): writes the tag and the value.
 #[inline(always)]
 pub fn put<S: Scalar, const TAG: u32>(w: &mut Writer, v: S::V) {
-    if v != S::V::default() {
-        w.reserve(const { 8 + S::MAX_LEN });
-        let (tag, len) = const { tag_bytes(TAG) };
-        // SAFETY: tag (8) + value (MAX_LEN) reserved.
-        unsafe { S::put_tagged(w, tag, len, v) }
-    }
+    w.reserve(const { 8 + S::MAX_LEN });
+    let (tag, len) = const { tag_bytes(TAG) };
+    // SAFETY: tag (8) + value (MAX_LEN) reserved.
+    unsafe { S::put_tagged(w, tag, len, v) }
 }
 
-/// `string` field; omitted when empty.
+/// `string` field: writes the tag, the length and the bytes.
 #[inline(always)]
 pub fn put_str<const TAG: u32>(w: &mut Writer, v: &str) {
     put_bytes::<TAG>(w, v.as_bytes())
 }
 
-/// `bytes` field; omitted when empty.
+/// `bytes` field: writes the tag, the length and the bytes.
 #[inline(always)]
 pub fn put_bytes<const TAG: u32>(w: &mut Writer, v: &[u8]) {
-    if !v.is_empty() {
-        w.reserve(18 + v.len());
-        // SAFETY: tag (8) + length (10) + bytes reserved.
-        unsafe {
-            put_tag_unchecked::<TAG>(w);
-            put_varint_unchecked(w, v.len() as u64);
-            w.put_slice_unchecked(v);
-        }
+    w.reserve(18 + v.len());
+    // SAFETY: tag (8) + length (10) + bytes reserved.
+    unsafe {
+        put_tag_unchecked::<TAG>(w);
+        put_varint_unchecked(w, v.len() as u64);
+        w.put_slice_unchecked(v);
     }
 }
 
-/// Message field stored inline (not optional); omitted when it encodes to nothing, like Go.
+/// Message field that is present (a `Some` of an optional field): written even if empty.
 #[inline(always)]
-pub fn put_msg<M: Write, const TAG: u32>(w: &mut Writer, m: &M) {
+pub fn put_msg<M: Write + ?Sized, const TAG: u32>(w: &mut Writer, m: &M) {
+    w.reserve(8);
+    // SAFETY: 8 bytes reserved.
+    unsafe { put_tag_unchecked::<TAG>(w) };
+    put_nested(w, m);
+}
+
+/// Message field stored inline (not optional): omitted when it encodes to nothing, like Go. There is
+/// no cheap way to check this before writing, so the body is written and the field is dropped again
+/// if it turned out empty.
+#[inline(always)]
+pub fn put_msg_nonempty<M: Write + ?Sized, const TAG: u32>(w: &mut Writer, m: &M) {
     w.reserve(9);
     let start = w.pos();
     // SAFETY: 9 bytes reserved.
@@ -296,17 +308,6 @@ pub fn put_msg<M: Write, const TAG: u32>(w: &mut Writer, m: &M) {
     }
 }
 
-/// Optional (boxed) message field: written when present, even if empty.
-#[inline(always)]
-pub fn put_msg_opt<M: Write, const TAG: u32>(w: &mut Writer, m: &Option<Box<M>>) {
-    if let Some(m) = m {
-        w.reserve(8);
-        // SAFETY: 8 bytes reserved.
-        unsafe { put_tag_unchecked::<TAG>(w) };
-        put_nested(w, &**m);
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Runs of scalar fields
 // ---------------------------------------------------------------------------
@@ -316,85 +317,63 @@ const fn tag_len(tag: u32) -> usize {
     tag_bytes(tag).1
 }
 
-/// One scalar field (number, bool or enum) of a run written by [`put_scalars`]; omitted when zero.
-#[derive(Debug, Clone, Copy)]
-pub struct F<S: Scalar, const TAG: u32>(pub S::V);
-
-/// A run of scalar fields with a maximum encoded size known at compile time.
-pub trait ScalarRun {
-    /// Sum of the maximum sizes (tag + value) of the fields.
-    const MAX_LEN: usize;
-    /// # Safety
-    /// `MAX_LEN + 8` bytes must be reserved.
-    unsafe fn put_unchecked(&self, w: &mut Writer);
-}
-
-impl<S: Scalar, const TAG: u32> ScalarRun for F<S, TAG> {
-    const MAX_LEN: usize = tag_len(TAG) + S::MAX_LEN;
-    #[inline(always)]
-    unsafe fn put_unchecked(&self, w: &mut Writer) {
-        if self.0 != S::V::default() {
-            let (tag, len) = const { tag_bytes(TAG) };
-            // SAFETY: the caller reserved MAX_LEN + 8 bytes for the whole run, so at least
-            // 8 + this field's maximum remain: the 8-byte stores and the value fit.
-            unsafe { S::put_tagged(w, tag, len, self.0) }
-        }
-    }
-}
-
-macro_rules! impl_scalar_run {
-    ($($T:ident $i:tt),+) => {
-        impl<$($T: ScalarRun),+> ScalarRun for ($($T,)+) {
-            const MAX_LEN: usize = 0 $(+ $T::MAX_LEN)+;
-            #[inline(always)]
-            unsafe fn put_unchecked(&self, w: &mut Writer) {
-                // SAFETY: forwarded from the caller; each field writes at most its own MAX_LEN.
-                unsafe { $(self.$i.put_unchecked(w);)+ }
-            }
-        }
-    };
-}
-impl_scalar_run!(A 0);
-impl_scalar_run!(A 0, B 1);
-impl_scalar_run!(A 0, B 1, C 2);
-impl_scalar_run!(A 0, B 1, C 2, D 3);
-impl_scalar_run!(A 0, B 1, C 2, D 3, E 4);
-impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5);
-impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6);
-impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7);
-impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8);
-impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9);
-impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9, L 10);
-impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9, L 10, M 11);
-impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9, L 10, M 11, N 12);
-impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9, L 10, M 11, N 12, O 13);
-impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9, L 10, M 11, N 12, O 13, P 14);
-impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9, L 10, M 11, N 12, O 13, P 14, Q 15);
-
-/// Writes a run of consecutive scalar fields with a single capacity check: the maximum size of the
-/// whole run is a compile-time constant (the same idea as the Go runtime's "reserve the upper bound
-/// once, then write without checks" for messages of fixed-size scalars).
+/// Consecutive scalar fields written after one capacity check (the same idea as the Go template:
+/// reserve the upper bound once, then write without checks). [`scalars`] reserves the maximum size
+/// of the run; the generated code then checks each field and calls [`Scalars::put`] for the ones
+/// that are set:
 ///
-/// The run is built by `run` after the check, so the fields are read from the message only where
-/// they are written: built before it, all of them would be live across the (cold) call that grows
-/// the buffer and would occupy callee-saved registers that every call then saves and restores.
+/// ```ignore
+/// let mut s = pb::scalars::<112>(w);
+/// if self.double_value != 0.0 {
+///     s.put::<codec::Double, 9>(self.double_value);
+/// }
+/// ```
+///
+/// The fields are read from the message after the capacity check, only where they are written, so
+/// none of them is live across the (cold) call that grows the buffer.
+#[derive(Debug)]
+pub struct Scalars<'w, 'b> {
+    w: &'w mut Writer<'b>,
+    /// Bytes still covered by the reservation; 8 more are always reserved for the wide stores.
+    room: usize,
+}
+
+/// Starts a run of scalar fields whose maximum total size (tags and values) is `MAX` bytes; the
+/// template computes it from the same per-codec maximums as `Scalar::MAX_LEN`. `MAX` only affects
+/// speed, never safety: a field that does not fit into the remaining room reserves its own.
 #[inline(always)]
-pub fn put_scalars<R: ScalarRun>(w: &mut Writer, run: impl FnOnce() -> R) {
-    w.reserve(const { R::MAX_LEN + 8 });
-    // SAFETY: MAX_LEN + 8 bytes reserved.
-    unsafe { run().put_unchecked(w) }
+pub fn scalars<'w, 'b, const MAX: usize>(w: &'w mut Writer<'b>) -> Scalars<'w, 'b> {
+    w.reserve(const { MAX + 8 });
+    Scalars { w, room: MAX }
+}
+
+impl Scalars<'_, '_> {
+    /// Writes one scalar field (tag and value).
+    ///
+    /// `room` depends only on which fields were written, never on their values, so in generated code
+    /// it is a known constant on every path and the compiler removes the check below.
+    #[inline(always)]
+    pub fn put<S: Scalar, const TAG: u32>(&mut self, v: S::V) {
+        let max = const { tag_len(TAG) + S::MAX_LEN };
+        if self.room < max {
+            self.w.reserve(max + 8);
+            self.room = max;
+        }
+        self.room -= max;
+        let (tag, len) = const { tag_bytes(TAG) };
+        // SAFETY: `room + 8` bytes were reserved and this field writes at most `max` of them; its
+        // 8-byte stores stay inside the 8 extra bytes.
+        unsafe { S::put_tagged(self.w, tag, len, v) }
+    }
 }
 
 // ---------------------------------------------------------------------------
 // Repeated fields
 // ---------------------------------------------------------------------------
 
-/// Packed repeated scalar field; omitted when empty.
+/// Packed repeated scalar field: writes the tag, the length and the elements.
 #[inline(always)]
 pub fn put_packed<S: Scalar, const TAG: u32>(w: &mut Writer, vs: &[S::V]) {
-    if vs.is_empty() {
-        return;
-    }
     let body = if S::WIRE == WIRE_VARINT && S::MAX_LEN > 1 {
         vs.iter().map(|v| S::len(*v)).sum::<usize>()
     } else {
@@ -445,9 +424,6 @@ pub fn put_repeated_msg<M: Write, const TAG: u32>(w: &mut Writer, vs: &[M]) {
 /// Go runtime, the key and the value are always written, even when they are zero.
 #[inline(always)]
 pub fn put_map<K: Enc, V: Enc, S, const TAG: u32>(w: &mut Writer, map: &HashMap<K::T, V::T, S>) {
-    if map.is_empty() {
-        return;
-    }
     let key_tag = (1 << 3 | K::WIRE) as u8;
     let value_tag = (2 << 3 | V::WIRE) as u8;
     if const { K::MAX_LEN < 60 && V::MAX_LEN < 60 } {
@@ -697,7 +673,10 @@ mod tests {
         for v in [1u64, 0x7f, 0x80, 0x3fff, 0x4000, u32::MAX as u64, u64::MAX] {
             let mut got = Vec::new();
             let mut w = Writer::new(&mut got);
-            put_scalars(&mut w, || (F::<UInt64, T1>(v), F::<UInt64, T2>(v), F::<UInt64, T5>(v)));
+            let mut s = scalars::<{ 3 * (5 + 10) }>(&mut w);
+            s.put::<UInt64, T1>(v);
+            s.put::<UInt64, T2>(v);
+            s.put::<UInt64, T5>(v);
             w.finish();
             let mut want = Vec::new();
             for tag in [T1, T2, T5] {
@@ -709,9 +688,11 @@ mod tests {
         for v in [1u32, 0x7f, 0x80, 0xdead_beef, u32::MAX] {
             let mut got = Vec::new();
             let mut w = Writer::new(&mut got);
-            put_scalars(&mut w, || {
-                (F::<UInt32, T1>(v), F::<Fixed32, { 2 << 3 | 5 }>(v), F::<Fixed32, T5I32>(v), F::<SFixed32, { 3 << 3 | 5 }>(v as i32))
-            });
+            let mut s = scalars::<{ 1 + 5 + 1 + 4 + 5 + 4 + 1 + 4 }>(&mut w);
+            s.put::<UInt32, T1>(v);
+            s.put::<Fixed32, { 2 << 3 | 5 }>(v);
+            s.put::<Fixed32, T5I32>(v);
+            s.put::<SFixed32, { 3 << 3 | 5 }>(v as i32);
             w.finish();
             let mut want = Vec::new();
             ref_varint(&mut want, T1 as u64);
@@ -724,7 +705,11 @@ mod tests {
         }
         let mut got = Vec::new();
         let mut w = Writer::new(&mut got);
-        put_scalars(&mut w, || (F::<Float, { 2 << 3 | 5 }>(1.5), F::<Bool, 104>(true), F::<Enum<E>, 128>(E(1)), F::<Enum<E>, T2>(E(-1))));
+        let mut s = scalars::<{ 1 + 4 + 1 + 1 + 2 + 10 + 2 + 10 }>(&mut w);
+        s.put::<Float, { 2 << 3 | 5 }>(1.5);
+        s.put::<Bool, 104>(true);
+        s.put::<Enum<E>, 128>(E(1));
+        s.put::<Enum<E>, T2>(E(-1));
         w.finish();
         let mut want = vec![2 << 3 | 5];
         want.extend_from_slice(&1.5f32.to_le_bytes());
@@ -736,22 +721,47 @@ mod tests {
 
     #[test]
     fn scalar_run_matches_single_fields() {
-        let mut a = Vec::new();
-        let mut w = Writer::new(&mut a);
-        put_scalars(
-            &mut w,
-            || (F::<Int32, { 3 << 3 }>(-1), F::<SInt64, { 8 << 3 }>(-2), F::<Int32, { 4 << 3 }>(0), F::<Int32, { 536870911 << 3 }>(7)),
-        );
-        w.finish();
+        // MAX exact, too small (the fields that do not fit reserve their own room) and zero.
+        let run = |max: usize| {
+            let mut a = Vec::new();
+            let mut w = Writer::new(&mut a);
+            let mut s = match max {
+                22 => scalars::<22>(&mut w),
+                5 => scalars::<5>(&mut w),
+                _ => scalars::<0>(&mut w),
+            };
+            s.put::<Int32, { 3 << 3 }>(-1);
+            s.put::<SInt64, { 8 << 3 }>(-2);
+            s.put::<Int32, { 536870911 << 3 }>(7);
+            w.finish();
+            a
+        };
         let mut b = Vec::new();
         let mut w = Writer::new(&mut b);
         put::<Int32, { 3 << 3 }>(&mut w, -1);
         put::<SInt64, { 8 << 3 }>(&mut w, -2);
-        put::<Int32, { 4 << 3 }>(&mut w, 0);
         put::<Int32, { 536870911 << 3 }>(&mut w, 7);
         w.finish();
-        assert_eq!(a, b);
-        assert_eq!(<(F<Int32, 24>, F<SInt64, 64>) as ScalarRun>::MAX_LEN, 1 + 10 + 1 + 10);
+        for max in [22, 5, 0] {
+            assert_eq!(run(max), b, "MAX = {max}");
+        }
+        // A writer whose buffer is full: every field must grow it.
+        for max in [22, 5, 0] {
+            let mut a = Vec::with_capacity(1);
+            a.push(0xAA);
+            let mut w = Writer::new(&mut a);
+            let mut s = match max {
+                22 => scalars::<22>(&mut w),
+                5 => scalars::<5>(&mut w),
+                _ => scalars::<0>(&mut w),
+            };
+            s.put::<Int32, { 3 << 3 }>(-1);
+            s.put::<SInt64, { 8 << 3 }>(-2);
+            s.put::<Int32, { 536870911 << 3 }>(7);
+            w.finish();
+            assert_eq!(a[0], 0xAA);
+            assert_eq!(&a[1..], &b[..], "MAX = {max}");
+        }
     }
 
     #[test]
@@ -767,7 +777,6 @@ mod tests {
         let mut w = Writer::new(&mut buf);
         put::<Int32, { 3 << 3 }>(&mut w, -1);
         put::<SInt64, { 8 << 3 }>(&mut w, -2);
-        put::<Int32, { 4 << 3 }>(&mut w, 0);
         let mut m: HashMap<String, i32, crate::RandomState> = HashMap::default();
         m.insert("k".to_string(), 0);
         put_map::<Str, Int32, _, { 20 << 3 | 2 }>(&mut w, &m);
@@ -791,14 +800,16 @@ mod tests {
         struct Big(Vec<u8>);
         impl Write for Big {
             fn write_fields(&self, w: &mut Writer) {
-                put_bytes::<{ 1 << 3 | 2 }>(w, &self.0);
+                if !self.0.is_empty() {
+                    put_bytes::<{ 1 << 3 | 2 }>(w, &self.0);
+                }
             }
         }
         for n in [0usize, 1, 120, 125, 126, 127, 128, 300, 20000] {
             let big = Big(vec![7u8; n]);
             let mut buf = vec![0xAA];
             let mut w = Writer::new(&mut buf);
-            put_msg::<Big, { 5 << 3 | 2 }>(&mut w, &big);
+            put_msg_nonempty::<Big, { 5 << 3 | 2 }>(&mut w, &big);
             w.finish();
             if n == 0 {
                 assert_eq!(buf, vec![0xAA]);

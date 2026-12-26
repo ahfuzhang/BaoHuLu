@@ -47,19 +47,32 @@ Field names are converted to snake_case (`Int32Value` → `int32_value`, `@varNa
 
 ## Principles of the Generated Code
 
-Consistent with the repository's conventions: **templates do not generate per-type expanded logic**. Each field makes only one runtime generic helper call inside the encoding/decoding function.
-Type differences are expressed as codec marker types (`codec::Int32`, `codec::SInt64`, `codec::Str`, `codec::Msg<T>`, `codec::Enum<E>`, ...),
+Consistent with the repository's conventions: **templates do not generate per-type expanded logic**. Each field makes only one runtime generic helper call inside the encoding/decoding function
+(when encoding, wrapped in a check that the field is set). Type differences are expressed as codec marker types (`codec::Int32`, `codec::SInt64`, `codec::Str`, `codec::Msg<T>`, `codec::Enum<E>`, ...),
 and the tag is passed in as a const generic parameter (varint bytes computed at compile time):
 
-- 读写游标始终在寄存器中：运行库里没有任何非内联函数接收读写器的引用（慢路径按值传入/返回，读取器只有两个指针，
-  编码函数体在 `Writer::scope` 分离出的局部副本上执行）。
-- protobuf 顶层编码与 Go 的 `ToProtobuf` 同形：`to_protobuf` 调用 `pb::encode`，它对每个 message 类型是一个非内联函数，
-  消息体 `write_fields`（`#[inline(always)]`）内联其中、游标是局部变量，参数只有 `(&self, &mut Vec<u8>)` 两个寄存器；
-  嵌套 message 走 `write_pb`（默认实现 = `Writer::scope` + `write_fields`）。`pb::encode` 先 `reserve` 再取 buffer 基址，
-  避免基址与长度被合成一条成对加载、读到调用方 `buf.clear()` 刚写入的长度而 store-to-load forwarding 失败。
-- protobuf 编码单遍完成：嵌套 message / map entry 的长度前缀先占 1 字节、写完回填；连续的标量字段合成一组交给
-  `pb::put_scalars`，最大长度在编译期由各 codec 求和，整组只检查一次容量；字段值在容量检查之后才读取（闭包构造），
-  小于 128 的 varint、fixed32/float 与 tag 合并为一次 store。
+```rust
+impl pb::Write for AllTypes {
+    #[inline(always)]
+    fn write_fields(&self, w: &mut Writer) {
+        // Scalar fields 1..=13: one capacity check for at most 100 bytes.
+        let mut s = pb::scalars::<100>(w);
+        if self.double_value != 0.0 {
+            s.put::<codec::Double, 9>(self.double_value);
+        }
+        if self.float_value != 0.0 {
+            s.put::<codec::Float, 21>(self.float_value);
+        }
+        // ...
+        if !self.m1.is_empty() {
+            pb::put_map::<codec::Int32, codec::Int32, _, 8002>(w, &self.m1);
+        }
+        if let Some(v) = self.next.as_deref() {
+            pb::put_msg::<_, 8090>(w, v);
+        }
+    }
+}
+
 impl<'a> json::Read<'a> for ReadonlyAllTypes<'a> {
     fn merge_json(&mut self, r: &mut json::Reader<'a>, depth: u32) -> ::baohulu::Result<()> {
         json::object(r, |r, key| {
@@ -74,9 +87,12 @@ impl<'a> json::Read<'a> for ReadonlyAllTypes<'a> {
 
 rustc monomorphizes and inlines generics, so the emitted machine code is identical to hand-written expansion (Go's generic helpers cannot be inlined; Rust pays no such cost).
 
-Like the Go / C# templates, ToJSON checks in the generated code whether a field is set before calling the helper that
-writes it; the helpers (`json::field`, `json::list`, `json::map`, `json::msg`) only write. Zero numbers, `false`, empty
-strings / bytes / repeated / maps and `None` are not written; inline message fields are always written:
+Like the Go / C# templates, the encoders (ToProtobuf / ToJSON) check in the generated code whether a field is set before
+calling the helper that writes it; the helpers (`pb::put*`, `Scalars::put`, `json::field`, `json::list`, `json::map`,
+`json::msg`) only write. Zero numbers, `false`, empty strings / bytes / repeated / maps and `None` are not written. Message
+fields stored inline (not `Option<Box<_>>`) behave like Go: in protobuf they are omitted when they encode to nothing
+(`pb::put_msg_nonempty`, known only after the body is written), in JSON they are always written. The ToProtobuf example is
+above; ToJSON looks like this:
 
 ```rust
 if self.int32_value != 0 {
@@ -100,9 +116,12 @@ if let Some(v) = self.next.as_deref() {
   `write_fields`). `pb::encode` reserves before taking the buffer's base pointer, so the pointer and the length are not loaded
   as one pair that would read the length just written by the caller's `buf.clear()` and miss store-to-load forwarding.
 - Single-pass protobuf encoding: length prefixes of nested messages and map entries take one byte and are back-patched;
-  consecutive scalar fields form one run passed to `pb::put_scalars`, whose maximum size is summed from the codecs at compile
-  time, so the whole run needs one capacity check; field values are read after that check (the run is built by a closure), and
-  varints below 128 and fixed32/float values are written together with their tag in one store.
+  2 to 16 consecutive scalar fields form one run, and `pb::scalars::<N>` checks the capacity once for all of them (the template
+  sums N from each field's tag bytes and maximum value bytes, as the Go template does). Inside the run every field is checked
+  and then written with `s.put` without further capacity checks: `Scalars` tracks the remaining room, which depends only on
+  which fields were written, never on their values, so the compiler folds those checks away; a too small N only adds capacity
+  checks, it can never write out of bounds. Field values are read after the capacity check, and varints below 128 and
+  fixed32/float values are written together with their tag in one store.
 - Read-only types borrow from the input; `reset()` keeps map/Vec capacity, pools nested messages and returns the buffers of
   owned strings/bytes (JSON escapes, base64) to a per-thread pool, so with a reused object the benchmark's AllTypes JSON and
   protobuf decoding make zero allocations.

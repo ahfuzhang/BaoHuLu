@@ -15,24 +15,54 @@ impl ValueTypes {
 
 impl pb::Write for ValueTypes {
     // Inlined into `pb::encode` (top level, cursor in a local) and into `write_pb` (nested messages).
+    // Every field is checked first; zero numbers, false, empty strings / bytes / lists / maps and
+    // absent (None) messages are not written.
     #[inline(always)]
     fn write_fields(&self, w: &mut Writer) {
-        pb::put_scalars(w, || (
-            pb::F::<codec::Double, 9>(self.double_value),
-            pb::F::<codec::Float, 21>(self.float_value),
-            pb::F::<codec::Int32, 24>(self.int32_value),
-            pb::F::<codec::Int64, 32>(self.int64_value),
-            pb::F::<codec::UInt32, 40>(self.uint32_value),
-            pb::F::<codec::UInt64, 48>(self.uint64_value),
-            pb::F::<codec::SInt32, 56>(self.sint32_value),
-            pb::F::<codec::SInt64, 64>(self.sint64_value),
-            pb::F::<codec::Fixed32, 77>(self.fixed32_value),
-            pb::F::<codec::Fixed64, 81>(self.fixed64_value),
-            pb::F::<codec::SFixed32, 93>(self.sfixed32_value),
-            pb::F::<codec::SFixed64, 97>(self.sfixed64_value),
-            pb::F::<codec::Bool, 104>(self.bool_value),
-            pb::F::<codec::Enum<Status>, 128>(self.status),
-        ));
+        // Scalar fields 1..=16: one capacity check for at most 112 bytes.
+        let mut s = pb::scalars::<112>(w);
+        if self.double_value != 0.0 {
+            s.put::<codec::Double, 9>(self.double_value);
+        }
+        if self.float_value != 0.0 {
+            s.put::<codec::Float, 21>(self.float_value);
+        }
+        if self.int32_value != 0 {
+            s.put::<codec::Int32, 24>(self.int32_value);
+        }
+        if self.int64_value != 0 {
+            s.put::<codec::Int64, 32>(self.int64_value);
+        }
+        if self.uint32_value != 0 {
+            s.put::<codec::UInt32, 40>(self.uint32_value);
+        }
+        if self.uint64_value != 0 {
+            s.put::<codec::UInt64, 48>(self.uint64_value);
+        }
+        if self.sint32_value != 0 {
+            s.put::<codec::SInt32, 56>(self.sint32_value);
+        }
+        if self.sint64_value != 0 {
+            s.put::<codec::SInt64, 64>(self.sint64_value);
+        }
+        if self.fixed32_value != 0 {
+            s.put::<codec::Fixed32, 77>(self.fixed32_value);
+        }
+        if self.fixed64_value != 0 {
+            s.put::<codec::Fixed64, 81>(self.fixed64_value);
+        }
+        if self.sfixed32_value != 0 {
+            s.put::<codec::SFixed32, 93>(self.sfixed32_value);
+        }
+        if self.sfixed64_value != 0 {
+            s.put::<codec::SFixed64, 97>(self.sfixed64_value);
+        }
+        if self.bool_value {
+            s.put::<codec::Bool, 104>(self.bool_value);
+        }
+        if self.status.0 != 0 {
+            s.put::<codec::Enum<Status>, 128>(self.status);
+        }
     }
 }
 

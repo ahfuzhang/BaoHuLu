@@ -15,12 +15,16 @@ impl Child {
 
 impl pb::Write for Child {
     // Inlined into `pb::encode` (top level, cursor in a local) and into `write_pb` (nested messages).
+    // Every field is checked first; zero numbers, false, empty strings / bytes / lists / maps and
+    // absent (None) messages are not written.
     #[inline(always)]
     fn write_fields(&self, w: &mut Writer) {
-        pb::put_scalars(w, || (
-            pb::F::<codec::Int32, 8>(self.child_id),
-        ));
-        pb::put_str::<18>(w, &self.child_name);
+        if self.child_id != 0 {
+            pb::put::<codec::Int32, 8>(w, self.child_id);
+        }
+        if !self.child_name.is_empty() {
+            pb::put_str::<18>(w, &self.child_name);
+        }
     }
 }
 

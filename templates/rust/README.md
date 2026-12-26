@@ -47,20 +47,29 @@ mod bench;
 
 ## 生成代码的原则
 
-与仓库的约定一致：**模板不生成按类型展开的逻辑**。每个字段在编解码函数里只有一次运行库泛型 helper 调用，
-类型差异体现为 codec 标记类型（`codec::Int32`、`codec::SInt64`、`codec::Str`、`codec::Msg<T>`、`codec::Enum<E>` ...），
+与仓库的约定一致：**模板不生成按类型展开的逻辑**。每个字段在编解码函数里只有一次运行库泛型 helper 调用
+（编码时外面再套一个“字段有值”的判断），类型差异体现为 codec 标记类型（`codec::Int32`、`codec::SInt64`、`codec::Str`、`codec::Msg<T>`、`codec::Enum<E>` ...），
 tag 作为 const 泛型参数传入（编译期算出 varint 字节）：
 
 ```rust
 impl pb::Write for AllTypes {
     #[inline(always)]
     fn write_fields(&self, w: &mut Writer) {
-        pb::put_scalars(w, || (
-            pb::F::<codec::Double, 9>(self.double_value),
-            pb::F::<codec::Float, 21>(self.float_value),
-        ));
-        pb::put_map::<codec::Int32, codec::Int32, _, 8002>(w, &self.m1);
-        pb::put_msg_opt::<_, 8090>(w, &self.next);
+        // Scalar fields 1..=13: one capacity check for at most 100 bytes.
+        let mut s = pb::scalars::<100>(w);
+        if self.double_value != 0.0 {
+            s.put::<codec::Double, 9>(self.double_value);
+        }
+        if self.float_value != 0.0 {
+            s.put::<codec::Float, 21>(self.float_value);
+        }
+        // ...
+        if !self.m1.is_empty() {
+            pb::put_map::<codec::Int32, codec::Int32, _, 8002>(w, &self.m1);
+        }
+        if let Some(v) = self.next.as_deref() {
+            pb::put_msg::<_, 8090>(w, v);
+        }
     }
 }
 
@@ -78,9 +87,10 @@ impl<'a> json::Read<'a> for ReadonlyAllTypes<'a> {
 
 rustc 对泛型单态化并内联，生成的机器码与手写展开相同（Go 的泛型 helper 无法内联，Rust 没有这个代价）。
 
-ToJSON 与 Go / C# 模板一样，先在生成代码里判断字段是否有效，再调用 helper 输出；helper（`json::field`、`json::list`、
-`json::map`、`json::msg`）本身只负责写。零值、`false`、空 string / bytes / repeated / map 和 `None` 都不输出，
-内联的 message 字段总是输出：
+编码（ToProtobuf / ToJSON）与 Go / C# 模板一样，先在生成代码里判断字段是否有值，再调用 helper 写入；helper
+（`pb::put*`、`Scalars::put`、`json::field`、`json::list`、`json::map`、`json::msg`）本身只负责写。零值、`false`、
+空 string / bytes / repeated / map 和 `None` 都不输出。内联（非 `Option<Box<_>>`）的 message 字段与 Go 一致：
+protobuf 中编码结果为空时省略（`pb::put_msg_nonempty`，写完 body 后才知道），JSON 中总是输出。上面是 ToProtobuf，ToJSON 如下：
 
 ```rust
 if self.int32_value != 0 {
@@ -102,8 +112,10 @@ if let Some(v) = self.next.as_deref() {
   消息体 `write_fields`（`#[inline(always)]`）内联其中、游标是局部变量，参数只有 `(&self, &mut Vec<u8>)` 两个寄存器；
   嵌套 message 走 `write_pb`（默认实现 = `Writer::scope` + `write_fields`）。`pb::encode` 先 `reserve` 再取 buffer 基址，
   避免基址与长度被合成一条成对加载、读到调用方 `buf.clear()` 刚写入的长度而 store-to-load forwarding 失败。
-- protobuf 编码单遍完成：嵌套 message / map entry 的长度前缀先占 1 字节、写完回填；连续的标量字段合成一组交给
-  `pb::put_scalars`，最大长度在编译期由各 codec 求和，整组只检查一次容量；字段值在容量检查之后才读取（闭包构造），
+- protobuf 编码单遍完成：嵌套 message / map entry 的长度前缀先占 1 字节、写完回填；连续的 2～16 个标量字段合成一组，
+  `pb::scalars::<N>` 只做一次容量检查（N 由模板按各字段 tag 字节数与值的最大字节数求和，与 Go 模板的做法相同），
+  组内每个字段先判断有值、再 `s.put` 写入，不再检查容量。`Scalars` 记录剩余空间，它只取决于写了哪些字段、与值无关，
+  编译器把这些检查全部折叠掉；N 偏小只会多做容量检查，不会越界。字段值在容量检查之后才读取；
   小于 128 的 varint、fixed32/float 与 tag 合并为一次 store。
 - 只读类型借用输入；`reset()` 保留 map/Vec 容量、把嵌套 message 放进对象池，并把 owned 字符串/bytes（JSON 转义、base64）
   的缓冲区还给每线程池，复用对象时 benchmark 中的 AllTypes JSON / protobuf 解码都是 0 次分配。

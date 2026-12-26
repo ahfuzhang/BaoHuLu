@@ -6,21 +6,22 @@
   由编译器单态化、内联；模板不按类型展开解析逻辑。
 */ -}}
 
-{{- /* proto 标量 -> Rust 类型、codec 标记、wire type。Reader 是 Readonly 类型里的存储类型。 */ -}}
+{{- /* proto 标量 -> Rust 类型、codec 标记、wire type。Reader 是 Readonly 类型里的存储类型。
+  Max 是 protobuf 值的最大字节数（与运行库 Scalar::MAX_LEN 相同），用于在生成时求出一组标量字段的最大长度。 */ -}}
 {{define "fn/rsScalars"}}{{return (dict
-  "double"   (dict "Codec" "codec::Double"   "Type" "f64"     "Reader" "f64"            "Wire" 1 "Kind" "scalar")
-  "float"    (dict "Codec" "codec::Float"    "Type" "f32"     "Reader" "f32"            "Wire" 5 "Kind" "scalar")
-  "int32"    (dict "Codec" "codec::Int32"    "Type" "i32"     "Reader" "i32"            "Wire" 0 "Kind" "scalar")
-  "int64"    (dict "Codec" "codec::Int64"    "Type" "i64"     "Reader" "i64"            "Wire" 0 "Kind" "scalar")
-  "uint32"   (dict "Codec" "codec::UInt32"   "Type" "u32"     "Reader" "u32"            "Wire" 0 "Kind" "scalar")
-  "uint64"   (dict "Codec" "codec::UInt64"   "Type" "u64"     "Reader" "u64"            "Wire" 0 "Kind" "scalar")
-  "sint32"   (dict "Codec" "codec::SInt32"   "Type" "i32"     "Reader" "i32"            "Wire" 0 "Kind" "scalar")
-  "sint64"   (dict "Codec" "codec::SInt64"   "Type" "i64"     "Reader" "i64"            "Wire" 0 "Kind" "scalar")
-  "fixed32"  (dict "Codec" "codec::Fixed32"  "Type" "u32"     "Reader" "u32"            "Wire" 5 "Kind" "scalar")
-  "fixed64"  (dict "Codec" "codec::Fixed64"  "Type" "u64"     "Reader" "u64"            "Wire" 1 "Kind" "scalar")
-  "sfixed32" (dict "Codec" "codec::SFixed32" "Type" "i32"     "Reader" "i32"            "Wire" 5 "Kind" "scalar")
-  "sfixed64" (dict "Codec" "codec::SFixed64" "Type" "i64"     "Reader" "i64"            "Wire" 1 "Kind" "scalar")
-  "bool"     (dict "Codec" "codec::Bool"     "Type" "bool"    "Reader" "bool"           "Wire" 0 "Kind" "scalar")
+  "double"   (dict "Codec" "codec::Double"   "Type" "f64"     "Reader" "f64"            "Wire" 1 "Max" 8 "Kind" "scalar")
+  "float"    (dict "Codec" "codec::Float"    "Type" "f32"     "Reader" "f32"            "Wire" 5 "Max" 4 "Kind" "scalar")
+  "int32"    (dict "Codec" "codec::Int32"    "Type" "i32"     "Reader" "i32"            "Wire" 0 "Max" 10 "Kind" "scalar")
+  "int64"    (dict "Codec" "codec::Int64"    "Type" "i64"     "Reader" "i64"            "Wire" 0 "Max" 10 "Kind" "scalar")
+  "uint32"   (dict "Codec" "codec::UInt32"   "Type" "u32"     "Reader" "u32"            "Wire" 0 "Max" 5 "Kind" "scalar")
+  "uint64"   (dict "Codec" "codec::UInt64"   "Type" "u64"     "Reader" "u64"            "Wire" 0 "Max" 10 "Kind" "scalar")
+  "sint32"   (dict "Codec" "codec::SInt32"   "Type" "i32"     "Reader" "i32"            "Wire" 0 "Max" 5 "Kind" "scalar")
+  "sint64"   (dict "Codec" "codec::SInt64"   "Type" "i64"     "Reader" "i64"            "Wire" 0 "Max" 10 "Kind" "scalar")
+  "fixed32"  (dict "Codec" "codec::Fixed32"  "Type" "u32"     "Reader" "u32"            "Wire" 5 "Max" 4 "Kind" "scalar")
+  "fixed64"  (dict "Codec" "codec::Fixed64"  "Type" "u64"     "Reader" "u64"            "Wire" 1 "Max" 8 "Kind" "scalar")
+  "sfixed32" (dict "Codec" "codec::SFixed32" "Type" "i32"     "Reader" "i32"            "Wire" 5 "Max" 4 "Kind" "scalar")
+  "sfixed64" (dict "Codec" "codec::SFixed64" "Type" "i64"     "Reader" "i64"            "Wire" 1 "Max" 8 "Kind" "scalar")
+  "bool"     (dict "Codec" "codec::Bool"     "Type" "bool"    "Reader" "bool"           "Wire" 0 "Max" 1 "Kind" "scalar")
   "string"   (dict "Codec" "codec::Str"      "Type" "String"  "Reader" "Cow<'a, str>"   "Wire" 2 "Kind" "string")
   "bytes"    (dict "Codec" "codec::Bytes"    "Type" "Vec<u8>" "Reader" "Cow<'a, [u8]>"  "Wire" 2 "Kind" "bytes")
 )}}{{end}}
@@ -43,7 +44,7 @@
 {{- if eq $ref.Kind "scalar" -}}{{return (get rsScalars $ref.RawName)}}
 {{- else if eq $ref.Kind "enum" -}}
 {{- $name := $ref.Enum.Name -}}
-{{- return (dict "Codec" (printf "codec::Enum<%s>" $name) "DecCodec" (printf "codec::Enum<%s>" $name) "Type" $name "Reader" $name "Wire" 0 "Kind" "enum") -}}
+{{- return (dict "Codec" (printf "codec::Enum<%s>" $name) "DecCodec" (printf "codec::Enum<%s>" $name) "Type" $name "Reader" $name "Wire" 0 "Max" 10 "Kind" "enum") -}}
 {{- else if eq $ref.Kind "message" -}}
 {{- $name := $ref.Message.Name -}}
 {{- return (dict "Codec" (printf "codec::Msg<%s>" $name) "DecCodec" (printf "codec::Msg<Readonly%s<'a>>" $name) "Type" $name "Reader" (printf "Readonly%s<'a>" $name) "ReaderName" (concat "Readonly" $name) "Wire" 2 "Kind" "message" "MessageID" $ref.Message.ID) -}}
@@ -110,22 +111,56 @@
 {{end}}
 
 {{- /*
-  Protobuf 编码的字段分组（按字段号顺序）：连续的标量/enum 单值字段合成一组（最多 16 个），
-  整组交给 pb::put_scalars，一次容量检查（最大长度在编译期由 codec 求和）；其它字段各自一组。
+  Protobuf 编码的字段分组（按字段号顺序）：连续 2 个及以上的标量/enum 单值字段合成一组（最多 16 个），
+  生成 `let mut s = pb::scalars::<Max>(w);`：整组只做一次容量检查，Max 为各字段 tag 字节数与值的最大字节数之和；
+  组内每个字段先判断有值再 `s.put`。其它字段（以及落单的标量字段）各自一组。
 */ -}}
 {{define "fn/rsPbGroups"}}
 {{- $groups := list -}}{{- $run := list -}}
 {{- range index .Args 0 -}}
 {{- if and (eq .Label "single") (eq .Kind "scalar" "enum") (not .Boxed) -}}
 {{- $run = append $run . -}}
-{{- if eq (len $run) 16 -}}{{- $groups = append $groups (dict "Run" $run) -}}{{- $run = list -}}{{- end -}}
+{{- if eq (len $run) 16 -}}{{- $groups = append $groups (rsScalarGroup $run) -}}{{- $run = list -}}{{- end -}}
 {{- else -}}
-{{- if $run -}}{{- $groups = append $groups (dict "Run" $run) -}}{{- $run = list -}}{{- end -}}
+{{- if $run -}}{{- $groups = append $groups (rsScalarGroup $run) -}}{{- $run = list -}}{{- end -}}
 {{- $groups = append $groups (dict "Field" .) -}}
 {{- end -}}
 {{- end -}}
-{{- if $run -}}{{- $groups = append $groups (dict "Run" $run) -}}{{- end -}}
+{{- if $run -}}{{- $groups = append $groups (rsScalarGroup $run) -}}{{- end -}}
 {{- return $groups -}}
+{{end}}
+
+{{define "fn/rsScalarGroup"}}
+{{- $run := index .Args 0 -}}
+{{- if eq (len $run) 1 -}}{{return (dict "Field" (index $run 0))}}
+{{- else -}}
+{{- $max := 0 -}}
+{{- range $run -}}{{- $max = add $max (add (rsTagLen .Tag) .Value.Max) -}}{{- end -}}
+{{- return (dict "Run" $run "Max" $max "First" (index $run 0).Number "Last" (index $run (sub (len $run) 1)).Number) -}}
+{{- end -}}
+{{end}}
+
+{{- /* tag（字段号 << 3 | wire type）的 varint 字节数。 */ -}}
+{{define "fn/rsTagLen"}}
+{{- $tag := index .Args 0 -}}
+{{- if lt $tag 128 -}}{{return 1}}{{- else if lt $tag 16384 -}}{{return 2}}{{- else if lt $tag 2097152 -}}{{return 3}}{{- else if lt $tag 268435456 -}}{{return 4}}{{- else -}}{{return 5}}{{- end -}}
+{{end}}
+
+{{- /*
+  字段“有值”的条件表达式：ToJSON / ToProtobuf 在生成代码里先判断，再调用运行库 helper 写入。
+  数值 != 0（浮点 != 0.0）、bool 为 true、枚举 .0 != 0、string/bytes/repeated/map 非空。
+  Box 的 message 用 `if let Some`，内联 message 不使用该条件。
+*/ -}}
+{{define "fn/rsIsSet"}}
+{{- $f := index .Args 0 -}}{{- $v := printf "self.%s" $f.Name -}}
+{{- if and (eq $f.Label "single") (eq $f.Kind "enum") -}}{{return (printf "%s.0 != 0" $v)}}
+{{- else if and (eq $f.Label "single") (eq $f.Kind "scalar") -}}
+{{- if eq $f.Value.Type "bool" -}}{{return $v}}
+{{- else if eq $f.Value.Type "f64" "f32" -}}{{return (printf "%s != 0.0" $v)}}
+{{- else -}}{{return (printf "%s != 0" $v)}}
+{{- end -}}
+{{- else -}}{{return (printf "!%s.is_empty()" $v)}}
+{{- end -}}
 {{end}}
 
 {{define "fn/rsModel"}}

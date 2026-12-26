@@ -27,17 +27,13 @@
     <ProjectReference Include="GrpcGen\\GrpcGen.csproj" />
   </ItemGroup>
 
-  <!-- QiWa.Common is referenced from source so that runtime changes need no NuGet release.
-       Override the path with -p:QiWaCommonProject=<path to QiWa.Common.csproj>.
-       When the file does not exist (e.g. on another machine), the NuGet package is used instead. -->
-  <PropertyGroup>
-    <QiWaCommonProject Condition="'$(QiWaCommonProject)' == ''">/Users/ahfu/code/github.com/ahfuzhang/QiWa.Common/QiWa.Common.csproj</QiWaCommonProject>
-  </PropertyGroup>
-  <ItemGroup Condition="Exists('$(QiWaCommonProject)')">
-    <ProjectReference Include="$(QiWaCommonProject)" />
-  </ItemGroup>
-  <ItemGroup Condition="!Exists('$(QiWaCommonProject)')">
+  <!-- QiWa.Common runtime from NuGet. To build against a local QiWa.Common checkout instead,
+       pass -p:QiWaCommonProject=<path to QiWa.Common.csproj>. -->
+  <ItemGroup Condition="'$(QiWaCommonProject)' == ''">
     <PackageReference Include="QiWa.Common" Version="0.3.0" /><!-- 0.3.0 adds QiWa.Common.Json (JsonReader) used by FromJSON -->
+  </ItemGroup>
+  <ItemGroup Condition="'$(QiWaCommonProject)' != ''">
+    <ProjectReference Include="$(QiWaCommonProject)" />
   </ItemGroup>
 
 </Project>

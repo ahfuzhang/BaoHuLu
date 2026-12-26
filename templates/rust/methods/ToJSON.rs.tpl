@@ -25,30 +25,21 @@ impl json::Write for {{$m.Name}} {
             // and absent (None) messages are not written.
             let start = json::begin_object(w);
 {{- range $m.Fields}}
-{{- $v := printf "self.%s" .Name}}
 {{- if .Boxed}}
-            if let Some(v) = {{$v}}.as_deref() {
+            if let Some(v) = self.{{.Name}}.as_deref() {
                 json::msg(w, b"{{.JsonKey}}", v);
             }
 {{- else if and (eq .Label "single") (eq .Kind "message")}}
             // Message stored inline: always written (like Go).
-            json::msg(w, b"{{.JsonKey}}", &{{$v}});
+            json::msg(w, b"{{.JsonKey}}", &self.{{.Name}});
 {{- else}}
-{{- $set := printf "!%s.is_empty()" $v}}
-{{- if and (eq .Label "single") (eq .Kind "enum")}}{{$set = printf "%s.0 != 0" $v}}
-{{- else if and (eq .Label "single") (eq .Kind "scalar")}}
-{{- if eq .Value.Type "bool"}}{{$set = $v}}
-{{- else if eq .Value.Type "f64" "f32"}}{{$set = printf "%s != 0.0" $v}}
-{{- else}}{{$set = printf "%s != 0" $v}}
-{{- end}}
-{{- end}}
-            if {{$set}} {
+            if {{rsIsSet .}} {
 {{- if eq .Label "map"}}
-                json::map::<{{.Key.Codec}}, {{.Codec}}, _>(w, b"{{.JsonKey}}", &{{$v}});
+                json::map::<{{.Key.Codec}}, {{.Codec}}, _>(w, b"{{.JsonKey}}", &self.{{.Name}});
 {{- else if eq .Label "repeated"}}
-                json::list::<{{.Codec}}>(w, b"{{.JsonKey}}", &{{$v}});
+                json::list::<{{.Codec}}>(w, b"{{.JsonKey}}", &self.{{.Name}});
 {{- else}}
-                json::field::<{{.Codec}}>(w, b"{{.JsonKey}}", &{{$v}});
+                json::field::<{{.Codec}}>(w, b"{{.JsonKey}}", &self.{{.Name}});
 {{- end}}
             }
 {{- end}}

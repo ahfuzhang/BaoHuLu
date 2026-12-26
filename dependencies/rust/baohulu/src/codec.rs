@@ -77,6 +77,12 @@ pub trait Scalar: 'static {
     /// # Safety
     /// `MAX_LEN` bytes must be reserved.
     unsafe fn put(w: &mut Writer, v: Self::V);
+    /// Writes a tag (`tag`: its `tag_len` varint bytes, packed little-endian) and the value.
+    /// Varint and 4-byte types write a short value together with its tag in one store.
+    ///
+    /// # Safety
+    /// `8 + MAX_LEN` bytes must be reserved.
+    unsafe fn put_tagged(w: &mut Writer, tag: u64, tag_len: usize, v: Self::V);
     fn get(r: &mut Reader<'_>) -> Result<Self::V>;
     fn json_put(w: &mut Writer, v: Self::V);
     fn json_get(r: &mut json::Reader<'_>) -> Result<Self::V>;
@@ -197,6 +203,7 @@ macro_rules! impl_scalar {
     ($m:ty, $v:ty, $wire:expr, $max:expr,
      len: |$lv:ident| $len:expr,
      put: |$pw:ident, $pv:ident| $put:expr,
+     tagged: |$tw:ident, $tt:ident, $tl:ident, $tv:ident| $tagged:expr,
      get: |$gr:ident| $get:expr,
      json_put: |$jw:ident, $jv:ident| $jput:expr,
      json_get: |$jr:ident| $jget:expr) => {
@@ -213,6 +220,13 @@ macro_rules! impl_scalar {
                 #[allow(unused_unsafe)]
                 unsafe {
                     $put
+                }
+            }
+            #[inline(always)]
+            unsafe fn put_tagged($tw: &mut Writer, $tt: u64, $tl: usize, $tv: $v) {
+                #[allow(unused_unsafe)]
+                unsafe {
+                    $tagged
                 }
             }
             #[inline(always)]
@@ -272,78 +286,91 @@ macro_rules! impl_scalar {
 impl_scalar!(Int32, i32, WIRE_VARINT, 10,
     len: |v| varint_len(v as i64 as u64),
     put: |w, v| pb::put_varint_unchecked(w, v as i64 as u64),
+    tagged: |w, t, n, v| pb::put_tag_varint_unchecked(w, t, n, v as i64 as u64),
     get: |r| Ok(r.read_varint()? as i32),
     json_put: |w, v| num::write_i64(w, v as i64),
     json_get: |r| r.read_i32());
 impl_scalar!(Int64, i64, WIRE_VARINT, 10,
     len: |v| varint_len(v as u64),
     put: |w, v| pb::put_varint_unchecked(w, v as u64),
+    tagged: |w, t, n, v| pb::put_tag_varint_unchecked(w, t, n, v as u64),
     get: |r| Ok(r.read_varint()? as i64),
     json_put: |w, v| json_put_i64(w, v),
     json_get: |r| r.read_i64());
 impl_scalar!(UInt32, u32, WIRE_VARINT, 5,
     len: |v| varint_len(v as u64),
     put: |w, v| pb::put_varint_unchecked(w, v as u64),
+    tagged: |w, t, n, v| pb::put_tag_varint_unchecked(w, t, n, v as u64),
     get: |r| Ok(r.read_varint()? as u32),
     json_put: |w, v| num::write_u64(w, v as u64),
     json_get: |r| r.read_u32());
 impl_scalar!(UInt64, u64, WIRE_VARINT, 10,
     len: |v| varint_len(v),
     put: |w, v| pb::put_varint_unchecked(w, v),
+    tagged: |w, t, n, v| pb::put_tag_varint_unchecked(w, t, n, v),
     get: |r| r.read_varint(),
     json_put: |w, v| json_put_u64(w, v),
     json_get: |r| r.read_u64());
 impl_scalar!(SInt32, i32, WIRE_VARINT, 5,
     len: |v| varint_len(zigzag32(v)),
     put: |w, v| pb::put_varint_unchecked(w, zigzag32(v)),
+    tagged: |w, t, n, v| pb::put_tag_varint_unchecked(w, t, n, zigzag32(v)),
     get: |r| Ok(unzigzag32(r.read_varint()?)),
     json_put: |w, v| num::write_i64(w, v as i64),
     json_get: |r| r.read_i32());
 impl_scalar!(SInt64, i64, WIRE_VARINT, 10,
     len: |v| varint_len(zigzag64(v)),
     put: |w, v| pb::put_varint_unchecked(w, zigzag64(v)),
+    tagged: |w, t, n, v| pb::put_tag_varint_unchecked(w, t, n, zigzag64(v)),
     get: |r| Ok(unzigzag64(r.read_varint()?)),
     json_put: |w, v| json_put_i64(w, v),
     json_get: |r| r.read_i64());
 impl_scalar!(Fixed32, u32, WIRE_I32, 4,
     len: |_v| 4,
     put: |w, v| w.put_u32_le_unchecked(v),
+    tagged: |w, t, n, v| pb::put_tag_fixed32_unchecked(w, t, n, v),
     get: |r| r.read_fixed32(),
     json_put: |w, v| num::write_u64(w, v as u64),
     json_get: |r| r.read_u32());
 impl_scalar!(Fixed64, u64, WIRE_I64, 8,
     len: |_v| 8,
     put: |w, v| w.put_u64_le_unchecked(v, 8),
+    tagged: |w, t, n, v| { pb::put_tag_bytes_unchecked(w, t, n); w.put_u64_le_unchecked(v, 8) },
     get: |r| r.read_fixed64(),
     json_put: |w, v| json_put_u64(w, v),
     json_get: |r| r.read_u64());
 impl_scalar!(SFixed32, i32, WIRE_I32, 4,
     len: |_v| 4,
     put: |w, v| w.put_u32_le_unchecked(v as u32),
+    tagged: |w, t, n, v| pb::put_tag_fixed32_unchecked(w, t, n, v as u32),
     get: |r| Ok(r.read_fixed32()? as i32),
     json_put: |w, v| num::write_i64(w, v as i64),
     json_get: |r| r.read_i32());
 impl_scalar!(SFixed64, i64, WIRE_I64, 8,
     len: |_v| 8,
     put: |w, v| w.put_u64_le_unchecked(v as u64, 8),
+    tagged: |w, t, n, v| { pb::put_tag_bytes_unchecked(w, t, n); w.put_u64_le_unchecked(v as u64, 8) },
     get: |r| Ok(r.read_fixed64()? as i64),
     json_put: |w, v| json_put_i64(w, v),
     json_get: |r| r.read_i64());
 impl_scalar!(Float, f32, WIRE_I32, 4,
     len: |_v| 4,
     put: |w, v| w.put_u32_le_unchecked(v.to_bits()),
+    tagged: |w, t, n, v| pb::put_tag_fixed32_unchecked(w, t, n, v.to_bits()),
     get: |r| Ok(f32::from_bits(r.read_fixed32()?)),
     json_put: |w, v| num::write_f32(w, v),
     json_get: |r| r.read_f32());
 impl_scalar!(Double, f64, WIRE_I64, 8,
     len: |_v| 8,
     put: |w, v| w.put_u64_le_unchecked(v.to_bits(), 8),
+    tagged: |w, t, n, v| { pb::put_tag_bytes_unchecked(w, t, n); w.put_u64_le_unchecked(v.to_bits(), 8) },
     get: |r| Ok(f64::from_bits(r.read_fixed64()?)),
     json_put: |w, v| num::write_f64(w, v),
     json_get: |r| r.read_f64());
 impl_scalar!(Bool, bool, WIRE_VARINT, 1,
     len: |_v| 1,
     put: |w, v| w.put_u8_unchecked(v as u8),
+    tagged: |w, t, n, v| pb::put_tag_varint_unchecked(w, t, n, v as u64),
     get: |r| Ok(r.read_varint()? != 0),
     json_put: |w, v| w.put_slice(if v { b"true" } else { b"false" }),
     json_get: |r| r.read_bool());
@@ -360,6 +387,11 @@ impl<E: ProtoEnum> Scalar for Enum<E> {
     unsafe fn put(w: &mut Writer, v: E) {
         // SAFETY: caller reserved MAX_LEN.
         unsafe { pb::put_varint_unchecked(w, v.to_i32() as i64 as u64) }
+    }
+    #[inline(always)]
+    unsafe fn put_tagged(w: &mut Writer, tag: u64, tag_len: usize, v: E) {
+        // SAFETY: caller reserved 8 + MAX_LEN.
+        unsafe { pb::put_tag_varint_unchecked(w, tag, tag_len, v.to_i32() as i64 as u64) }
     }
     #[inline(always)]
     fn get(r: &mut Reader<'_>) -> Result<E> {

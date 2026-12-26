@@ -14,26 +14,25 @@ impl ValueTypes {
 }
 
 impl pb::Write for ValueTypes {
-    fn write_pb(&self, w: &mut Writer) {
-        // The cursor is copied to a local for the whole body so that it stays in registers.
-        w.scope(|w| {
-            pb::put_scalars(w, (
-                pb::F::<codec::Double, 9>(self.double_value),
-                pb::F::<codec::Float, 21>(self.float_value),
-                pb::F::<codec::Int32, 24>(self.int32_value),
-                pb::F::<codec::Int64, 32>(self.int64_value),
-                pb::F::<codec::UInt32, 40>(self.uint32_value),
-                pb::F::<codec::UInt64, 48>(self.uint64_value),
-                pb::F::<codec::SInt32, 56>(self.sint32_value),
-                pb::F::<codec::SInt64, 64>(self.sint64_value),
-                pb::F::<codec::Fixed32, 77>(self.fixed32_value),
-                pb::F::<codec::Fixed64, 81>(self.fixed64_value),
-                pb::F::<codec::SFixed32, 93>(self.sfixed32_value),
-                pb::F::<codec::SFixed64, 97>(self.sfixed64_value),
-                pb::F::<codec::Bool, 104>(self.bool_value),
-                pb::F::<codec::Enum<Status>, 128>(self.status),
-            ));
-        })
+    // Inlined into `pb::encode` (top level, cursor in a local) and into `write_pb` (nested messages).
+    #[inline(always)]
+    fn write_fields(&self, w: &mut Writer) {
+        pb::put_scalars(w, || (
+            pb::F::<codec::Double, 9>(self.double_value),
+            pb::F::<codec::Float, 21>(self.float_value),
+            pb::F::<codec::Int32, 24>(self.int32_value),
+            pb::F::<codec::Int64, 32>(self.int64_value),
+            pb::F::<codec::UInt32, 40>(self.uint32_value),
+            pb::F::<codec::UInt64, 48>(self.uint64_value),
+            pb::F::<codec::SInt32, 56>(self.sint32_value),
+            pb::F::<codec::SInt64, 64>(self.sint64_value),
+            pb::F::<codec::Fixed32, 77>(self.fixed32_value),
+            pb::F::<codec::Fixed64, 81>(self.fixed64_value),
+            pb::F::<codec::SFixed32, 93>(self.sfixed32_value),
+            pb::F::<codec::SFixed64, 97>(self.sfixed64_value),
+            pb::F::<codec::Bool, 104>(self.bool_value),
+            pb::F::<codec::Enum<Status>, 128>(self.status),
+        ));
     }
 }
 

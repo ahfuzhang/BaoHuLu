@@ -14,14 +14,13 @@ impl Child {
 }
 
 impl pb::Write for Child {
-    fn write_pb(&self, w: &mut Writer) {
-        // The cursor is copied to a local for the whole body so that it stays in registers.
-        w.scope(|w| {
-            pb::put_scalars(w, (
-                pb::F::<codec::Int32, 8>(self.child_id),
-            ));
-            pb::put_str::<18>(w, &self.child_name);
-        })
+    // Inlined into `pb::encode` (top level, cursor in a local) and into `write_pb` (nested messages).
+    #[inline(always)]
+    fn write_fields(&self, w: &mut Writer) {
+        pb::put_scalars(w, || (
+            pb::F::<codec::Int32, 8>(self.child_id),
+        ));
+        pb::put_str::<18>(w, &self.child_name);
     }
 }
 

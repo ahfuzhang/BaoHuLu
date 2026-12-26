@@ -335,9 +335,13 @@ def render(results: dict[str, Any], verify: dict[str, Any], env: dict[str, Any],
         "rustc 单态化后内联，得到与手写展开相同的机器码；tag 的 varint 字节在编译期算出。")
     add("2. **读写游标始终在寄存器里**：没有任何非内联函数接收读写器的引用（慢路径按值传入并返回游标，读取器只有两个指针，"
         "编码器用 `Writer::scope` 分离出局部副本）。最初的实现把游标留在内存中，每个字段一次 store→load 依赖，"
-        "ValueTypes protobuf 解码 38 ns、编码 27 ns；改成寄存器后分别约 11 ns 和 10 ns。")
+        "ValueTypes protobuf 解码 38 ns、编码 27 ns；改成寄存器后分别约 11 ns 和 10 ns。"
+        "顶层 `to_protobuf` 与 Go 的 `ToProtobuf` 同形：每个 message 一个非内联函数（`pb::encode` 内联生成的 `write_fields`），"
+        "游标是局部变量而不是经内存传入的 `&mut Writer`；并且先 `reserve` 再单独读取 buffer 基址，"
+        "避免基址与 `buf.clear()` 刚写入的长度合成一条 `ldp`、store-to-load forwarding 失败（ValueTypes protobuf 编码 7.4 ns → 约 4 ns）。")
     add("3. **Protobuf 单遍编码**：嵌套 message 与 map entry 的长度前缀先占 1 字节、写完回填（≥128 字节时后移一次），"
-        "标量 map entry 不超过 127 字节，永远不需要计算 size；连续标量字段合成一组，按编译期求出的最大长度只检查一次容量。"
+        "标量 map entry 不超过 127 字节，永远不需要计算 size；连续标量字段合成一组，按编译期求出的最大长度只检查一次容量，"
+        "小于 128 的 varint、fixed32/float 与 tag 合成一次 store。"
         f"quick-protobuf 要先 `get_size()` 再写入、写嵌套消息时还要再算一次 size（AllTypes 编码 {ns('quick_protobuf', 'AllTypes_ProtobufEncode')} ns/op，"
         f"BaoHuLu (Rust) {ns('baohulu_rust', 'AllTypes_ProtobufEncode')} ns/op）。")
     add("4. **零拷贝 + 对象复用**：只读类型的字符串/bytes 借用输入；`reset()` 保留 map/Vec 容量，嵌套 message 进入对象池，"

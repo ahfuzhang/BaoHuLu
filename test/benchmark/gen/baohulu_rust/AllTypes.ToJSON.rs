@@ -17,44 +17,117 @@ impl json::Write for AllTypes {
     fn write_json(&self, w: &mut Writer) {
         // The cursor is copied to a local for the whole body so that it stays in registers.
         w.scope(|w| {
-        let start = json::begin_object(w);
-        json::field::<codec::Double>(w, b",\"DoubleValue\":", &self.double_value);
-        json::field::<codec::Float>(w, b",\"FloatValue\":", &self.float_value);
-        json::field::<codec::Int32>(w, b",\"Int32Value\":", &self.int32_value);
-        json::field::<codec::Int64>(w, b",\"Int64Value\":", &self.int64_value);
-        json::field::<codec::UInt32>(w, b",\"Uint32Value\":", &self.uint32_value);
-        json::field::<codec::UInt64>(w, b",\"Uint64Value\":", &self.uint64_value);
-        json::field::<codec::SInt32>(w, b",\"Sint32Value\":", &self.sint32_value);
-        json::field::<codec::SInt64>(w, b",\"Sint64Value\":", &self.sint64_value);
-        json::field::<codec::Fixed32>(w, b",\"Fixed32Value\":", &self.fixed32_value);
-        json::field::<codec::Fixed64>(w, b",\"Fixed64Value\":", &self.fixed64_value);
-        json::field::<codec::SFixed32>(w, b",\"Sfixed32Value\":", &self.sfixed32_value);
-        json::field::<codec::SFixed64>(w, b",\"Sfixed64Value\":", &self.sfixed64_value);
-        json::field::<codec::Bool>(w, b",\"BoolValue\":", &self.bool_value);
-        json::field::<codec::Str>(w, b",\"StringValue\":", &self.string_value);
-        json::field::<codec::Bytes>(w, b",\"BytesValue\":", &self.bytes_value);
-        json::field::<codec::Enum<Status>>(w, b",\"Status\":", &self.status);
-        json::msg(w, b",\"Child\":", &self.child);
-        json::list::<codec::Int32>(w, b",\"Numbers\":", &self.numbers);
-        json::list::<codec::Str>(w, b",\"Tags\":", &self.tags);
-        json::map::<codec::Str, codec::Int32, _>(w, b",\"Scores\":", &self.scores);
-        json::map::<codec::Int32, codec::Int32, _>(w, b",\"m1\":", &self.m1);
-        json::map::<codec::Int64, codec::Int32, _>(w, b",\"m2\":", &self.m2);
-        json::map::<codec::UInt32, codec::Int32, _>(w, b",\"m3\":", &self.m3);
-        json::map::<codec::UInt64, codec::Int32, _>(w, b",\"m4\":", &self.m4);
-        json::map::<codec::SInt32, codec::Int32, _>(w, b",\"m5\":", &self.m5);
-        json::map::<codec::SInt64, codec::Int32, _>(w, b",\"m6\":", &self.m6);
-        json::map::<codec::Fixed32, codec::Int32, _>(w, b",\"m7\":", &self.m7);
-        json::map::<codec::Fixed64, codec::Int32, _>(w, b",\"m8\":", &self.m8);
-        json::map::<codec::SFixed32, codec::Int32, _>(w, b",\"m9\":", &self.m9);
-        json::map::<codec::SFixed64, codec::Int32, _>(w, b",\"m10\":", &self.m10);
-        json::map::<codec::Str, codec::Msg<ValueTypes>, _>(w, b",\"values\":", &self.values);
-        json::msg_opt(w, b",\"next\":", &self.next);
-        json::map::<codec::UInt64, codec::Msg<AllTypes>, _>(w, b",\"children\":", &self.children);
-        json::map::<codec::Str, codec::Bytes, _>(w, b",\"m13\":", &self.m13);
-        json::map::<codec::Str, codec::Enum<Status>, _>(w, b",\"m14\":", &self.m14);
-        json::field::<codec::Int32>(w, b",\"big_tag\":", &self.big_tag);
-        json::end_object(w, start);
+            // Every field is checked first; zero numbers, false, empty strings / bytes / lists / maps
+            // and absent (None) messages are not written.
+            let start = json::begin_object(w);
+            if self.double_value != 0.0 {
+                json::field::<codec::Double>(w, b",\"DoubleValue\":", &self.double_value);
+            }
+            if self.float_value != 0.0 {
+                json::field::<codec::Float>(w, b",\"FloatValue\":", &self.float_value);
+            }
+            if self.int32_value != 0 {
+                json::field::<codec::Int32>(w, b",\"Int32Value\":", &self.int32_value);
+            }
+            if self.int64_value != 0 {
+                json::field::<codec::Int64>(w, b",\"Int64Value\":", &self.int64_value);
+            }
+            if self.uint32_value != 0 {
+                json::field::<codec::UInt32>(w, b",\"Uint32Value\":", &self.uint32_value);
+            }
+            if self.uint64_value != 0 {
+                json::field::<codec::UInt64>(w, b",\"Uint64Value\":", &self.uint64_value);
+            }
+            if self.sint32_value != 0 {
+                json::field::<codec::SInt32>(w, b",\"Sint32Value\":", &self.sint32_value);
+            }
+            if self.sint64_value != 0 {
+                json::field::<codec::SInt64>(w, b",\"Sint64Value\":", &self.sint64_value);
+            }
+            if self.fixed32_value != 0 {
+                json::field::<codec::Fixed32>(w, b",\"Fixed32Value\":", &self.fixed32_value);
+            }
+            if self.fixed64_value != 0 {
+                json::field::<codec::Fixed64>(w, b",\"Fixed64Value\":", &self.fixed64_value);
+            }
+            if self.sfixed32_value != 0 {
+                json::field::<codec::SFixed32>(w, b",\"Sfixed32Value\":", &self.sfixed32_value);
+            }
+            if self.sfixed64_value != 0 {
+                json::field::<codec::SFixed64>(w, b",\"Sfixed64Value\":", &self.sfixed64_value);
+            }
+            if self.bool_value {
+                json::field::<codec::Bool>(w, b",\"BoolValue\":", &self.bool_value);
+            }
+            if !self.string_value.is_empty() {
+                json::field::<codec::Str>(w, b",\"StringValue\":", &self.string_value);
+            }
+            if !self.bytes_value.is_empty() {
+                json::field::<codec::Bytes>(w, b",\"BytesValue\":", &self.bytes_value);
+            }
+            if self.status.0 != 0 {
+                json::field::<codec::Enum<Status>>(w, b",\"Status\":", &self.status);
+            }
+            // Message stored inline: always written (like Go).
+            json::msg(w, b",\"Child\":", &self.child);
+            if !self.numbers.is_empty() {
+                json::list::<codec::Int32>(w, b",\"Numbers\":", &self.numbers);
+            }
+            if !self.tags.is_empty() {
+                json::list::<codec::Str>(w, b",\"Tags\":", &self.tags);
+            }
+            if !self.scores.is_empty() {
+                json::map::<codec::Str, codec::Int32, _>(w, b",\"Scores\":", &self.scores);
+            }
+            if !self.m1.is_empty() {
+                json::map::<codec::Int32, codec::Int32, _>(w, b",\"m1\":", &self.m1);
+            }
+            if !self.m2.is_empty() {
+                json::map::<codec::Int64, codec::Int32, _>(w, b",\"m2\":", &self.m2);
+            }
+            if !self.m3.is_empty() {
+                json::map::<codec::UInt32, codec::Int32, _>(w, b",\"m3\":", &self.m3);
+            }
+            if !self.m4.is_empty() {
+                json::map::<codec::UInt64, codec::Int32, _>(w, b",\"m4\":", &self.m4);
+            }
+            if !self.m5.is_empty() {
+                json::map::<codec::SInt32, codec::Int32, _>(w, b",\"m5\":", &self.m5);
+            }
+            if !self.m6.is_empty() {
+                json::map::<codec::SInt64, codec::Int32, _>(w, b",\"m6\":", &self.m6);
+            }
+            if !self.m7.is_empty() {
+                json::map::<codec::Fixed32, codec::Int32, _>(w, b",\"m7\":", &self.m7);
+            }
+            if !self.m8.is_empty() {
+                json::map::<codec::Fixed64, codec::Int32, _>(w, b",\"m8\":", &self.m8);
+            }
+            if !self.m9.is_empty() {
+                json::map::<codec::SFixed32, codec::Int32, _>(w, b",\"m9\":", &self.m9);
+            }
+            if !self.m10.is_empty() {
+                json::map::<codec::SFixed64, codec::Int32, _>(w, b",\"m10\":", &self.m10);
+            }
+            if !self.values.is_empty() {
+                json::map::<codec::Str, codec::Msg<ValueTypes>, _>(w, b",\"values\":", &self.values);
+            }
+            if let Some(v) = self.next.as_deref() {
+                json::msg(w, b",\"next\":", v);
+            }
+            if !self.children.is_empty() {
+                json::map::<codec::UInt64, codec::Msg<AllTypes>, _>(w, b",\"children\":", &self.children);
+            }
+            if !self.m13.is_empty() {
+                json::map::<codec::Str, codec::Bytes, _>(w, b",\"m13\":", &self.m13);
+            }
+            if !self.m14.is_empty() {
+                json::map::<codec::Str, codec::Enum<Status>, _>(w, b",\"m14\":", &self.m14);
+            }
+            if self.big_tag != 0 {
+                json::field::<codec::Int32>(w, b",\"big_tag\":", &self.big_tag);
+            }
+            json::end_object(w, start);
         })
     }
 }

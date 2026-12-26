@@ -17,10 +17,16 @@ impl json::Write for Child {
     fn write_json(&self, w: &mut Writer) {
         // The cursor is copied to a local for the whole body so that it stays in registers.
         w.scope(|w| {
-        let start = json::begin_object(w);
-        json::field::<codec::Int32>(w, b",\"childid\":", &self.child_id);
-        json::field::<codec::Str>(w, b",\"ChildName\":", &self.child_name);
-        json::end_object(w, start);
+            // Every field is checked first; zero numbers, false, empty strings / bytes / lists / maps
+            // and absent (None) messages are not written.
+            let start = json::begin_object(w);
+            if self.child_id != 0 {
+                json::field::<codec::Int32>(w, b",\"childid\":", &self.child_id);
+            }
+            if !self.child_name.is_empty() {
+                json::field::<codec::Str>(w, b",\"ChildName\":", &self.child_name);
+            }
+            json::end_object(w, start);
         })
     }
 }

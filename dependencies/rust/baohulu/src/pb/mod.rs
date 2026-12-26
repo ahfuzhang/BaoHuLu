@@ -23,8 +23,16 @@ use crate::{Reset, MAX_DEPTH};
 
 /// Writer types implement this (generated `ToProtobuf`).
 pub trait Write {
-    /// Appends the fields of the message (no tag or length prefix).
-    fn write_pb(&self, w: &mut Writer);
+    /// Appends the fields of the message (no tag or length prefix). Generated code marks it
+    /// `#[inline(always)]`: it is the body that [`encode`] (top level) and [`Write::write_pb`]
+    /// (nested messages) inline.
+    fn write_fields(&self, w: &mut Writer);
+
+    /// Appends the fields of a nested message. The body runs on a local copy of the cursor
+    /// ([`Writer::scope`]), so the cursor stays in registers even though it arrives by reference.
+    fn write_pb(&self, w: &mut Writer) {
+        w.scope(|w| self.write_fields(w))
+    }
 }
 
 /// Read-only types implement this (generated `FromProtobuf`).
@@ -33,11 +41,21 @@ pub trait Read<'a> {
     fn merge_pb(&mut self, r: Reader<'a>, depth: u32) -> Result<()>;
 }
 
+/// Room reserved before a top-level encode writes anything. It covers the maximum size of the
+/// leading scalar run of most messages (e.g. 120 bytes for 14 scalar fields), so that run's own
+/// capacity check is folded into this one.
+const ENCODE_RESERVE: usize = 128;
+
 /// Appends the protobuf encoding of `m` to `buf`.
-#[inline]
+///
+/// This is one out-of-line function per message type with the message body inlined into it (like
+/// Go's generated `ToProtobuf`): the cursor is a local and stays in registers for the whole message.
+/// Calling an out-of-line `write_pb` with `&mut Writer` instead would pass the 4-word cursor
+/// through memory on every call (about 2 ns for a 14-field scalar message on Apple M5).
+#[inline(never)]
 pub fn encode<M: Write + ?Sized>(m: &M, buf: &mut Vec<u8>) {
-    let mut w = Writer::new(buf);
-    m.write_pb(&mut w);
+    let mut w = Writer::with_reserve(buf, ENCODE_RESERVE);
+    m.write_fields(&mut w);
     w.finish();
 }
 
@@ -82,7 +100,17 @@ const fn tag_bytes(tag: u32) -> (u64, usize) {
 #[inline(always)]
 pub unsafe fn put_tag_unchecked<const TAG: u32>(w: &mut Writer) {
     let (bytes, len) = const { tag_bytes(TAG) };
-    // SAFETY: caller reserved 8 bytes. `len` is a constant, so only one branch remains.
+    // SAFETY: forwarded.
+    unsafe { put_tag_bytes_unchecked(w, bytes, len) }
+}
+
+/// Writes a tag given as its varint bytes (`len` of them, packed little-endian) with one store.
+///
+/// # Safety
+/// 8 bytes must be reserved.
+#[inline(always)]
+pub unsafe fn put_tag_bytes_unchecked(w: &mut Writer, bytes: u64, len: usize) {
+    // SAFETY: caller reserved 8 bytes. `len` is a constant at every call site, so only one branch remains.
     unsafe {
         if len == 1 {
             w.put_u8_unchecked(bytes as u8);
@@ -90,6 +118,42 @@ pub unsafe fn put_tag_unchecked<const TAG: u32>(w: &mut Writer) {
             w.put_u16_le_unchecked(bytes as u16);
         } else {
             w.put_u64_le_unchecked(bytes, len);
+        }
+    }
+}
+
+/// Writes a tag (`tag`: its `tag_len` varint bytes) followed by the varint `v`. A value below 128
+/// is written together with the tag in one store.
+///
+/// # Safety
+/// 8 bytes plus the size of the varint must be reserved.
+#[inline(always)]
+pub unsafe fn put_tag_varint_unchecked(w: &mut Writer, tag: u64, tag_len: usize, v: u64) {
+    // SAFETY: caller reserved 8 + the varint's size; the combined store writes 8 bytes.
+    unsafe {
+        if tag_len < 8 && v < 0x80 {
+            w.put_u64_le_unchecked(tag | (v << (8 * tag_len)), tag_len + 1);
+        } else {
+            put_tag_bytes_unchecked(w, tag, tag_len);
+            put_varint_unchecked(w, v);
+        }
+    }
+}
+
+/// Writes a tag (`tag`: its `tag_len` varint bytes) followed by the 4 little-endian bytes of `v`,
+/// in one store when the tag has at most 4 bytes.
+///
+/// # Safety
+/// 8 + 4 bytes must be reserved.
+#[inline(always)]
+pub unsafe fn put_tag_fixed32_unchecked(w: &mut Writer, tag: u64, tag_len: usize, v: u32) {
+    // SAFETY: caller reserved 8 + 4 bytes; the combined store writes 8 and keeps tag_len + 4 <= 8.
+    unsafe {
+        if tag_len <= 4 {
+            w.put_u64_le_unchecked(tag | ((v as u64) << (8 * tag_len)), tag_len + 4);
+        } else {
+            put_tag_bytes_unchecked(w, tag, tag_len);
+            w.put_u32_le_unchecked(v);
         }
     }
 }
@@ -186,11 +250,9 @@ pub fn put_nested<M: Write + ?Sized>(w: &mut Writer, m: &M) {
 pub fn put<S: Scalar, const TAG: u32>(w: &mut Writer, v: S::V) {
     if v != S::V::default() {
         w.reserve(const { 8 + S::MAX_LEN });
+        let (tag, len) = const { tag_bytes(TAG) };
         // SAFETY: tag (8) + value (MAX_LEN) reserved.
-        unsafe {
-            put_tag_unchecked::<TAG>(w);
-            S::put(w, v);
-        }
+        unsafe { S::put_tagged(w, tag, len, v) }
     }
 }
 
@@ -272,12 +334,10 @@ impl<S: Scalar, const TAG: u32> ScalarRun for F<S, TAG> {
     #[inline(always)]
     unsafe fn put_unchecked(&self, w: &mut Writer) {
         if self.0 != S::V::default() {
+            let (tag, len) = const { tag_bytes(TAG) };
             // SAFETY: the caller reserved MAX_LEN + 8 bytes for the whole run, so at least
-            // 8 + this field's maximum remain: the 8-byte tag store and the value fit.
-            unsafe {
-                put_tag_unchecked::<TAG>(w);
-                S::put(w, self.0);
-            }
+            // 8 + this field's maximum remain: the 8-byte stores and the value fit.
+            unsafe { S::put_tagged(w, tag, len, self.0) }
         }
     }
 }
@@ -314,11 +374,15 @@ impl_scalar_run!(A 0, B 1, C 2, D 3, E 4, G 5, H 6, I 7, J 8, K 9, L 10, M 11, N
 /// Writes a run of consecutive scalar fields with a single capacity check: the maximum size of the
 /// whole run is a compile-time constant (the same idea as the Go runtime's "reserve the upper bound
 /// once, then write without checks" for messages of fixed-size scalars).
+///
+/// The run is built by `run` after the check, so the fields are read from the message only where
+/// they are written: built before it, all of them would be live across the (cold) call that grows
+/// the buffer and would occupy callee-saved registers that every call then saves and restores.
 #[inline(always)]
-pub fn put_scalars<R: ScalarRun>(w: &mut Writer, run: R) {
+pub fn put_scalars<R: ScalarRun>(w: &mut Writer, run: impl FnOnce() -> R) {
     w.reserve(const { R::MAX_LEN + 8 });
     // SAFETY: MAX_LEN + 8 bytes reserved.
-    unsafe { run.put_unchecked(w) }
+    unsafe { run().put_unchecked(w) }
 }
 
 // ---------------------------------------------------------------------------
@@ -611,13 +675,72 @@ mod tests {
     use super::*;
     use crate::codec::{Int32, SInt64, Str};
 
+    /// Reference encoding: tag and value written byte by byte.
+    fn ref_varint(out: &mut Vec<u8>, mut v: u64) {
+        while v >= 0x80 {
+            out.push(v as u8 | 0x80);
+            v >>= 7;
+        }
+        out.push(v as u8);
+    }
+
+    #[test]
+    fn tagged_stores_match_reference() {
+        use crate::codec::{Bool, Enum, Fixed32, Float, SFixed32, UInt32, UInt64};
+        #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+        struct E(i32);
+        crate::proto_enum!(E);
+        const T1: u32 = 1 << 3; // 1-byte tag
+        const T2: u32 = 16 << 3; // 2-byte tag
+        const T5: u32 = 536870911 << 3; // 5-byte tag
+        const T5I32: u32 = 536870911 << 3 | 5;
+        for v in [1u64, 0x7f, 0x80, 0x3fff, 0x4000, u32::MAX as u64, u64::MAX] {
+            let mut got = Vec::new();
+            let mut w = Writer::new(&mut got);
+            put_scalars(&mut w, || (F::<UInt64, T1>(v), F::<UInt64, T2>(v), F::<UInt64, T5>(v)));
+            w.finish();
+            let mut want = Vec::new();
+            for tag in [T1, T2, T5] {
+                ref_varint(&mut want, tag as u64);
+                ref_varint(&mut want, v);
+            }
+            assert_eq!(got, want, "varint {v:#x}");
+        }
+        for v in [1u32, 0x7f, 0x80, 0xdead_beef, u32::MAX] {
+            let mut got = Vec::new();
+            let mut w = Writer::new(&mut got);
+            put_scalars(&mut w, || {
+                (F::<UInt32, T1>(v), F::<Fixed32, { 2 << 3 | 5 }>(v), F::<Fixed32, T5I32>(v), F::<SFixed32, { 3 << 3 | 5 }>(v as i32))
+            });
+            w.finish();
+            let mut want = Vec::new();
+            ref_varint(&mut want, T1 as u64);
+            ref_varint(&mut want, v as u64);
+            for tag in [2 << 3 | 5, T5I32, 3 << 3 | 5] {
+                ref_varint(&mut want, tag as u64);
+                want.extend_from_slice(&v.to_le_bytes());
+            }
+            assert_eq!(got, want, "fixed32 {v:#x}");
+        }
+        let mut got = Vec::new();
+        let mut w = Writer::new(&mut got);
+        put_scalars(&mut w, || (F::<Float, { 2 << 3 | 5 }>(1.5), F::<Bool, 104>(true), F::<Enum<E>, 128>(E(1)), F::<Enum<E>, T2>(E(-1))));
+        w.finish();
+        let mut want = vec![2 << 3 | 5];
+        want.extend_from_slice(&1.5f32.to_le_bytes());
+        want.extend_from_slice(&[104, 1, 0x80, 0x01, 1]);
+        ref_varint(&mut want, T2 as u64);
+        ref_varint(&mut want, -1i64 as u64);
+        assert_eq!(got, want);
+    }
+
     #[test]
     fn scalar_run_matches_single_fields() {
         let mut a = Vec::new();
         let mut w = Writer::new(&mut a);
         put_scalars(
             &mut w,
-            (F::<Int32, { 3 << 3 }>(-1), F::<SInt64, { 8 << 3 }>(-2), F::<Int32, { 4 << 3 }>(0), F::<Int32, { 536870911 << 3 }>(7)),
+            || (F::<Int32, { 3 << 3 }>(-1), F::<SInt64, { 8 << 3 }>(-2), F::<Int32, { 4 << 3 }>(0), F::<Int32, { 536870911 << 3 }>(7)),
         );
         w.finish();
         let mut b = Vec::new();
@@ -667,7 +790,7 @@ mod tests {
     fn long_nested_length_is_backpatched() {
         struct Big(Vec<u8>);
         impl Write for Big {
-            fn write_pb(&self, w: &mut Writer) {
+            fn write_fields(&self, w: &mut Writer) {
                 put_bytes::<{ 1 << 3 | 2 }>(w, &self.0);
             }
         }

@@ -14,52 +14,51 @@ impl AllTypes {
 }
 
 impl pb::Write for AllTypes {
-    fn write_pb(&self, w: &mut Writer) {
-        // The cursor is copied to a local for the whole body so that it stays in registers.
-        w.scope(|w| {
-            pb::put_scalars(w, (
-                pb::F::<codec::Double, 9>(self.double_value),
-                pb::F::<codec::Float, 21>(self.float_value),
-                pb::F::<codec::Int32, 24>(self.int32_value),
-                pb::F::<codec::Int64, 32>(self.int64_value),
-                pb::F::<codec::UInt32, 40>(self.uint32_value),
-                pb::F::<codec::UInt64, 48>(self.uint64_value),
-                pb::F::<codec::SInt32, 56>(self.sint32_value),
-                pb::F::<codec::SInt64, 64>(self.sint64_value),
-                pb::F::<codec::Fixed32, 77>(self.fixed32_value),
-                pb::F::<codec::Fixed64, 81>(self.fixed64_value),
-                pb::F::<codec::SFixed32, 93>(self.sfixed32_value),
-                pb::F::<codec::SFixed64, 97>(self.sfixed64_value),
-                pb::F::<codec::Bool, 104>(self.bool_value),
-            ));
-            pb::put_str::<114>(w, &self.string_value);
-            pb::put_bytes::<122>(w, &self.bytes_value);
-            pb::put_scalars(w, (
-                pb::F::<codec::Enum<Status>, 128>(self.status),
-            ));
-            pb::put_msg::<_, 138>(w, &self.child);
-            pb::put_packed::<codec::Int32, 146>(w, &self.numbers);
-            pb::put_repeated_bytes::<_, 154>(w, &self.tags);
-            pb::put_map::<codec::Str, codec::Int32, _, 162>(w, &self.scores);
-            pb::put_map::<codec::Int32, codec::Int32, _, 8002>(w, &self.m1);
-            pb::put_map::<codec::Int64, codec::Int32, _, 8010>(w, &self.m2);
-            pb::put_map::<codec::UInt32, codec::Int32, _, 8018>(w, &self.m3);
-            pb::put_map::<codec::UInt64, codec::Int32, _, 8026>(w, &self.m4);
-            pb::put_map::<codec::SInt32, codec::Int32, _, 8034>(w, &self.m5);
-            pb::put_map::<codec::SInt64, codec::Int32, _, 8042>(w, &self.m6);
-            pb::put_map::<codec::Fixed32, codec::Int32, _, 8050>(w, &self.m7);
-            pb::put_map::<codec::Fixed64, codec::Int32, _, 8058>(w, &self.m8);
-            pb::put_map::<codec::SFixed32, codec::Int32, _, 8066>(w, &self.m9);
-            pb::put_map::<codec::SFixed64, codec::Int32, _, 8074>(w, &self.m10);
-            pb::put_map::<codec::Str, codec::Msg<ValueTypes>, _, 8082>(w, &self.values);
-            pb::put_msg_opt::<_, 8090>(w, &self.next);
-            pb::put_map::<codec::UInt64, codec::Msg<AllTypes>, _, 8098>(w, &self.children);
-            pb::put_map::<codec::Str, codec::Bytes, _, 8818>(w, &self.m13);
-            pb::put_map::<codec::Str, codec::Enum<Status>, _, 8826>(w, &self.m14);
-            pb::put_scalars(w, (
-                pb::F::<codec::Int32, 4294967288>(self.big_tag),
-            ));
-        })
+    // Inlined into `pb::encode` (top level, cursor in a local) and into `write_pb` (nested messages).
+    #[inline(always)]
+    fn write_fields(&self, w: &mut Writer) {
+        pb::put_scalars(w, || (
+            pb::F::<codec::Double, 9>(self.double_value),
+            pb::F::<codec::Float, 21>(self.float_value),
+            pb::F::<codec::Int32, 24>(self.int32_value),
+            pb::F::<codec::Int64, 32>(self.int64_value),
+            pb::F::<codec::UInt32, 40>(self.uint32_value),
+            pb::F::<codec::UInt64, 48>(self.uint64_value),
+            pb::F::<codec::SInt32, 56>(self.sint32_value),
+            pb::F::<codec::SInt64, 64>(self.sint64_value),
+            pb::F::<codec::Fixed32, 77>(self.fixed32_value),
+            pb::F::<codec::Fixed64, 81>(self.fixed64_value),
+            pb::F::<codec::SFixed32, 93>(self.sfixed32_value),
+            pb::F::<codec::SFixed64, 97>(self.sfixed64_value),
+            pb::F::<codec::Bool, 104>(self.bool_value),
+        ));
+        pb::put_str::<114>(w, &self.string_value);
+        pb::put_bytes::<122>(w, &self.bytes_value);
+        pb::put_scalars(w, || (
+            pb::F::<codec::Enum<Status>, 128>(self.status),
+        ));
+        pb::put_msg::<_, 138>(w, &self.child);
+        pb::put_packed::<codec::Int32, 146>(w, &self.numbers);
+        pb::put_repeated_bytes::<_, 154>(w, &self.tags);
+        pb::put_map::<codec::Str, codec::Int32, _, 162>(w, &self.scores);
+        pb::put_map::<codec::Int32, codec::Int32, _, 8002>(w, &self.m1);
+        pb::put_map::<codec::Int64, codec::Int32, _, 8010>(w, &self.m2);
+        pb::put_map::<codec::UInt32, codec::Int32, _, 8018>(w, &self.m3);
+        pb::put_map::<codec::UInt64, codec::Int32, _, 8026>(w, &self.m4);
+        pb::put_map::<codec::SInt32, codec::Int32, _, 8034>(w, &self.m5);
+        pb::put_map::<codec::SInt64, codec::Int32, _, 8042>(w, &self.m6);
+        pb::put_map::<codec::Fixed32, codec::Int32, _, 8050>(w, &self.m7);
+        pb::put_map::<codec::Fixed64, codec::Int32, _, 8058>(w, &self.m8);
+        pb::put_map::<codec::SFixed32, codec::Int32, _, 8066>(w, &self.m9);
+        pb::put_map::<codec::SFixed64, codec::Int32, _, 8074>(w, &self.m10);
+        pb::put_map::<codec::Str, codec::Msg<ValueTypes>, _, 8082>(w, &self.values);
+        pb::put_msg_opt::<_, 8090>(w, &self.next);
+        pb::put_map::<codec::UInt64, codec::Msg<AllTypes>, _, 8098>(w, &self.children);
+        pb::put_map::<codec::Str, codec::Bytes, _, 8818>(w, &self.m13);
+        pb::put_map::<codec::Str, codec::Enum<Status>, _, 8826>(w, &self.m14);
+        pb::put_scalars(w, || (
+            pb::F::<codec::Int32, 4294967288>(self.big_tag),
+        ));
     }
 }
 

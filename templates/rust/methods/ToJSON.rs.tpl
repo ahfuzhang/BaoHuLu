@@ -13,29 +13,47 @@ impl json::Write for {{$m.Name}} {
         // The cursor is copied to a local for the whole body so that it stays in registers.
         w.scope(|w| {
 {{- if $m.AsMap}}{{with index $m.Fields 0}}
-        // @AsMap: the message is written as its map.
-        json::map_body::<{{.Key.Codec}}, {{.Codec}}, _>(w, &self.{{.Name}});
+            // @AsMap: the message is written as its map.
+            json::map_body::<{{.Key.Codec}}, {{.Codec}}, _>(w, &self.{{.Name}});
 {{- end}}
 {{- else if $m.AsArray}}{{with index $m.Fields 0}}
-        // @AsArray: the message is written as its list.
-        json::list_body::<{{.Codec}}>(w, &self.{{.Name}});
+            // @AsArray: the message is written as its list.
+            json::list_body::<{{.Codec}}>(w, &self.{{.Name}});
 {{- end}}
 {{- else}}
-        let start = json::begin_object(w);
+            // Every field is checked first; zero numbers, false, empty strings / bytes / lists / maps
+            // and absent (None) messages are not written.
+            let start = json::begin_object(w);
 {{- range $m.Fields}}
-{{- if eq .Label "map"}}
-        json::map::<{{.Key.Codec}}, {{.Codec}}, _>(w, b"{{.JsonKey}}", &self.{{.Name}});
-{{- else if eq .Label "repeated"}}
-        json::list::<{{.Codec}}>(w, b"{{.JsonKey}}", &self.{{.Name}});
-{{- else if .Boxed}}
-        json::msg_opt(w, b"{{.JsonKey}}", &self.{{.Name}});
-{{- else if eq .Kind "message"}}
-        json::msg(w, b"{{.JsonKey}}", &self.{{.Name}});
+{{- $v := printf "self.%s" .Name}}
+{{- if .Boxed}}
+            if let Some(v) = {{$v}}.as_deref() {
+                json::msg(w, b"{{.JsonKey}}", v);
+            }
+{{- else if and (eq .Label "single") (eq .Kind "message")}}
+            // Message stored inline: always written (like Go).
+            json::msg(w, b"{{.JsonKey}}", &{{$v}});
 {{- else}}
-        json::field::<{{.Codec}}>(w, b"{{.JsonKey}}", &self.{{.Name}});
+{{- $set := printf "!%s.is_empty()" $v}}
+{{- if and (eq .Label "single") (eq .Kind "enum")}}{{$set = printf "%s.0 != 0" $v}}
+{{- else if and (eq .Label "single") (eq .Kind "scalar")}}
+{{- if eq .Value.Type "bool"}}{{$set = $v}}
+{{- else if eq .Value.Type "f64" "f32"}}{{$set = printf "%s != 0.0" $v}}
+{{- else}}{{$set = printf "%s != 0" $v}}
 {{- end}}
 {{- end}}
-        json::end_object(w, start);
+            if {{$set}} {
+{{- if eq .Label "map"}}
+                json::map::<{{.Key.Codec}}, {{.Codec}}, _>(w, b"{{.JsonKey}}", &{{$v}});
+{{- else if eq .Label "repeated"}}
+                json::list::<{{.Codec}}>(w, b"{{.JsonKey}}", &{{$v}});
+{{- else}}
+                json::field::<{{.Codec}}>(w, b"{{.JsonKey}}", &{{$v}});
+{{- end}}
+            }
+{{- end}}
+{{- end}}
+            json::end_object(w, start);
 {{- end}}
         })
     }

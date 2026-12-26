@@ -26,7 +26,12 @@ straight-line code.
 * **Protobuf encoding in one pass.** Length prefixes of nested messages and map entries are
   back-patched instead of computed in advance; entries of scalar maps never exceed 127 bytes, so
   their prefix is always one byte and no size is ever computed. Tags are const generics, written
-  with a single store.
+  with a single store; a varint below 128 or a 4-byte value goes out in the same store as its tag.
+* **Top-level encode as one function.** `pb::encode` is out of line once per message type and
+  inlines the generated body (`pb::Write::write_fields`), so the writer is a local, not a
+  `&mut Writer` passed through memory. It reserves before reading the buffer's base pointer, so the
+  pointer is not loaded together with a length the caller has just written (`buf.clear()`), which
+  would defeat store-to-load forwarding.
 * **Untrusted input.** Malformed input returns an error, never panics; messages nest at most 100
   levels; allocation sizes are bounded by the input size.
 * **Maps** are `std::collections::HashMap` with foldhash (per-process random seed).

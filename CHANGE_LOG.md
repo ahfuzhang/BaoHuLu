@@ -7,6 +7,12 @@
     - 只读类型的 string/bytes 借用输入（`Cow`，protobuf 零拷贝）；`reset()` 保留 map/Vec 容量，嵌套 message 进入内部对象池复用（借用检查保证无法在 `reset()` 后持有旧引用，因此不改变可观察语义）。
     - 读写游标不以引用形式传给任何非内联函数（慢路径按值传入/返回，读取器只有两个指针，编码器用 `Writer::scope` 分离出局部副本），整段编解码函数中游标都在寄存器里。
     - protobuf 编码单遍写入：嵌套 message / map entry 的长度前缀先占 1 字节、写完回填；连续标量字段合成一组，编译期求出最大长度、只做一次容量检查。
+    - perf: ValueTypes protobuf 编码 7.4 ns → 约 3.6～4.0 ns（同机 Go 版 4.9 ns，此前 rust 版慢于 Go 版）。原因与修改：
+      - 生成代码的消息体改为 `pb::Write::write_fields`（`#[inline(always)]`），`pb::encode` 改为每个 message 类型一个非内联函数并内联消息体，游标是局部变量；此前它以 `&mut Writer` 调用非内联的 `write_pb`，4 个字的游标每次经栈内存传递（约 2 ns）。嵌套 message 仍走 `write_pb`（默认实现 = `Writer::scope` + `write_fields`）。
+      - 新增 `Writer::with_reserve`，`pb::encode` 先 `reserve` 再读取 buffer 基址：`Writer::new` 会让编译器把基址和长度合成一条 `ldp`，紧跟在调用方 `buf.clear()` 之后时读到刚写入的长度，store-to-load forwarding 失败（约 1.3 ns）。
+      - `pb::put_scalars` 改为接收闭包，字段在容量检查之后才读取，热路径不再占用并保存/恢复 callee-saved 寄存器。
+      - `Scalar::put_tagged`：小于 128 的 varint、fixed32/sfixed32/float 与 tag 合成一次 store（约 1 ns）。
+      - AllTypes protobuf 编码与解码不变。
     - JSON 格式与 Go 运行库一致（64 位整数超过 2^53 加引号、浮点数不用指数形式、base64、`\b` `\f` 转义；字段按 proto 声明顺序输出），benchmark 的 AllTypes 输出与 Go 生成的 canonical 数据等长；解码接受数字字符串、`null` 视为缺失、跳过未知成员。
     - `@gen_test_code=on` 生成往返测试，`@gen_benchmark_code=on` 生成每个 message 的基准程序，`@gen_project_file=on` 生成 `Cargo.toml`。
     - 不支持：`@yaml`、`@UrlValues`、`@decimal`、import 的外部类型、RPC。

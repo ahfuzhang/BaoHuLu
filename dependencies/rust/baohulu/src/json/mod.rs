@@ -1,7 +1,8 @@
 //! JSON format, compatible with the Go and C# runtimes.
 //!
 //! * Field names are the proto names (or `@jsonName`); zero values are omitted, except message
-//!   fields stored inline, which are always written (like Go).
+//!   fields stored inline, which are always written (like Go). The generated code checks every
+//!   field before writing it; the member writers here ([`field`], [`list`], ...) write unconditionally.
 //! * Enums are numbers; 64-bit integers are numbers, quoted when beyond ±(2^53 − 1).
 //! * Floats: integral values as integers, others as the shortest round-trip decimal, never in
 //!   exponent form (Go `strconv.AppendFloat(v, 'f', -1, 64)`).
@@ -182,65 +183,37 @@ pub fn end_object(w: &mut Writer, start: usize) {
     }
 }
 
-/// Singular field, omitted when zero. `key` is `,"name":`.
+// The member writers below write unconditionally: the generated `write_json` checks each field
+// first (`if self.x != 0 { ... }`, `if !self.list.is_empty() { ... }`, `if let Some(m) = ...`), so
+// zero, false, empty and absent values are never passed in.
+
+/// Singular field: writes `key` (`,"name":`) and the value.
 #[inline(always)]
 pub fn field<C: Enc>(w: &mut Writer, key: &'static [u8], v: &C::T) {
-    if !C::is_default(v) {
-        w.put_slice(key);
-        C::json_put(w, v);
-    }
+    w.put_slice(key);
+    C::json_put(w, v);
 }
 
-/// Message field stored inline: always written, like the Go runtime.
+/// Message field: writes `key` and the nested object. Messages stored inline are always written
+/// (like Go); boxed ones only when present.
 #[inline(always)]
-pub fn msg<M: Write>(w: &mut Writer, key: &'static [u8], m: &M) {
+pub fn msg<M: Write + ?Sized>(w: &mut Writer, key: &'static [u8], m: &M) {
     w.put_slice(key);
     write_nested(w, m);
 }
 
-/// Optional (boxed) message field: written when present.
-#[inline(always)]
-pub fn msg_opt<M: Write>(w: &mut Writer, key: &'static [u8], m: &Option<Box<M>>) {
-    if let Some(m) = m {
-        w.put_slice(key);
-        write_nested(w, &**m);
-    }
-}
-
-/// Repeated field as an array; omitted when empty.
+/// Repeated field: writes `key` and the array.
 #[inline(always)]
 pub fn list<C: Enc>(w: &mut Writer, key: &'static [u8], vs: &[C::T]) {
-    if vs.is_empty() {
-        return;
-    }
     w.put_slice(key);
-    let start = w.pos();
-    for v in vs {
-        w.put_u8(b',');
-        C::json_put(w, v);
-    }
-    // SAFETY: the byte at `start` is the first element's comma.
-    unsafe { w.set_byte_unchecked(start, b'[') };
-    w.put_u8(b']');
+    list_body::<C>(w, vs);
 }
 
-/// Map field as an object; omitted when empty.
+/// Map field: writes `key` and the object.
 #[inline(always)]
 pub fn map<K: KeyEnc, V: Enc, S>(w: &mut Writer, key: &'static [u8], m: &HashMap<K::T, V::T, S>) {
-    if m.is_empty() {
-        return;
-    }
     w.put_slice(key);
-    let start = w.pos();
-    for (k, v) in m {
-        w.put_u8(b',');
-        K::json_key_put(w, k);
-        w.put_u8(b':');
-        V::json_put(w, v);
-    }
-    // SAFETY: the byte at `start` is the first entry's comma.
-    unsafe { w.set_byte_unchecked(start, b'{') };
-    w.put_u8(b'}');
+    map_body::<K, V, S>(w, m);
 }
 
 /// The JSON form of a `@AsMap` message: its single map field as the whole object.
@@ -514,10 +487,10 @@ mod tests {
         end_object(&mut w, s);
         let s = begin_object(&mut w);
         field::<crate::codec::Int32>(&mut w, b",\"a\":", &1);
-        field::<crate::codec::Int32>(&mut w, b",\"b\":", &0);
         list::<crate::codec::Int32>(&mut w, b",\"c\":", &[1, 2]);
+        list::<crate::codec::Int32>(&mut w, b",\"d\":", &[]);
         end_object(&mut w, s);
         w.finish();
-        assert_eq!(v, br#"{}{"a":1,"c":[1,2]}"#);
+        assert_eq!(v, br#"{}{"a":1,"c":[1,2],"d":[]}"#);
     }
 }

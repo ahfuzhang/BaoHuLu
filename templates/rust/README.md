@@ -1,3 +1,5 @@
+[English](./README_en.md) | 中文
+
 # Rust 模板包
 
 `hulu -src=input.proto -template.dir=builtin:rust -out=generated/rust`。
@@ -73,6 +75,16 @@ impl<'a> json::Read<'a> for ReadonlyAllTypes<'a> {
 ```
 
 rustc 对泛型单态化并内联，生成的机器码与手写展开相同（Go 的泛型 helper 无法内联，Rust 没有这个代价）。
+
+## 性能要点
+
+- 读写游标始终在寄存器中：运行库里没有任何非内联函数接收读写器的引用（慢路径按值传入/返回，读取器只有两个指针，
+  编码函数体在 `Writer::scope` 分离出的局部副本上执行）。
+- protobuf 编码单遍完成：嵌套 message / map entry 的长度前缀先占 1 字节、写完回填；连续的标量字段合成一组交给
+  `pb::put_scalars`，最大长度在编译期由各 codec 求和，整组只检查一次容量。
+- 只读类型借用输入；`reset()` 保留 map/Vec 容量、把嵌套 message 放进对象池，并把 owned 字符串/bytes（JSON 转义、base64）
+  的缓冲区还给每线程池，复用对象时 benchmark 中的 AllTypes JSON / protobuf 解码都是 0 次分配。
+- 数字结果见 [Rust 生态报告](../../test/benchmark/reports_rust_macos_m5_20261226_1249/global.md)。
 
 ## JSON 格式
 

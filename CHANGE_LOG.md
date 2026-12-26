@@ -10,11 +10,13 @@
     - JSON 格式与 Go 运行库一致（64 位整数超过 2^53 加引号、浮点数不用指数形式、base64、`\b` `\f` 转义；字段按 proto 声明顺序输出），benchmark 的 AllTypes 输出与 Go 生成的 canonical 数据等长；解码接受数字字符串、`null` 视为缺失、跳过未知成员。
     - `@gen_test_code=on` 生成往返测试，`@gen_benchmark_code=on` 生成每个 message 的基准程序，`@gen_project_file=on` 生成 `Cargo.toml`。
     - 不支持：`@yaml`、`@UrlValues`、`@decimal`、import 的外部类型、RPC。
-    - benchmark：`test/benchmark/rust` 新增库 `baohulu_rust`，与 sonic-rs、simd-json、prost、quick-protobuf 同口径对比，8 个维度均为 Rust 生态第一（数字见 `test/benchmark/reports_rust_*`）。
+    - benchmark：`test/benchmark/rust` 新增库 `baohulu_rust`，与 sonic-rs、simd-json、prost、quick-protobuf 同口径对比，8 个维度均为 Rust 生态第一，领先 1.66×～3.88×（`test/benchmark/reports_rust_macos_m5_20261226_1249`）；多语言总报告（`reports_macos_m5_20261226_1252`）中 6 个维度第一，AllTypes JSON 解码与 C++ simdjson（不构建对象）持平，ValueTypes Protobuf 编码 7.33 ns 仅次于 Go 版 BaoHuLu 的 4.90 ns。
+    - 新增 `test/benchmark/scripts/rust_report.py`（Rust 生态报告，BaoHuLu (Rust) 为基线）。
   - csharp:
     - `FromJSON` 不再使用 `System.Text.Json.Utf8JsonReader`，改为 QiWa.Common 新增的 `QiWa.Common.Json.JsonReader`（ref struct 流式读取器，无 DOM、无异常、错误“粘滞”）；每个字段一行，map/list/递归字段调用 `JsonDecode` 的泛型 helper（codec 结构体作为类型参数，JIT 特化内联）。错误以 `Error` 返回，不再抛出/捕获 `JsonException`。
     - 字段名按长度+字比较，数字在字节上直接解析，短 ASCII 字符串（map key 等）经每线程缓存复用同一个 string 实例。
     - bug fix: `@AsArray` message 遇到非数组输入时返回错误（此前生成测试 `FromJSON_InvalidInput_ReturnsError` 失败）。
+    - benchmark：8 个维度全部第一（此前 JSON 解码排第 3）；AllTypes / ValueTypes JSON 解码 237 µs → 129 µs、289 ns → 123 ns，领先 SpanJson 1.40× / 1.34×（`test/benchmark/reports_csharp_macos_m5_20261226_1212`）。
     - 依赖：需要 QiWa.Common 0.3.0（分支 `feat/json-reader`，尚未发布到 NuGet；本地源码存在时优先引用源码）。
     - 不变：`Reset()` 语义、类型定义、ToJSON / ToProtobuf / FromProtobuf。
 

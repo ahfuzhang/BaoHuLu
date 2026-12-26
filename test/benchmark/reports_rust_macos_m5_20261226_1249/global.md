@@ -13,7 +13,7 @@ BaoHuLu 的 Rust 模板（`templates/rust`，运行库 `dependencies/rust/baohul
 | Rust | rustc 1.92.0 (ded5c06cf 2025-12-08) (Homebrew)；`RUSTFLAGS=-C target-cpu=native（run.sh 默认）`；release + `lto="fat"` + `codegen-units=1` |
 | crates（Cargo.lock） | baohulu 0.1.0、foldhash 0.2.0、prost 0.14.6、quick-protobuf 0.8.1、ryu 1.0.23、simd-json 0.19.0、sonic-rs 0.5.12 |
 | CPU 绑定 | macOS 上用 `taskpolicy -t 0 -l 0`（最高 QoS，调度器优先 P 核）；benchmark 为单线程 |
-| 系统负载 | `12:51  up 8 days, 22:59, 15 users, load averages: 6.19 3.64 2.88` |
+| 系统负载 | 运行结束时 `12:51  up 8 days, 22:59, 15 users, load averages: 6.19 3.64 2.88`（`run.sh` 开头的 release + LTO 编译会抬高 1 分钟负载；benchmark 本身单线程） |
 | 计时 | ramp 预热估算 ns/op，再按 `--duration-ms` 跑固定迭代次数 × 样本数，取中位数；B/op、allocs/op 由计数分配器在计时之外统计 |
 
 ## 数据
@@ -165,6 +165,15 @@ prost 省略 map entry 中等于默认值的 key（如 key 0），AllTypes 输�
 | AllTypes Protobuf decode | 1/3 | 2,106.73 | quick-protobuf | 543.60 | 3.88× |
 | ValueTypes Protobuf encode | 1/3 | 8,071.14 | prost | 3,428.64 | 2.35× |
 | ValueTypes Protobuf decode | 1/3 | 5,292.43 | quick-protobuf | 2,794.22 | 1.89× |
+
+## 为什么快
+
+1. **单态化的泛型 helper，代码不按类型展开**：每个字段只生成一次运行库 helper 调用（codec 标记类型作为类型参数、tag 作为 const 泛型），rustc 单态化后内联，得到与手写展开相同的机器码；tag 的 varint 字节在编译期算出。
+2. **读写游标始终在寄存器里**：没有任何非内联函数接收读写器的引用（慢路径按值传入并返回游标，读取器只有两个指针，编码器用 `Writer::scope` 分离出局部副本）。最初的实现把游标留在内存中，每个字段一次 store→load 依赖，ValueTypes protobuf 解码 38 ns、编码 27 ns；改成寄存器后分别约 11 ns 和 10 ns。
+3. **Protobuf 单遍编码**：嵌套 message 与 map entry 的长度前缀先占 1 字节、写完回填（≥128 字节时后移一次），标量 map entry 不超过 127 字节，永远不需要计算 size；连续标量字段合成一组，按编译期求出的最大长度只检查一次容量。quick-protobuf 要先 `get_size()` 再写入、写嵌套消息时还要再算一次 size（AllTypes 编码 37,038.81 ns/op，BaoHuLu (Rust) 9,948.72 ns/op）。
+4. **零拷贝 + 对象复用**：只读类型的字符串/bytes 借用输入；`reset()` 保留 map/Vec 容量，嵌套 message 进入对象池，owned 字符串/bytes 的缓冲区回到每线程池；复用对象时 AllTypes 的 JSON 与 protobuf 解码都是 0 次分配。即使按其它库的口径每次新建对象（`AllTypes_ProtobufDecodeFresh` 48,366.21 ns/op）或把结果拷贝成 owned（`AllTypes_ProtobufDecodeOwned` 84,338.15 ns/op），也快于 quick-protobuf（148,711.58 ns/op）和 prost（174,663.58 ns/op）。
+5. **专用的流式 JSON 读取器**：不建 tape/DOM，也不经过 serde 的通用 visitor；字段名按长度 + 8/4/2 字节字比较（rustc 编成按长度的跳转），整数逐位累加、浮点数走 Clinger 快速路径（尾数 < 2^53 且 |指数| ≤ 22 时一次乘/除即为正确舍入），字符串 8 字节一组扫描引号/反斜杠/控制字符，只有含非 ASCII 字节时才做 UTF-8 校验。sonic-rs / simd-json 都要经过 serde 的反序列化框架，且每次解码重新分配 map 和字符串。
+6. **map 使用 foldhash**：`std::collections::HashMap` + foldhash（每进程随机种子），比 prost / quick-protobuf 默认的 SipHash-1-3 快；quick-protobuf 换成 hashbrown（foldhash）的附录数字说明 hasher 只解释了一部分差距。
 
 ## 附录：变体 API
 

@@ -333,7 +333,7 @@ RUST_BHL_IMPLEMENTATION = (
 RUST_BHL_NOTES = (
     "解码与 Go 版 BaoHuLu 同口径：复用同一个只读对象，每次迭代 `reset()` 后解码"
     "（AllTypes Protobuf 解码 {{allocs:baohulu_rust:AllTypes_ProtobufDecode}} allocs/op，"
-    "JSON 解码 {{allocs:baohulu_rust:AllTypes_JSONDecode}} allocs/op，主要是含转义的 `Tags` 字符串和 `m13` 的 base64 bytes）。"
+    "JSON 解码 {{allocs:baohulu_rust:AllTypes_JSONDecode}} allocs/op：含转义的字符串和 base64 bytes 的缓冲区由 `reset()` 还给每线程池后复用）。"
     "附录给出每次新建对象（`*DecodeFresh`）和“解码后拷贝为 owned 写类型”（`AllTypes_ProtobufDecodeOwned`，与其它 Rust 库"
     "从输入复制字符串的口径相同）的数字。Protobuf 编码单遍写入：嵌套 message 和 map entry 的长度前缀先占 1 字节、写完回填，"
     "标量 map entry 不超过 127 字节，永远不需要计算 size；连续的标量字段合成一组，按编译期求出的最大长度只做一次容量检查。"
@@ -346,8 +346,8 @@ RUST_BHL_WHY = {
     ),
     "AllTypes_JSONDecode": (
         "流式解析，不建 AST（Go 版先用 fastjson 建 AST 再第二遍 `Object.Visit`）；字段名按 8/4/2 字节字比较；"
-        "字符串借用输入，只有含转义的字符串才分配；`reset()` 保留 map 容量和嵌套 message 的容器，"
-        "{{allocs:baohulu_rust:AllTypes_JSONDecode}} allocs/op 主要是含转义的 `Tags` 和 `m13` 的 base64 bytes。"
+        "字符串借用输入，只有含转义的字符串和 base64 bytes 才需要 owned 缓冲区，而 `reset()` 会把这些缓冲区还给每线程池供下次解码复用；"
+        "`reset()` 同时保留 map 容量和嵌套 message 的容器，因此复用对象时为 {{allocs:baohulu_rust:AllTypes_JSONDecode}} allocs/op。"
     ),
     "ValueTypes_JSONEncode": (
         "14 个标量字段：整数两位查表格式化、浮点数用 ryu 最短表示（与 Go 输出逐字节一致），成员先写逗号最后回填 `{`，"
@@ -359,7 +359,7 @@ RUST_BHL_WHY = {
     ),
     "AllTypes_ProtobufEncode": (
         "单遍正向写入：map entry 与嵌套 message 的长度前缀先占 1 字节、写完回填（≥128 字节时整体后移一次），"
-        "不需要 Go 版对嵌套 message 先 `ProtobufSize()` 再写入的两遍遍历；tag 在编译期算出、一次 8 字节写入；"
+        "不需要 Go 版对嵌套 message 先 `ProtobufSize()` 再写入的两遍遍历；tag 在编译期算出、一次写入；"
         "标量 map entry 的长度前缀永远是 1 字节，整条 entry 只做一次容量检查；hashbrown 迭代内联。"
     ),
     "AllTypes_ProtobufDecode": (

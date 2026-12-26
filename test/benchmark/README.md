@@ -27,6 +27,11 @@ macOS Apple M5（4 P 核 + 6 E 核）上加入 Rust 库后的完整报告：
 
 - [`reports_macos_m5_20261226_1043/`](reports_macos_m5_20261226_1043/global.md)：全部 Go 库 + C++ simdjson + 4 个 Rust 库
   （sonic-rs、simd-json、prost、quick-protobuf）
+- [`reports_macos_m5_20261226_1252/`](reports_macos_m5_20261226_1252/global.md)：同上，另加 BaoHuLu Rust 模板生成的代码（`baohulu_rust`）
+- [`reports_rust_macos_m5_20261226_1249/`](reports_rust_macos_m5_20261226_1249/global.md)：Rust 生态报告，BaoHuLu (Rust) 为基线
+  （`scripts/rust_report.py`），8 个维度均为第一
+- [`reports_csharp_macos_m5_20261226_1212/`](reports_csharp_macos_m5_20261226_1212/global.md)：C# 套件，`FromJSON` 改用
+  QiWa.Common 流式读取器后，BaoHuLu C# 8 个维度均为第一
 
 C# 版本（BaoHuLu C# 生成代码 vs System.Text.Json / Newtonsoft.Json / SpanJson / Utf8Json /
 Google.Protobuf / protobuf-net / LightProto）位于 [`csharp/`](csharp/)，使用同一份 canonical 输入和

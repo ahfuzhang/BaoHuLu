@@ -1,0 +1,20 @@
+# command: GOMAXPROCS=4 taskpolicy -t 0 -l 0 go test ./segmentio_encoding_json -run ^$ -bench . -benchmem -benchtime 1s -count 3
+# cpu_binding: taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=4
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/segmentio_encoding_json
+cpu: Apple M5
+BenchmarkAllTypes_JSONEncode-4     	    1905	    617236 ns/op	 207.76 MB/s	  307937 B/op	    8354 allocs/op
+BenchmarkAllTypes_JSONEncode-4     	    1933	    648772 ns/op	 197.66 MB/s	  308196 B/op	    8354 allocs/op
+BenchmarkAllTypes_JSONEncode-4     	    1929	    622555 ns/op	 205.98 MB/s	  307934 B/op	    8354 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 8181675	       147.9 ns/op	1568.11 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 8103276	       147.9 ns/op	1568.73 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-4   	 8242590	       146.3 ns/op	1585.91 MB/s	     240 B/op	       1 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    2731	    439052 ns/op	 292.07 MB/s	  286074 B/op	    2607 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    2736	    438337 ns/op	 292.55 MB/s	  286073 B/op	    2607 allocs/op
+BenchmarkAllTypes_JSONDecode-4     	    2732	    442390 ns/op	 289.87 MB/s	  286073 B/op	    2607 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 5753914	       211.0 ns/op	1099.45 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 5689720	       210.4 ns/op	1102.45 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-4   	 5692804	       209.9 ns/op	1105.37 MB/s	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/segmentio_encoding_json	17.130s

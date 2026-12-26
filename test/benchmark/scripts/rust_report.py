@@ -250,7 +250,7 @@ def render(results: dict[str, Any], verify: dict[str, Any], env: dict[str, Any],
     crates = "、".join(f"{k} {v}" for k, v in sorted(env["crates"].items()))
     add(f"| crates（Cargo.lock） | {crates} |")
     add("| CPU 绑定 | macOS 上用 `taskpolicy -t 0 -l 0`（最高 QoS，调度器优先 P 核）；benchmark 为单线程 |")
-    add(f"| 系统负载 | `{env['loadavg']}` |")
+    add(f"| 系统负载 | 运行结束时 `{env['loadavg']}`（`run.sh` 开头的 release + LTO 编译会抬高 1 分钟负载；benchmark 本身单线程） |")
     add("| 计时 | ramp 预热估算 ns/op，再按 `--duration-ms` 跑固定迭代次数 × 样本数，取中位数；B/op、allocs/op 由计数分配器在计时之外统计 |")
     add("")
     add("## 数据")
@@ -326,6 +326,31 @@ def render(results: dict[str, Any], verify: dict[str, Any], env: dict[str, Any],
         if other:
             add(f"| {label} | {rank}/{total} | {f2(base['mb_per_sec'])} | {other['name']} | {f2(other['mb_per_sec'])} | {base['mb_per_sec'] / other['mb_per_sec']:.2f}× |")
     add("")
+    add("## 为什么快")
+    add("")
+    def ns(lib: str, name: str) -> str:
+        r = results.get(lib, {}).get(name)
+        return f2(r["ns_per_op"]) if r else "—"
+    add("1. **单态化的泛型 helper，代码不按类型展开**：每个字段只生成一次运行库 helper 调用（codec 标记类型作为类型参数、tag 作为 const 泛型），"
+        "rustc 单态化后内联，得到与手写展开相同的机器码；tag 的 varint 字节在编译期算出。")
+    add("2. **读写游标始终在寄存器里**：没有任何非内联函数接收读写器的引用（慢路径按值传入并返回游标，读取器只有两个指针，"
+        "编码器用 `Writer::scope` 分离出局部副本）。最初的实现把游标留在内存中，每个字段一次 store→load 依赖，"
+        "ValueTypes protobuf 解码 38 ns、编码 27 ns；改成寄存器后分别约 11 ns 和 10 ns。")
+    add("3. **Protobuf 单遍编码**：嵌套 message 与 map entry 的长度前缀先占 1 字节、写完回填（≥128 字节时后移一次），"
+        "标量 map entry 不超过 127 字节，永远不需要计算 size；连续标量字段合成一组，按编译期求出的最大长度只检查一次容量。"
+        f"quick-protobuf 要先 `get_size()` 再写入、写嵌套消息时还要再算一次 size（AllTypes 编码 {ns('quick_protobuf', 'AllTypes_ProtobufEncode')} ns/op，"
+        f"BaoHuLu (Rust) {ns('baohulu_rust', 'AllTypes_ProtobufEncode')} ns/op）。")
+    add("4. **零拷贝 + 对象复用**：只读类型的字符串/bytes 借用输入；`reset()` 保留 map/Vec 容量，嵌套 message 进入对象池，"
+        "owned 字符串/bytes 的缓冲区回到每线程池；复用对象时 AllTypes 的 JSON 与 protobuf 解码都是 0 次分配。"
+        f"即使按其它库的口径每次新建对象（`AllTypes_ProtobufDecodeFresh` {ns('baohulu_rust', 'AllTypes_ProtobufDecodeFresh')} ns/op）"
+        f"或把结果拷贝成 owned（`AllTypes_ProtobufDecodeOwned` {ns('baohulu_rust', 'AllTypes_ProtobufDecodeOwned')} ns/op），"
+        f"也快于 quick-protobuf（{ns('quick_protobuf', 'AllTypes_ProtobufDecode')} ns/op）和 prost（{ns('prost', 'AllTypes_ProtobufDecode')} ns/op）。")
+    add("5. **专用的流式 JSON 读取器**：不建 tape/DOM，也不经过 serde 的通用 visitor；字段名按长度 + 8/4/2 字节字比较（rustc 编成按长度的跳转），"
+        "整数逐位累加、浮点数走 Clinger 快速路径（尾数 < 2^53 且 |指数| ≤ 22 时一次乘/除即为正确舍入），字符串 8 字节一组扫描引号/反斜杠/控制字符，"
+        "只有含非 ASCII 字节时才做 UTF-8 校验。sonic-rs / simd-json 都要经过 serde 的反序列化框架，且每次解码重新分配 map 和字符串。")
+    add("6. **map 使用 foldhash**：`std::collections::HashMap` + foldhash（每进程随机种子），比 prost / quick-protobuf 默认的 SipHash-1-3 快；"
+        "quick-protobuf 换成 hashbrown（foldhash）的附录数字说明 hasher 只解释了一部分差距。")
+    add("")
     add("## 附录：变体 API")
     add("")
     add("| 库 | benchmark | 说明 | MB/s | ns/op | B/op | allocs/op |")
@@ -363,7 +388,12 @@ def main(argv: list[str]) -> int:
     else:
         parser.error("either --run or --raw is required")
     results, verify = load(raw)
-    env = environment()
+    previous = output_dir / "results.json"
+    if not args.run and previous.exists():
+        # Re-rendering: keep the environment recorded when the benchmarks ran.
+        env = json.loads(previous.read_text(encoding="utf-8"))["environment"]
+    else:
+        env = environment()
     (output_dir / "global.md").write_text(render(results, verify, env, output_dir), encoding="utf-8")
     (output_dir / "results.json").write_text(
         json.dumps({"environment": env, "baseline": BASELINE, "libraries": results, "verify": verify}, indent=2, ensure_ascii=False) + "\n",

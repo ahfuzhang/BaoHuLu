@@ -195,6 +195,39 @@
 
 ![ValueTypes Protobuf decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_protobuf_decode.svg)
 
+#### Rust：BaoHuLu (Rust) 与 Rust 生态库
+
+BaoHuLu Rust 模板生成的代码与 sonic-rs、simd-json（JSON）和 prost、quick-protobuf（Protobuf）在同一进程、同一份 canonical 数据上对比，
+**8 个维度全部第一**（Apple M5，详见 [Rust 报告](test/benchmark/reports_rust_macos_m5_20261226_1249/global.md)）：
+
+| 维度 | BaoHuLu (Rust) MB/s | 最快的其它 Rust 库 | 倍数 |
+|---|---:|---|---:|
+| AllTypes JSON encode | 3,583.86 | sonic-rs 1,913.17 | 1.87× |
+| AllTypes JSON decode | 1,743.15 | simd-json 765.59 | 2.28× |
+| ValueTypes JSON encode | 4,637.68 | sonic-rs 2,570.18 | 1.80× |
+| ValueTypes JSON decode | 2,914.39 | sonic-rs 1,752.68 | 1.66× |
+| AllTypes Protobuf encode | 8,125.57 | quick-protobuf 2,182.55 | 3.72× |
+| AllTypes Protobuf decode | 2,106.73 | quick-protobuf 543.60 | 3.88× |
+| ValueTypes Protobuf encode | 8,071.14 | prost 3,428.64 | 2.35× |
+| ValueTypes Protobuf decode | 5,292.43 | quick-protobuf 2,794.22 | 1.89× |
+
+放进包含 13 个 Go 库、C++ simdjson 和 4 个 Rust 库的[多语言总报告](test/benchmark/reports_macos_m5_20261226_1252/global.md)中，BaoHuLu (Rust) 在 6 个维度排第一；
+AllTypes JSON 解码与 C++ simdjson（只做 DOM 解析+遍历、不构建对象）基本持平（74.15 vs 73.89 µs）；ValueTypes Protobuf 编码 7.33 ns，
+仅次于 Go 版 BaoHuLu 的 4.90 ns。
+
+![AllTypes JSON decode (Rust)](test/benchmark/reports_rust_macos_m5_20261226_1249/charts/alltypes_json_decode.svg)
+
+![AllTypes Protobuf encode (Rust)](test/benchmark/reports_rust_macos_m5_20261226_1249/charts/alltypes_protobuf_encode.svg)
+
+#### C#：BaoHuLu C# 与 .NET 生态库
+
+C# 的 `FromJSON` 改用 QiWa.Common 的流式读取器后，BaoHuLu C# 在 System.Text.Json、Newtonsoft.Json、SpanJson、Utf8Json、
+Google.Protobuf、protobuf-net、LightProto 中 **8 个维度全部第一**（JSON 解码此前排第 3；Apple M5，详见 [C# 报告](test/benchmark/reports_csharp_macos_m5_20261226_1212/global.md)）。
+
+![AllTypes JSON decode (C#)](test/benchmark/reports_csharp_macos_m5_20261226_1212/charts/alltypes_json_decode.svg)
+
+![ValueTypes JSON decode (C#)](test/benchmark/reports_csharp_macos_m5_20261226_1212/charts/valuetypes_json_decode.svg)
+
 See: [doc/Performance](./doc/Performance_cn.md)
 
 ## How to use, 命令行说明

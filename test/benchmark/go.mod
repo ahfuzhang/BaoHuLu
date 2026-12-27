@@ -6,6 +6,7 @@ require (
 	github.com/ahfuzhang/BaoHuLu v0.0.0
 	github.com/bytedance/sonic v1.16.0
 	github.com/cloudwego/fastpb v0.0.6
+	github.com/francoispqt/gojay v1.2.13
 	github.com/go-faster/jx v1.2.0
 	github.com/goccy/go-json v0.12.0
 	github.com/golang/protobuf v1.5.3
@@ -25,7 +26,7 @@ require (
 	github.com/josharian/intern v1.0.0 // indirect
 	github.com/klauspost/compress v1.15.15 // indirect
 	github.com/klauspost/cpuid/v2 v2.2.9 // indirect
-	github.com/modern-go/concurrent v0.0.0-20180228061459-e0a39a4cb421 // indirect
+	github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd // indirect
 	github.com/modern-go/reflect2 v1.0.2 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect

@@ -1,0 +1,4478 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-27T12:36:24+08:00",
+  "benchtime": "1s",
+  "count": 3,
+  "output_dir": "reports_macos_m5_20261227_1224",
+  "benchmark_command": "GOMAXPROCS=4 taskpolicy -t 0 -l 0 go test <package> -run '^$' -bench . -benchmem -benchtime=1s -count=3",
+  "rust_command": "taskpolicy -t 0 -l 0 ./rust/run.sh --libs <ids> --samples 3 --duration-ms 1000",
+  "csharp_command": "taskpolicy -t 0 -l 0 dotnet bin/Release/net10.0/BaoHuLu.CSharpBench.dll --filter '*.<Class>.*' --launchCount 3 --warmupCount 5 --iterationCount 10 --iterationTime 250",
+  "cpu_binding": {
+    "enabled": true,
+    "p_cores": 4,
+    "e_cores": 6,
+    "perflevel0_name": "Super",
+    "perflevel1_name": "Efficiency",
+    "method": "taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=4"
+  },
+  "environment": {
+    "os": "Darwin 27.0.0",
+    "arch": "arm64",
+    "cpu": "Apple M5",
+    "logical_cpus": 10,
+    "p_cores": 4,
+    "e_cores": 6,
+    "perflevel0_name": "Super",
+    "perflevel1_name": "Efficiency",
+    "cpu_binding_enabled": true,
+    "cpu_binding": "taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=4",
+    "taskpolicy": "/usr/sbin/taskpolicy",
+    "go_version": "go version go1.27.0 darwin/arm64",
+    "goos": "darwin",
+    "goarch": "arm64",
+    "clang_version": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+    "cxxflags": "-O3 -std=c++17 -march=native -DNDEBUG -DSIMDJSON_EXCEPTIONS=0",
+    "rustc_version": "rustc 1.92.0 (ded5c06cf 2025-12-08) (Homebrew)",
+    "rustflags": "-C target-cpu=native",
+    "rust_crates": {
+      "hashbrown": "0.17.2",
+      "pb-rs": "0.10.0",
+      "prost": "0.14.6",
+      "prost-build": "0.14.6",
+      "quick-protobuf": "0.8.1",
+      "serde": "1.0.230",
+      "simd-json": "0.19.0",
+      "sonic-rs": "0.5.12"
+    },
+    "python_version": "3.14.6",
+    "loadavg_start": "4.04 4.48 4.52",
+    "loadavg_end": "2.44 3.40 4.05",
+    "dotnet": {
+      "runtime": ".NET 10.0.15 (10.0.15, 10.0.1526.53008)",
+      "sdk": "10.0.404",
+      "bdn_version": "0.15.8",
+      "jit": "RyuJIT",
+      "job": {
+        "launch_count": 3,
+        "warmup_count": 5,
+        "iteration_count": 10,
+        "iteration_time_ms": 250
+      }
+    }
+  },
+  "payloads": {
+    "AllTypes_JSONEncode": 128234,
+    "AllTypes_JSONDecode": 128234,
+    "ValueTypes_JSONEncode": 232,
+    "ValueTypes_JSONDecode": 232,
+    "AllTypes_ProtobufEncode": 80839,
+    "AllTypes_ProtobufDecode": 80839,
+    "ValueTypes_ProtobufEncode": 59,
+    "ValueTypes_ProtobufDecode": 59
+  },
+  "libraries": {
+    "baohulu": {
+      "benchmarks": {
+        "AllTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 82481.0,
+          "mb_per_sec": 1554.709569476607,
+          "ops_per_sec": 12124.004316145536,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 14439,
+              "ns_per_op": 81308.0,
+              "reported_mb_per_sec": 1577.14,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 14428,
+              "ns_per_op": 82481.0,
+              "reported_mb_per_sec": 1554.71,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 14229,
+              "ns_per_op": 83058.0,
+              "reported_mb_per_sec": 1543.91,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 83.0,
+          "mb_per_sec": 2795.1807228915663,
+          "ops_per_sec": 12048192.771084337,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 14035155,
+              "ns_per_op": 82.46,
+              "reported_mb_per_sec": 2813.42,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 14534641,
+              "ns_per_op": 83.0,
+              "reported_mb_per_sec": 2795.34,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 14552017,
+              "ns_per_op": 83.5,
+              "reported_mb_per_sec": 2778.38,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 227886.0,
+          "mb_per_sec": 562.7111801514792,
+          "ops_per_sec": 4388.1589917765905,
+          "b_per_op": 182067,
+          "allocs_per_op": 62,
+          "raw_samples": [
+            {
+              "iterations": 5312,
+              "ns_per_op": 228501.0,
+              "reported_mb_per_sec": 561.2,
+              "b_per_op": 182066,
+              "allocs_per_op": 62
+            },
+            {
+              "iterations": 5302,
+              "ns_per_op": 226193.0,
+              "reported_mb_per_sec": 566.92,
+              "b_per_op": 182067,
+              "allocs_per_op": 62
+            },
+            {
+              "iterations": 5222,
+              "ns_per_op": 227886.0,
+              "reported_mb_per_sec": 562.71,
+              "b_per_op": 182080,
+              "allocs_per_op": 62
+            }
+          ]
+        },
+        "ValueTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 261.5,
+          "mb_per_sec": 887.1892925430211,
+          "ops_per_sec": 3824091.7782026767,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 4580182,
+              "ns_per_op": 261.5,
+              "reported_mb_per_sec": 887.21,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 4348184,
+              "ns_per_op": 260.7,
+              "reported_mb_per_sec": 890.01,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 4596861,
+              "ns_per_op": 273.7,
+              "reported_mb_per_sec": 847.71,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 61577.0,
+          "mb_per_sec": 1312.811601734414,
+          "ops_per_sec": 16239.829806583626,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 19196,
+              "ns_per_op": 60042.0,
+              "reported_mb_per_sec": 1346.37,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 19710,
+              "ns_per_op": 61815.0,
+              "reported_mb_per_sec": 1307.75,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 19598,
+              "ns_per_op": 61577.0,
+              "reported_mb_per_sec": 1312.82,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 4.877,
+          "mb_per_sec": 12097.600984211607,
+          "ops_per_sec": 205044084.47816283,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 246120124,
+              "ns_per_op": 4.996,
+              "reported_mb_per_sec": 11809.07,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 246052417,
+              "ns_per_op": 4.876,
+              "reported_mb_per_sec": 12099.5,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 238739356,
+              "ns_per_op": 4.877,
+              "reported_mb_per_sec": 12097.86,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 73480.0,
+          "mb_per_sec": 1100.1497005988024,
+          "ops_per_sec": 13609.145345672292,
+          "b_per_op": 133646,
+          "allocs_per_op": 62,
+          "raw_samples": [
+            {
+              "iterations": 16258,
+              "ns_per_op": 73764.0,
+              "reported_mb_per_sec": 1095.91,
+              "b_per_op": 133646,
+              "allocs_per_op": 62
+            },
+            {
+              "iterations": 16594,
+              "ns_per_op": 73480.0,
+              "reported_mb_per_sec": 1100.14,
+              "b_per_op": 133646,
+              "allocs_per_op": 62
+            },
+            {
+              "iterations": 16635,
+              "ns_per_op": 72042.0,
+              "reported_mb_per_sec": 1122.11,
+              "b_per_op": 133647,
+              "allocs_per_op": 62
+            }
+          ]
+        },
+        "ValueTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 17.71,
+          "mb_per_sec": 3331.451157538114,
+          "ops_per_sec": 56465273.8565782,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 71426445,
+              "ns_per_op": 17.41,
+              "reported_mb_per_sec": 3387.98,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 71544972,
+              "ns_per_op": 17.71,
+              "reported_mb_per_sec": 3331.31,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 64264770,
+              "ns_per_op": 18.1,
+              "reported_mb_per_sec": 3259.77,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_JSONEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 158579.0,
+          "mb_per_sec": 808.6442719401687,
+          "ops_per_sec": 6306.005208760303,
+          "b_per_op": 1005438,
+          "allocs_per_op": 27,
+          "raw_samples": [
+            {
+              "iterations": 7616,
+              "ns_per_op": 155138.0,
+              "reported_mb_per_sec": 826.58,
+              "b_per_op": 1005437,
+              "allocs_per_op": 27
+            },
+            {
+              "iterations": 7692,
+              "ns_per_op": 159308.0,
+              "reported_mb_per_sec": 804.94,
+              "b_per_op": 1005438,
+              "allocs_per_op": 27
+            },
+            {
+              "iterations": 7586,
+              "ns_per_op": 158579.0,
+              "reported_mb_per_sec": 808.64,
+              "b_per_op": 1005438,
+              "allocs_per_op": 27
+            }
+          ]
+        },
+        "ValueTypes_JSONEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 153.8,
+          "mb_per_sec": 1508.452535760728,
+          "ops_per_sec": 6501950.585175552,
+          "b_per_op": 504,
+          "allocs_per_op": 6,
+          "raw_samples": [
+            {
+              "iterations": 7254436,
+              "ns_per_op": 153.8,
+              "reported_mb_per_sec": 1508.09,
+              "b_per_op": 504,
+              "allocs_per_op": 6
+            },
+            {
+              "iterations": 7853760,
+              "ns_per_op": 155.8,
+              "reported_mb_per_sec": 1489.21,
+              "b_per_op": 504,
+              "allocs_per_op": 6
+            },
+            {
+              "iterations": 7867568,
+              "ns_per_op": 153.5,
+              "reported_mb_per_sec": 1511.3,
+              "b_per_op": 504,
+              "allocs_per_op": 6
+            }
+          ]
+        },
+        "AllTypes_ProtobufEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 89444.0,
+          "mb_per_sec": 903.7945530164125,
+          "ops_per_sec": 11180.17977729082,
+          "b_per_op": 363258,
+          "allocs_per_op": 22,
+          "raw_samples": [
+            {
+              "iterations": 12954,
+              "ns_per_op": 89448.0,
+              "reported_mb_per_sec": 903.76,
+              "b_per_op": 363258,
+              "allocs_per_op": 22
+            },
+            {
+              "iterations": 13260,
+              "ns_per_op": 89444.0,
+              "reported_mb_per_sec": 903.8,
+              "b_per_op": 363258,
+              "allocs_per_op": 22
+            },
+            {
+              "iterations": 13110,
+              "ns_per_op": 88858.0,
+              "reported_mb_per_sec": 909.76,
+              "b_per_op": 363258,
+              "allocs_per_op": 22
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 18.17,
+          "mb_per_sec": 3247.110621904237,
+          "ops_per_sec": 55035773.25261419,
+          "b_per_op": 112,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 66846937,
+              "ns_per_op": 18.39,
+              "reported_mb_per_sec": 3207.84,
+              "b_per_op": 112,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 68135040,
+              "ns_per_op": 18.17,
+              "reported_mb_per_sec": 3246.47,
+              "b_per_op": 112,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 68337289,
+              "ns_per_op": 17.95,
+              "reported_mb_per_sec": 3287.74,
+              "b_per_op": 112,
+              "allocs_per_op": 1
+            }
+          ]
+        },
+        "AllTypes_ProtobufEncodeVT": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 76106.0,
+          "mb_per_sec": 1062.1895776942686,
+          "ops_per_sec": 13139.568496570573,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 15939,
+              "ns_per_op": 76490.0,
+              "reported_mb_per_sec": 1056.86,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 15844,
+              "ns_per_op": 76106.0,
+              "reported_mb_per_sec": 1062.19,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 16014,
+              "ns_per_op": 76049.0,
+              "reported_mb_per_sec": 1062.98,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncodeAppend": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 20.52,
+          "mb_per_sec": 2875.243664717349,
+          "ops_per_sec": 48732943.46978558,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 55634434,
+              "ns_per_op": 20.52,
+              "reported_mb_per_sec": 2875.51,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 55074501,
+              "ns_per_op": 19.96,
+              "reported_mb_per_sec": 2956.18,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 54728817,
+              "ns_per_op": 21.86,
+              "reported_mb_per_sec": 2699.0,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        }
+      }
+    },
+    "encoding_json": {
+      "benchmarks": {
+        "AllTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 584277.0,
+          "mb_per_sec": 219.4746669815858,
+          "ops_per_sec": 1711.5169688349874,
+          "b_per_op": 427392,
+          "allocs_per_op": 3878,
+          "raw_samples": [
+            {
+              "iterations": 2059,
+              "ns_per_op": 597575.0,
+              "reported_mb_per_sec": 214.59,
+              "b_per_op": 427631,
+              "allocs_per_op": 3878
+            },
+            {
+              "iterations": 2032,
+              "ns_per_op": 583212.0,
+              "reported_mb_per_sec": 219.88,
+              "b_per_op": 427392,
+              "allocs_per_op": 3878
+            },
+            {
+              "iterations": 2058,
+              "ns_per_op": 584277.0,
+              "reported_mb_per_sec": 219.47,
+              "b_per_op": 427388,
+              "allocs_per_op": 3878
+            }
+          ]
+        },
+        "ValueTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 395.1,
+          "mb_per_sec": 587.1931156669197,
+          "ops_per_sec": 2531004.808909137,
+          "b_per_op": 352,
+          "allocs_per_op": 2,
+          "raw_samples": [
+            {
+              "iterations": 3097563,
+              "ns_per_op": 395.1,
+              "reported_mb_per_sec": 587.16,
+              "b_per_op": 352,
+              "allocs_per_op": 2
+            },
+            {
+              "iterations": 3030541,
+              "ns_per_op": 400.4,
+              "reported_mb_per_sec": 579.45,
+              "b_per_op": 352,
+              "allocs_per_op": 2
+            },
+            {
+              "iterations": 3034270,
+              "ns_per_op": 394.5,
+              "reported_mb_per_sec": 588.13,
+              "b_per_op": 352,
+              "allocs_per_op": 2
+            }
+          ]
+        },
+        "AllTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 631318.0,
+          "mb_per_sec": 203.12108953015755,
+          "ops_per_sec": 1583.9877842862077,
+          "b_per_op": 283119,
+          "allocs_per_op": 1966,
+          "raw_samples": [
+            {
+              "iterations": 1916,
+              "ns_per_op": 631163.0,
+              "reported_mb_per_sec": 203.17,
+              "b_per_op": 283116,
+              "allocs_per_op": 1966
+            },
+            {
+              "iterations": 1927,
+              "ns_per_op": 631318.0,
+              "reported_mb_per_sec": 203.12,
+              "b_per_op": 283120,
+              "allocs_per_op": 1966
+            },
+            {
+              "iterations": 1933,
+              "ns_per_op": 633056.0,
+              "reported_mb_per_sec": 202.56,
+              "b_per_op": 283119,
+              "allocs_per_op": 1966
+            }
+          ]
+        },
+        "ValueTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 684.5,
+          "mb_per_sec": 338.93352812271735,
+          "ops_per_sec": 1460920.3798392988,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 1708636,
+              "ns_per_op": 684.5,
+              "reported_mb_per_sec": 338.95,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 1739341,
+              "ns_per_op": 686.0,
+              "reported_mb_per_sec": 338.2,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 1775209,
+              "ns_per_op": 680.3,
+              "reported_mb_per_sec": 341.03,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        }
+      }
+    },
+    "encoding_json_v2": {
+      "benchmarks": {
+        "AllTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 251423.0,
+          "mb_per_sec": 510.0328927743285,
+          "ops_per_sec": 3977.360861973646,
+          "b_per_op": 132543,
+          "allocs_per_op": 89,
+          "raw_samples": [
+            {
+              "iterations": 4796,
+              "ns_per_op": 251423.0,
+              "reported_mb_per_sec": 510.03,
+              "b_per_op": 132544,
+              "allocs_per_op": 89
+            },
+            {
+              "iterations": 4809,
+              "ns_per_op": 250272.0,
+              "reported_mb_per_sec": 512.38,
+              "b_per_op": 132543,
+              "allocs_per_op": 89
+            },
+            {
+              "iterations": 4758,
+              "ns_per_op": 252587.0,
+              "reported_mb_per_sec": 507.68,
+              "b_per_op": 132543,
+              "allocs_per_op": 89
+            }
+          ]
+        },
+        "ValueTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 386.1,
+          "mb_per_sec": 600.8806008806008,
+          "ops_per_sec": 2590002.59000259,
+          "b_per_op": 352,
+          "allocs_per_op": 2,
+          "raw_samples": [
+            {
+              "iterations": 3122841,
+              "ns_per_op": 386.1,
+              "reported_mb_per_sec": 600.83,
+              "b_per_op": 352,
+              "allocs_per_op": 2
+            },
+            {
+              "iterations": 3150019,
+              "ns_per_op": 386.1,
+              "reported_mb_per_sec": 600.83,
+              "b_per_op": 352,
+              "allocs_per_op": 2
+            },
+            {
+              "iterations": 3191874,
+              "ns_per_op": 378.1,
+              "reported_mb_per_sec": 613.63,
+              "b_per_op": 352,
+              "allocs_per_op": 2
+            }
+          ]
+        },
+        "AllTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 541534.0,
+          "mb_per_sec": 236.7976895264194,
+          "ops_per_sec": 1846.6061226072602,
+          "b_per_op": 283119,
+          "allocs_per_op": 1966,
+          "raw_samples": [
+            {
+              "iterations": 2244,
+              "ns_per_op": 567741.0,
+              "reported_mb_per_sec": 225.87,
+              "b_per_op": 283120,
+              "allocs_per_op": 1966
+            },
+            {
+              "iterations": 2227,
+              "ns_per_op": 541534.0,
+              "reported_mb_per_sec": 236.8,
+              "b_per_op": 283119,
+              "allocs_per_op": 1966
+            },
+            {
+              "iterations": 2252,
+              "ns_per_op": 535687.0,
+              "reported_mb_per_sec": 239.38,
+              "b_per_op": 283119,
+              "allocs_per_op": 1966
+            }
+          ]
+        },
+        "ValueTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 575.2,
+          "mb_per_sec": 403.33796940194713,
+          "ops_per_sec": 1738525.7301808065,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 2024792,
+              "ns_per_op": 587.3,
+              "reported_mb_per_sec": 395.02,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 2051446,
+              "ns_per_op": 575.2,
+              "reported_mb_per_sec": 403.33,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 2146698,
+              "ns_per_op": 565.5,
+              "reported_mb_per_sec": 410.27,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        }
+      }
+    },
+    "sonic": {
+      "benchmarks": {
+        "AllTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 211637.0,
+          "mb_per_sec": 605.9148447577692,
+          "ops_per_sec": 4725.071702963092,
+          "b_per_op": 135827,
+          "allocs_per_op": 46,
+          "raw_samples": [
+            {
+              "iterations": 5403,
+              "ns_per_op": 211766.0,
+              "reported_mb_per_sec": 605.54,
+              "b_per_op": 137056,
+              "allocs_per_op": 46
+            },
+            {
+              "iterations": 5730,
+              "ns_per_op": 211637.0,
+              "reported_mb_per_sec": 605.91,
+              "b_per_op": 135694,
+              "allocs_per_op": 46
+            },
+            {
+              "iterations": 5611,
+              "ns_per_op": 210729.0,
+              "reported_mb_per_sec": 608.53,
+              "b_per_op": 135827,
+              "allocs_per_op": 46
+            }
+          ]
+        },
+        "ValueTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 280.6,
+          "mb_per_sec": 826.7997148966499,
+          "ops_per_sec": 3563791.8745545256,
+          "b_per_op": 260,
+          "allocs_per_op": 2,
+          "raw_samples": [
+            {
+              "iterations": 4330486,
+              "ns_per_op": 280.6,
+              "reported_mb_per_sec": 826.76,
+              "b_per_op": 260,
+              "allocs_per_op": 2
+            },
+            {
+              "iterations": 4339993,
+              "ns_per_op": 281.3,
+              "reported_mb_per_sec": 824.83,
+              "b_per_op": 261,
+              "allocs_per_op": 2
+            },
+            {
+              "iterations": 4333467,
+              "ns_per_op": 276.4,
+              "reported_mb_per_sec": 839.43,
+              "b_per_op": 260,
+              "allocs_per_op": 2
+            }
+          ]
+        },
+        "AllTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 222643.0,
+          "mb_per_sec": 575.9624151668816,
+          "ops_per_sec": 4491.495353548056,
+          "b_per_op": 306991,
+          "allocs_per_op": 1105,
+          "raw_samples": [
+            {
+              "iterations": 5394,
+              "ns_per_op": 222643.0,
+              "reported_mb_per_sec": 575.96,
+              "b_per_op": 308965,
+              "allocs_per_op": 1105
+            },
+            {
+              "iterations": 5428,
+              "ns_per_op": 219493.0,
+              "reported_mb_per_sec": 584.23,
+              "b_per_op": 306991,
+              "allocs_per_op": 1105
+            },
+            {
+              "iterations": 5434,
+              "ns_per_op": 223260.0,
+              "reported_mb_per_sec": 574.37,
+              "b_per_op": 305827,
+              "allocs_per_op": 1105
+            }
+          ]
+        },
+        "ValueTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 380.8,
+          "mb_per_sec": 609.2436974789916,
+          "ops_per_sec": 2626050.4201680673,
+          "b_per_op": 401,
+          "allocs_per_op": 3,
+          "raw_samples": [
+            {
+              "iterations": 3186204,
+              "ns_per_op": 380.8,
+              "reported_mb_per_sec": 609.29,
+              "b_per_op": 401,
+              "allocs_per_op": 3
+            },
+            {
+              "iterations": 3187174,
+              "ns_per_op": 381.6,
+              "reported_mb_per_sec": 608.01,
+              "b_per_op": 396,
+              "allocs_per_op": 3
+            },
+            {
+              "iterations": 3192513,
+              "ns_per_op": 372.0,
+              "reported_mb_per_sec": 623.72,
+              "b_per_op": 402,
+              "allocs_per_op": 3
+            }
+          ]
+        }
+      }
+    },
+    "goccy_go_json": {
+      "benchmarks": {
+        "AllTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 330804.0,
+          "mb_per_sec": 387.6434384106601,
+          "ops_per_sec": 3022.9380539533986,
+          "b_per_op": 132241,
+          "allocs_per_op": 2,
+          "raw_samples": [
+            {
+              "iterations": 3609,
+              "ns_per_op": 328684.0,
+              "reported_mb_per_sec": 390.14,
+              "b_per_op": 132100,
+              "allocs_per_op": 2
+            },
+            {
+              "iterations": 3663,
+              "ns_per_op": 330804.0,
+              "reported_mb_per_sec": 387.64,
+              "b_per_op": 132241,
+              "allocs_per_op": 2
+            },
+            {
+              "iterations": 3620,
+              "ns_per_op": 331521.0,
+              "reported_mb_per_sec": 386.81,
+              "b_per_op": 132714,
+              "allocs_per_op": 2
+            }
+          ]
+        },
+        "ValueTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 114.7,
+          "mb_per_sec": 2022.6678291194419,
+          "ops_per_sec": 8718395.815170009,
+          "b_per_op": 240,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 10456828,
+              "ns_per_op": 115.0,
+              "reported_mb_per_sec": 2017.84,
+              "b_per_op": 240,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 10521800,
+              "ns_per_op": 114.7,
+              "reported_mb_per_sec": 2023.03,
+              "b_per_op": 240,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 10580486,
+              "ns_per_op": 113.3,
+              "reported_mb_per_sec": 2046.99,
+              "b_per_op": 240,
+              "allocs_per_op": 1
+            }
+          ]
+        },
+        "AllTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 288444.0,
+          "mb_per_sec": 444.57156328438106,
+          "ops_per_sec": 3466.877452815798,
+          "b_per_op": 282360,
+          "allocs_per_op": 2518,
+          "raw_samples": [
+            {
+              "iterations": 4166,
+              "ns_per_op": 288444.0,
+              "reported_mb_per_sec": 444.57,
+              "b_per_op": 282403,
+              "allocs_per_op": 2518
+            },
+            {
+              "iterations": 4167,
+              "ns_per_op": 289024.0,
+              "reported_mb_per_sec": 443.68,
+              "b_per_op": 282360,
+              "allocs_per_op": 2518
+            },
+            {
+              "iterations": 4221,
+              "ns_per_op": 283493.0,
+              "reported_mb_per_sec": 452.33,
+              "b_per_op": 282348,
+              "allocs_per_op": 2517
+            }
+          ]
+        },
+        "ValueTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 139.4,
+          "mb_per_sec": 1664.2754662840746,
+          "ops_per_sec": 7173601.147776184,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 8594776,
+              "ns_per_op": 142.5,
+              "reported_mb_per_sec": 1628.31,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 8648767,
+              "ns_per_op": 138.4,
+              "reported_mb_per_sec": 1676.27,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 7830069,
+              "ns_per_op": 139.4,
+              "reported_mb_per_sec": 1663.87,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        }
+      }
+    },
+    "json_iterator": {
+      "benchmarks": {
+        "AllTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 311956.0,
+          "mb_per_sec": 411.06438087422583,
+          "ops_per_sec": 3205.580274141225,
+          "b_per_op": 150970,
+          "allocs_per_op": 269,
+          "raw_samples": [
+            {
+              "iterations": 3739,
+              "ns_per_op": 311956.0,
+              "reported_mb_per_sec": 411.06,
+              "b_per_op": 150970,
+              "allocs_per_op": 269
+            },
+            {
+              "iterations": 3852,
+              "ns_per_op": 317502.0,
+              "reported_mb_per_sec": 403.88,
+              "b_per_op": 151104,
+              "allocs_per_op": 269
+            },
+            {
+              "iterations": 3838,
+              "ns_per_op": 310991.0,
+              "reported_mb_per_sec": 412.34,
+              "b_per_op": 150970,
+              "allocs_per_op": 269
+            }
+          ]
+        },
+        "ValueTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 670.8,
+          "mb_per_sec": 345.855694692904,
+          "ops_per_sec": 1490757.304710793,
+          "b_per_op": 240,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 1653018,
+              "ns_per_op": 667.9,
+              "reported_mb_per_sec": 347.36,
+              "b_per_op": 240,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 1685302,
+              "ns_per_op": 670.8,
+              "reported_mb_per_sec": 345.87,
+              "b_per_op": 240,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 1719744,
+              "ns_per_op": 679.2,
+              "reported_mb_per_sec": 341.59,
+              "b_per_op": 240,
+              "allocs_per_op": 1
+            }
+          ]
+        },
+        "AllTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 502246.0,
+          "mb_per_sec": 255.3210976294485,
+          "ops_per_sec": 1991.05617565894,
+          "b_per_op": 477255,
+          "allocs_per_op": 16335,
+          "raw_samples": [
+            {
+              "iterations": 2408,
+              "ns_per_op": 502246.0,
+              "reported_mb_per_sec": 255.32,
+              "b_per_op": 477255,
+              "allocs_per_op": 16335
+            },
+            {
+              "iterations": 2398,
+              "ns_per_op": 491403.0,
+              "reported_mb_per_sec": 260.95,
+              "b_per_op": 477255,
+              "allocs_per_op": 16335
+            },
+            {
+              "iterations": 2436,
+              "ns_per_op": 506392.0,
+              "reported_mb_per_sec": 253.23,
+              "b_per_op": 477255,
+              "allocs_per_op": 16335
+            }
+          ]
+        },
+        "ValueTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 553.4,
+          "mb_per_sec": 419.2265992049151,
+          "ops_per_sec": 1807011.2034694615,
+          "b_per_op": 208,
+          "allocs_per_op": 14,
+          "raw_samples": [
+            {
+              "iterations": 2178478,
+              "ns_per_op": 561.1,
+              "reported_mb_per_sec": 413.44,
+              "b_per_op": 208,
+              "allocs_per_op": 14
+            },
+            {
+              "iterations": 2185792,
+              "ns_per_op": 553.4,
+              "reported_mb_per_sec": 419.25,
+              "b_per_op": 208,
+              "allocs_per_op": 14
+            },
+            {
+              "iterations": 2204422,
+              "ns_per_op": 543.5,
+              "reported_mb_per_sec": 426.86,
+              "b_per_op": 208,
+              "allocs_per_op": 14
+            }
+          ]
+        }
+      }
+    },
+    "segmentio_encoding_json": {
+      "benchmarks": {
+        "AllTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 634243.0,
+          "mb_per_sec": 202.18433628751126,
+          "ops_per_sec": 1576.6827540863676,
+          "b_per_op": 307934,
+          "allocs_per_op": 8354,
+          "raw_samples": [
+            {
+              "iterations": 1905,
+              "ns_per_op": 638421.0,
+              "reported_mb_per_sec": 200.86,
+              "b_per_op": 307933,
+              "allocs_per_op": 8354
+            },
+            {
+              "iterations": 1924,
+              "ns_per_op": 624865.0,
+              "reported_mb_per_sec": 205.22,
+              "b_per_op": 307934,
+              "allocs_per_op": 8354
+            },
+            {
+              "iterations": 1921,
+              "ns_per_op": 634243.0,
+              "reported_mb_per_sec": 202.18,
+              "b_per_op": 307934,
+              "allocs_per_op": 8354
+            }
+          ]
+        },
+        "ValueTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 153.8,
+          "mb_per_sec": 1508.452535760728,
+          "ops_per_sec": 6501950.585175552,
+          "b_per_op": 240,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 7920162,
+              "ns_per_op": 153.8,
+              "reported_mb_per_sec": 1508.83,
+              "b_per_op": 240,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 7780132,
+              "ns_per_op": 154.6,
+              "reported_mb_per_sec": 1500.73,
+              "b_per_op": 240,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 7924555,
+              "ns_per_op": 153.7,
+              "reported_mb_per_sec": 1509.34,
+              "b_per_op": 240,
+              "allocs_per_op": 1
+            }
+          ]
+        },
+        "AllTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 446708.0,
+          "mb_per_sec": 287.06448060030266,
+          "ops_per_sec": 2238.598816228946,
+          "b_per_op": 286073,
+          "allocs_per_op": 2607,
+          "raw_samples": [
+            {
+              "iterations": 2666,
+              "ns_per_op": 446708.0,
+              "reported_mb_per_sec": 287.06,
+              "b_per_op": 286073,
+              "allocs_per_op": 2607
+            },
+            {
+              "iterations": 2721,
+              "ns_per_op": 446807.0,
+              "reported_mb_per_sec": 287.0,
+              "b_per_op": 286073,
+              "allocs_per_op": 2607
+            },
+            {
+              "iterations": 2696,
+              "ns_per_op": 445748.0,
+              "reported_mb_per_sec": 287.68,
+              "b_per_op": 286073,
+              "allocs_per_op": 2607
+            }
+          ]
+        },
+        "ValueTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 212.4,
+          "mb_per_sec": 1092.2787193973634,
+          "ops_per_sec": 4708097.928436912,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 5720067,
+              "ns_per_op": 210.0,
+              "reported_mb_per_sec": 1104.66,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 5721339,
+              "ns_per_op": 212.5,
+              "reported_mb_per_sec": 1092.02,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 5126013,
+              "ns_per_op": 212.4,
+              "reported_mb_per_sec": 1092.03,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        }
+      }
+    },
+    "go_faster_jx": {
+      "benchmarks": {
+        "AllTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 184322.0,
+          "mb_per_sec": 695.7064267965842,
+          "ops_per_sec": 5425.2883540760195,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 6403,
+              "ns_per_op": 187473.0,
+              "reported_mb_per_sec": 684.01,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 6510,
+              "ns_per_op": 181065.0,
+              "reported_mb_per_sec": 708.22,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 6603,
+              "ns_per_op": 184322.0,
+              "reported_mb_per_sec": 695.71,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 260.9,
+          "mb_per_sec": 889.2295898811807,
+          "ops_per_sec": 3832886.163280951,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 4636629,
+              "ns_per_op": 262.5,
+              "reported_mb_per_sec": 883.81,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 4668879,
+              "ns_per_op": 257.6,
+              "reported_mb_per_sec": 900.67,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 4681764,
+              "ns_per_op": 260.9,
+              "reported_mb_per_sec": 889.09,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 281500.0,
+          "mb_per_sec": 455.53818827708704,
+          "ops_per_sec": 3552.3978685612788,
+          "b_per_op": 354003,
+          "allocs_per_op": 3448,
+          "raw_samples": [
+            {
+              "iterations": 4262,
+              "ns_per_op": 281629.0,
+              "reported_mb_per_sec": 455.33,
+              "b_per_op": 354004,
+              "allocs_per_op": 3448
+            },
+            {
+              "iterations": 4297,
+              "ns_per_op": 277827.0,
+              "reported_mb_per_sec": 461.56,
+              "b_per_op": 354003,
+              "allocs_per_op": 3448
+            },
+            {
+              "iterations": 4332,
+              "ns_per_op": 281500.0,
+              "reported_mb_per_sec": 455.54,
+              "b_per_op": 354003,
+              "allocs_per_op": 3448
+            }
+          ]
+        },
+        "ValueTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 226.1,
+          "mb_per_sec": 1026.09464838567,
+          "ops_per_sec": 4422821.76028306,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 5355007,
+              "ns_per_op": 226.1,
+              "reported_mb_per_sec": 1026.32,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 5379008,
+              "ns_per_op": 223.7,
+              "reported_mb_per_sec": 1036.96,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 5005868,
+              "ns_per_op": 226.9,
+              "reported_mb_per_sec": 1022.36,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        }
+      }
+    },
+    "gojay": {
+      "benchmarks": {
+        "AllTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 218295.0,
+          "mb_per_sec": 587.4344350534826,
+          "ops_per_sec": 4580.956961909343,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 5256,
+              "ns_per_op": 216451.0,
+              "reported_mb_per_sec": 592.44,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 5512,
+              "ns_per_op": 219841.0,
+              "reported_mb_per_sec": 583.3,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 5494,
+              "ns_per_op": 218295.0,
+              "reported_mb_per_sec": 587.43,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 356.6,
+          "mb_per_sec": 650.5888951205833,
+          "ops_per_sec": 2804262.4789680312,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 3236331,
+              "ns_per_op": 352.2,
+              "reported_mb_per_sec": 658.67,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 3411598,
+              "ns_per_op": 362.5,
+              "reported_mb_per_sec": 639.96,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 3425932,
+              "ns_per_op": 356.6,
+              "reported_mb_per_sec": 650.65,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 566607.0,
+          "mb_per_sec": 226.3191241901353,
+          "ops_per_sec": 1764.891715068822,
+          "b_per_op": 410134,
+          "allocs_per_op": 5669,
+          "raw_samples": [
+            {
+              "iterations": 2073,
+              "ns_per_op": 566607.0,
+              "reported_mb_per_sec": 226.32,
+              "b_per_op": 410135,
+              "allocs_per_op": 5669
+            },
+            {
+              "iterations": 2121,
+              "ns_per_op": 573529.0,
+              "reported_mb_per_sec": 223.59,
+              "b_per_op": 410133,
+              "allocs_per_op": 5669
+            },
+            {
+              "iterations": 2120,
+              "ns_per_op": 564619.0,
+              "reported_mb_per_sec": 227.12,
+              "b_per_op": 410134,
+              "allocs_per_op": 5669
+            }
+          ]
+        },
+        "ValueTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 245.0,
+          "mb_per_sec": 946.9387755102041,
+          "ops_per_sec": 4081632.6530612246,
+          "b_per_op": 240,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 4730020,
+              "ns_per_op": 306.7,
+              "reported_mb_per_sec": 756.54,
+              "b_per_op": 240,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 5064530,
+              "ns_per_op": 245.0,
+              "reported_mb_per_sec": 947.08,
+              "b_per_op": 240,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 5074504,
+              "ns_per_op": 234.2,
+              "reported_mb_per_sec": 990.4,
+              "b_per_op": 240,
+              "allocs_per_op": 1
+            }
+          ]
+        },
+        "AllTypes_JSONEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 237589.0,
+          "mb_per_sec": 539.7303747227355,
+          "ops_per_sec": 4208.949067507334,
+          "b_per_op": 291610,
+          "allocs_per_op": 9,
+          "raw_samples": [
+            {
+              "iterations": 5106,
+              "ns_per_op": 237866.0,
+              "reported_mb_per_sec": 539.1,
+              "b_per_op": 291610,
+              "allocs_per_op": 9
+            },
+            {
+              "iterations": 5090,
+              "ns_per_op": 237589.0,
+              "reported_mb_per_sec": 539.73,
+              "b_per_op": 291668,
+              "allocs_per_op": 9
+            },
+            {
+              "iterations": 5073,
+              "ns_per_op": 236031.0,
+              "reported_mb_per_sec": 543.29,
+              "b_per_op": 291452,
+              "allocs_per_op": 9
+            }
+          ]
+        },
+        "ValueTypes_JSONEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 427.9,
+          "mb_per_sec": 542.1827529796682,
+          "ops_per_sec": 2336994.624912363,
+          "b_per_op": 512,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 2859835,
+              "ns_per_op": 424.2,
+              "reported_mb_per_sec": 546.88,
+              "b_per_op": 512,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 2869768,
+              "ns_per_op": 433.9,
+              "reported_mb_per_sec": 534.74,
+              "b_per_op": 512,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 2848393,
+              "ns_per_op": 427.9,
+              "reported_mb_per_sec": 542.22,
+              "b_per_op": 512,
+              "allocs_per_op": 1
+            }
+          ]
+        },
+        "ValueTypes_JSONDecodeUnsafe": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 224.4,
+          "mb_per_sec": 1033.868092691622,
+          "ops_per_sec": 4456327.985739751,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 5250745,
+              "ns_per_op": 227.7,
+              "reported_mb_per_sec": 1019.03,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 5293848,
+              "ns_per_op": 224.4,
+              "reported_mb_per_sec": 1033.87,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 5454268,
+              "ns_per_op": 217.8,
+              "reported_mb_per_sec": 1065.29,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        }
+      }
+    },
+    "easyjson": {
+      "benchmarks": {
+        "AllTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 117864.0,
+          "mb_per_sec": 1087.9827597909455,
+          "ops_per_sec": 8484.354849657231,
+          "b_per_op": 1186,
+          "allocs_per_op": 13,
+          "raw_samples": [
+            {
+              "iterations": 9994,
+              "ns_per_op": 120503.0,
+              "reported_mb_per_sec": 1064.36,
+              "b_per_op": 1183,
+              "allocs_per_op": 13
+            },
+            {
+              "iterations": 10000,
+              "ns_per_op": 117864.0,
+              "reported_mb_per_sec": 1088.18,
+              "b_per_op": 1186,
+              "allocs_per_op": 13
+            },
+            {
+              "iterations": 10000,
+              "ns_per_op": 116559.0,
+              "reported_mb_per_sec": 1100.37,
+              "b_per_op": 1190,
+              "allocs_per_op": 13
+            }
+          ]
+        },
+        "ValueTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 201.2,
+          "mb_per_sec": 1153.0815109343937,
+          "ops_per_sec": 4970178.926441352,
+          "b_per_op": 576,
+          "allocs_per_op": 3,
+          "raw_samples": [
+            {
+              "iterations": 5991350,
+              "ns_per_op": 201.2,
+              "reported_mb_per_sec": 1153.28,
+              "b_per_op": 576,
+              "allocs_per_op": 3
+            },
+            {
+              "iterations": 6055993,
+              "ns_per_op": 198.3,
+              "reported_mb_per_sec": 1169.85,
+              "b_per_op": 576,
+              "allocs_per_op": 3
+            },
+            {
+              "iterations": 6077583,
+              "ns_per_op": 202.9,
+              "reported_mb_per_sec": 1143.39,
+              "b_per_op": 576,
+              "allocs_per_op": 3
+            }
+          ]
+        },
+        "AllTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 359644.0,
+          "mb_per_sec": 356.55815195026196,
+          "ops_per_sec": 2780.527410439212,
+          "b_per_op": 271249,
+          "allocs_per_op": 2506,
+          "raw_samples": [
+            {
+              "iterations": 3265,
+              "ns_per_op": 359644.0,
+              "reported_mb_per_sec": 356.56,
+              "b_per_op": 271249,
+              "allocs_per_op": 2506
+            },
+            {
+              "iterations": 3355,
+              "ns_per_op": 358475.0,
+              "reported_mb_per_sec": 357.72,
+              "b_per_op": 271250,
+              "allocs_per_op": 2506
+            },
+            {
+              "iterations": 3369,
+              "ns_per_op": 361337.0,
+              "reported_mb_per_sec": 354.89,
+              "b_per_op": 271249,
+              "allocs_per_op": 2506
+            }
+          ]
+        },
+        "ValueTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 339.8,
+          "mb_per_sec": 682.7545615067687,
+          "ops_per_sec": 2942907.592701589,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 3553960,
+              "ns_per_op": 339.8,
+              "reported_mb_per_sec": 682.78,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 3622544,
+              "ns_per_op": 334.9,
+              "reported_mb_per_sec": 692.68,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 3583333,
+              "ns_per_op": 345.1,
+              "reported_mb_per_sec": 672.29,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_JSONEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 126206.0,
+          "mb_per_sec": 1016.0689666101454,
+          "ops_per_sec": 7923.55355529848,
+          "b_per_op": 133566,
+          "allocs_per_op": 14,
+          "raw_samples": [
+            {
+              "iterations": 9481,
+              "ns_per_op": 126206.0,
+              "reported_mb_per_sec": 1016.26,
+              "b_per_op": 133538,
+              "allocs_per_op": 14
+            },
+            {
+              "iterations": 9651,
+              "ns_per_op": 126038.0,
+              "reported_mb_per_sec": 1017.61,
+              "b_per_op": 133605,
+              "allocs_per_op": 14
+            },
+            {
+              "iterations": 9536,
+              "ns_per_op": 126466.0,
+              "reported_mb_per_sec": 1014.17,
+              "b_per_op": 133566,
+              "allocs_per_op": 14
+            }
+          ]
+        },
+        "ValueTypes_JSONEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 238.0,
+          "mb_per_sec": 974.7899159663865,
+          "ops_per_sec": 4201680.672268908,
+          "b_per_op": 816,
+          "allocs_per_op": 4,
+          "raw_samples": [
+            {
+              "iterations": 5071836,
+              "ns_per_op": 236.5,
+              "reported_mb_per_sec": 981.03,
+              "b_per_op": 816,
+              "allocs_per_op": 4
+            },
+            {
+              "iterations": 4839008,
+              "ns_per_op": 238.0,
+              "reported_mb_per_sec": 974.78,
+              "b_per_op": 816,
+              "allocs_per_op": 4
+            },
+            {
+              "iterations": 5084458,
+              "ns_per_op": 239.3,
+              "reported_mb_per_sec": 969.42,
+              "b_per_op": 816,
+              "allocs_per_op": 4
+            }
+          ]
+        }
+      }
+    },
+    "google_protobuf": {
+      "benchmarks": {
+        "AllTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 323296.0,
+          "mb_per_sec": 250.04639710976937,
+          "ops_per_sec": 3093.1406512916956,
+          "b_per_op": 130897,
+          "allocs_per_op": 16364,
+          "raw_samples": [
+            {
+              "iterations": 3739,
+              "ns_per_op": 323187.0,
+              "reported_mb_per_sec": 250.13,
+              "b_per_op": 130897,
+              "allocs_per_op": 16364
+            },
+            {
+              "iterations": 3687,
+              "ns_per_op": 325637.0,
+              "reported_mb_per_sec": 248.25,
+              "b_per_op": 130897,
+              "allocs_per_op": 16364
+            },
+            {
+              "iterations": 3746,
+              "ns_per_op": 323296.0,
+              "reported_mb_per_sec": 250.05,
+              "b_per_op": 130897,
+              "allocs_per_op": 16364
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 73.3,
+          "mb_per_sec": 804.9113233287859,
+          "ops_per_sec": 13642564.80218281,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 16421090,
+              "ns_per_op": 73.3,
+              "reported_mb_per_sec": 804.92,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 16754686,
+              "ns_per_op": 71.16,
+              "reported_mb_per_sec": 829.16,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 16701886,
+              "ns_per_op": 74.27,
+              "reported_mb_per_sec": 794.41,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 467913.0,
+          "mb_per_sec": 172.7650225576122,
+          "ops_per_sec": 2137.149427350811,
+          "b_per_op": 378114,
+          "allocs_per_op": 11900,
+          "raw_samples": [
+            {
+              "iterations": 2569,
+              "ns_per_op": 467913.0,
+              "reported_mb_per_sec": 172.77,
+              "b_per_op": 378114,
+              "allocs_per_op": 11900
+            },
+            {
+              "iterations": 2574,
+              "ns_per_op": 465070.0,
+              "reported_mb_per_sec": 173.82,
+              "b_per_op": 378114,
+              "allocs_per_op": 11900
+            },
+            {
+              "iterations": 2581,
+              "ns_per_op": 472800.0,
+              "reported_mb_per_sec": 170.98,
+              "b_per_op": 378114,
+              "allocs_per_op": 11900
+            }
+          ]
+        },
+        "ValueTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 73.47,
+          "mb_per_sec": 803.0488634816933,
+          "ops_per_sec": 13610997.686130393,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 15783874,
+              "ns_per_op": 75.36,
+              "reported_mb_per_sec": 782.93,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 15994321,
+              "ns_per_op": 73.47,
+              "reported_mb_per_sec": 803.08,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 17155182,
+              "ns_per_op": 70.22,
+              "reported_mb_per_sec": 840.21,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 327468.0,
+          "mb_per_sec": 246.86076196758157,
+          "ops_per_sec": 3053.733494570462,
+          "b_per_op": 212817,
+          "allocs_per_op": 16365,
+          "raw_samples": [
+            {
+              "iterations": 3584,
+              "ns_per_op": 391782.0,
+              "reported_mb_per_sec": 206.34,
+              "b_per_op": 212817,
+              "allocs_per_op": 16365
+            },
+            {
+              "iterations": 3664,
+              "ns_per_op": 327468.0,
+              "reported_mb_per_sec": 246.86,
+              "b_per_op": 212817,
+              "allocs_per_op": 16365
+            },
+            {
+              "iterations": 3687,
+              "ns_per_op": 326871.0,
+              "reported_mb_per_sec": 247.31,
+              "b_per_op": 212817,
+              "allocs_per_op": 16365
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 80.39,
+          "mb_per_sec": 733.9221296181117,
+          "ops_per_sec": 12439358.129120538,
+          "b_per_op": 64,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 15209140,
+              "ns_per_op": 78.74,
+              "reported_mb_per_sec": 749.32,
+              "b_per_op": 64,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 15237684,
+              "ns_per_op": 80.75,
+              "reported_mb_per_sec": 730.66,
+              "b_per_op": 64,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 14940369,
+              "ns_per_op": 80.39,
+              "reported_mb_per_sec": 733.89,
+              "b_per_op": 64,
+              "allocs_per_op": 1
+            }
+          ]
+        }
+      }
+    },
+    "vtprotobuf": {
+      "benchmarks": {
+        "AllTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 83107.0,
+          "mb_per_sec": 972.7098800341728,
+          "ops_per_sec": 12032.68076094673,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 14012,
+              "ns_per_op": 82638.0,
+              "reported_mb_per_sec": 978.23,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 14646,
+              "ns_per_op": 83115.0,
+              "reported_mb_per_sec": 972.62,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 14545,
+              "ns_per_op": 83107.0,
+              "reported_mb_per_sec": 972.71,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 12.47,
+          "mb_per_sec": 4731.355252606255,
+          "ops_per_sec": 80192461.90858059,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 95443563,
+              "ns_per_op": 12.47,
+              "reported_mb_per_sec": 4733.22,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 95928690,
+              "ns_per_op": 12.6,
+              "reported_mb_per_sec": 4682.98,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 96009922,
+              "ns_per_op": 12.46,
+              "reported_mb_per_sec": 4733.27,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 142280.0,
+          "mb_per_sec": 568.168400337363,
+          "ops_per_sec": 7028.394714647175,
+          "b_per_op": 288699,
+          "allocs_per_op": 2506,
+          "raw_samples": [
+            {
+              "iterations": 7952,
+              "ns_per_op": 142280.0,
+              "reported_mb_per_sec": 568.17,
+              "b_per_op": 288699,
+              "allocs_per_op": 2506
+            },
+            {
+              "iterations": 8598,
+              "ns_per_op": 142634.0,
+              "reported_mb_per_sec": 566.76,
+              "b_per_op": 288700,
+              "allocs_per_op": 2506
+            },
+            {
+              "iterations": 8408,
+              "ns_per_op": 141314.0,
+              "reported_mb_per_sec": 572.05,
+              "b_per_op": 288699,
+              "allocs_per_op": 2506
+            }
+          ]
+        },
+        "ValueTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 19.29,
+          "mb_per_sec": 3058.5795749092795,
+          "ops_per_sec": 51840331.77812338,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 62088633,
+              "ns_per_op": 19.45,
+              "reported_mb_per_sec": 3034.17,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 62590053,
+              "ns_per_op": 19.15,
+              "reported_mb_per_sec": 3080.94,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 62576316,
+              "ns_per_op": 19.29,
+              "reported_mb_per_sec": 3058.37,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 85077.0,
+          "mb_per_sec": 950.1863018207036,
+          "ops_per_sec": 11754.058088555073,
+          "b_per_op": 81920,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 14164,
+              "ns_per_op": 85077.0,
+              "reported_mb_per_sec": 950.19,
+              "b_per_op": 81920,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 14282,
+              "ns_per_op": 84846.0,
+              "reported_mb_per_sec": 952.78,
+              "b_per_op": 81920,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 14124,
+              "ns_per_op": 85976.0,
+              "reported_mb_per_sec": 940.25,
+              "b_per_op": 81920,
+              "allocs_per_op": 1
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 19.4,
+          "mb_per_sec": 3041.237113402062,
+          "ops_per_sec": 51546391.75257732,
+          "b_per_op": 64,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 62313920,
+              "ns_per_op": 19.0,
+              "reported_mb_per_sec": 3105.86,
+              "b_per_op": 64,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 63233884,
+              "ns_per_op": 20.2,
+              "reported_mb_per_sec": 2921.17,
+              "b_per_op": 64,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 62610056,
+              "ns_per_op": 19.4,
+              "reported_mb_per_sec": 3040.48,
+              "b_per_op": 64,
+              "allocs_per_op": 1
+            }
+          ]
+        }
+      }
+    },
+    "cloudwego_fastpb": {
+      "benchmarks": {
+        "AllTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 117077.0,
+          "mb_per_sec": 690.477207308011,
+          "ops_per_sec": 8541.387292123987,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 9988,
+              "ns_per_op": 117343.0,
+              "reported_mb_per_sec": 688.91,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 10000,
+              "ns_per_op": 116168.0,
+              "reported_mb_per_sec": 695.88,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 10000,
+              "ns_per_op": 117077.0,
+              "reported_mb_per_sec": 690.48,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 39.41,
+          "mb_per_sec": 1497.081958893682,
+          "ops_per_sec": 25374270.48972342,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 30821422,
+              "ns_per_op": 39.41,
+              "reported_mb_per_sec": 1497.15,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 30278816,
+              "ns_per_op": 39.5,
+              "reported_mb_per_sec": 1493.61,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 30892867,
+              "ns_per_op": 39.37,
+              "reported_mb_per_sec": 1498.46,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 200330.0,
+          "mb_per_sec": 403.529176858184,
+          "ops_per_sec": 4991.763590076374,
+          "b_per_op": 290498,
+          "allocs_per_op": 2524,
+          "raw_samples": [
+            {
+              "iterations": 5625,
+              "ns_per_op": 200330.0,
+              "reported_mb_per_sec": 403.53,
+              "b_per_op": 290499,
+              "allocs_per_op": 2524
+            },
+            {
+              "iterations": 5972,
+              "ns_per_op": 200948.0,
+              "reported_mb_per_sec": 402.29,
+              "b_per_op": 290498,
+              "allocs_per_op": 2524
+            },
+            {
+              "iterations": 6006,
+              "ns_per_op": 199340.0,
+              "reported_mb_per_sec": 405.53,
+              "b_per_op": 290498,
+              "allocs_per_op": 2524
+            }
+          ]
+        },
+        "ValueTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 64.14,
+          "mb_per_sec": 919.8628001247271,
+          "ops_per_sec": 15590894.917368257,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 19136822,
+              "ns_per_op": 63.2,
+              "reported_mb_per_sec": 933.57,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 18492536,
+              "ns_per_op": 64.14,
+              "reported_mb_per_sec": 919.92,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 18954775,
+              "ns_per_op": 64.9,
+              "reported_mb_per_sec": 909.06,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 122933.0,
+          "mb_per_sec": 657.5858394409963,
+          "ops_per_sec": 8134.512295315334,
+          "b_per_op": 81920,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 9562,
+              "ns_per_op": 122933.0,
+              "reported_mb_per_sec": 657.58,
+              "b_per_op": 81920,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 9978,
+              "ns_per_op": 124936.0,
+              "reported_mb_per_sec": 647.05,
+              "b_per_op": 81920,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 9958,
+              "ns_per_op": 122279.0,
+              "reported_mb_per_sec": 661.1,
+              "b_per_op": 81920,
+              "allocs_per_op": 1
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 46.28,
+          "mb_per_sec": 1274.848746758859,
+          "ops_per_sec": 21607605.8772688,
+          "b_per_op": 64,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 25937907,
+              "ns_per_op": 45.73,
+              "reported_mb_per_sec": 1290.18,
+              "b_per_op": 64,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 26010926,
+              "ns_per_op": 46.28,
+              "reported_mb_per_sec": 1274.85,
+              "b_per_op": 64,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 25944566,
+              "ns_per_op": 46.28,
+              "reported_mb_per_sec": 1274.74,
+              "b_per_op": 64,
+              "allocs_per_op": 1
+            }
+          ]
+        }
+      }
+    },
+    "gogo_protobuf": {
+      "benchmarks": {
+        "AllTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 81843.0,
+          "mb_per_sec": 987.7326099971898,
+          "ops_per_sec": 12218.515939054043,
+          "b_per_op": 3072,
+          "allocs_per_op": 3,
+          "raw_samples": [
+            {
+              "iterations": 14164,
+              "ns_per_op": 82280.0,
+              "reported_mb_per_sec": 982.48,
+              "b_per_op": 3072,
+              "allocs_per_op": 3
+            },
+            {
+              "iterations": 14547,
+              "ns_per_op": 81843.0,
+              "reported_mb_per_sec": 987.74,
+              "b_per_op": 3072,
+              "allocs_per_op": 3
+            },
+            {
+              "iterations": 14917,
+              "ns_per_op": 80896.0,
+              "reported_mb_per_sec": 999.29,
+              "b_per_op": 3072,
+              "allocs_per_op": 3
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 12.49,
+          "mb_per_sec": 4723.779023218574,
+          "ops_per_sec": 80064051.2409928,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 94368370,
+              "ns_per_op": 12.49,
+              "reported_mb_per_sec": 4722.63,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 96780374,
+              "ns_per_op": 12.5,
+              "reported_mb_per_sec": 4720.01,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 95745316,
+              "ns_per_op": 12.47,
+              "reported_mb_per_sec": 4729.72,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 139760.0,
+          "mb_per_sec": 578.4129937034917,
+          "ops_per_sec": 7155.123068116772,
+          "b_per_op": 283849,
+          "allocs_per_op": 2506,
+          "raw_samples": [
+            {
+              "iterations": 8260,
+              "ns_per_op": 139844.0,
+              "reported_mb_per_sec": 578.07,
+              "b_per_op": 283849,
+              "allocs_per_op": 2506
+            },
+            {
+              "iterations": 8551,
+              "ns_per_op": 138876.0,
+              "reported_mb_per_sec": 582.1,
+              "b_per_op": 283849,
+              "allocs_per_op": 2506
+            },
+            {
+              "iterations": 8586,
+              "ns_per_op": 139760.0,
+              "reported_mb_per_sec": 578.41,
+              "b_per_op": 283849,
+              "allocs_per_op": 2506
+            }
+          ]
+        },
+        "ValueTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 19.24,
+          "mb_per_sec": 3066.5280665280666,
+          "ops_per_sec": 51975051.97505198,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 62466788,
+              "ns_per_op": 19.16,
+              "reported_mb_per_sec": 3079.33,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 62348728,
+              "ns_per_op": 19.24,
+              "reported_mb_per_sec": 3066.49,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 62506784,
+              "ns_per_op": 19.35,
+              "reported_mb_per_sec": 3049.83,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 83948.0,
+          "mb_per_sec": 962.9651689140896,
+          "ops_per_sec": 11912.136084242626,
+          "b_per_op": 84992,
+          "allocs_per_op": 4,
+          "raw_samples": [
+            {
+              "iterations": 14396,
+              "ns_per_op": 84192.0,
+              "reported_mb_per_sec": 960.17,
+              "b_per_op": 84992,
+              "allocs_per_op": 4
+            },
+            {
+              "iterations": 14437,
+              "ns_per_op": 83274.0,
+              "reported_mb_per_sec": 970.76,
+              "b_per_op": 84992,
+              "allocs_per_op": 4
+            },
+            {
+              "iterations": 14336,
+              "ns_per_op": 83948.0,
+              "reported_mb_per_sec": 962.97,
+              "b_per_op": 84992,
+              "allocs_per_op": 4
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 19.5,
+          "mb_per_sec": 3025.6410256410254,
+          "ops_per_sec": 51282051.28205128,
+          "b_per_op": 64,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 61930040,
+              "ns_per_op": 19.36,
+              "reported_mb_per_sec": 3047.44,
+              "b_per_op": 64,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 61949472,
+              "ns_per_op": 19.82,
+              "reported_mb_per_sec": 2976.77,
+              "b_per_op": 64,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 61748643,
+              "ns_per_op": 19.5,
+              "reported_mb_per_sec": 3025.77,
+              "b_per_op": 64,
+              "allocs_per_op": 1
+            }
+          ]
+        }
+      }
+    },
+    "simdjson": {
+      "benchmarks": {},
+      "benchmarks_status": {
+        "status": "skipped",
+        "reason": "minio/simdjson-go 仅支持 amd64 AVX2+CLMUL；本机为 arm64，已改用 native C++ simdjson 覆盖 simdjson 实现。"
+      },
+      "native": {
+        "AllTypes_JSONDecode": {
+          "dom-walk": {
+            "status": "ok",
+            "mode": "dom-walk",
+            "samples": 3,
+            "bytes": 128234,
+            "iterations": 7471,
+            "ns_per_op": 78459.677,
+            "mb_per_sec": 1634.3936771496014,
+            "ops_per_sec": 12745.40041759285,
+            "checksum": 2630447320
+          },
+          "dom-parse": {
+            "status": "ok",
+            "mode": "dom-parse",
+            "samples": 3,
+            "bytes": 128234,
+            "iterations": 17804,
+            "ns_per_op": 56978.455,
+            "mb_per_sec": 2250.5699742121824,
+            "ops_per_sec": 17550.4934277351,
+            "checksum": 6571029
+          },
+          "ondemand-walk": {
+            "status": "ok",
+            "mode": "ondemand-walk",
+            "samples": 3,
+            "bytes": 128234,
+            "iterations": 13490,
+            "ns_per_op": 75236.209,
+            "mb_per_sec": 1704.418679574884,
+            "ops_per_sec": 13291.472461085858,
+            "checksum": 4953781413
+          }
+        },
+        "ValueTypes_JSONDecode": {
+          "dom-walk": {
+            "status": "ok",
+            "mode": "dom-walk",
+            "samples": 3,
+            "bytes": 232,
+            "iterations": 8000000,
+            "ns_per_op": 115.559,
+            "mb_per_sec": 2007.63246480153,
+            "ops_per_sec": 8653588.210351422,
+            "checksum": 4440002035
+          },
+          "dom-parse": {
+            "status": "ok",
+            "mode": "dom-parse",
+            "samples": 3,
+            "bytes": 232,
+            "iterations": 8000000,
+            "ns_per_op": 85.67,
+            "mb_per_sec": 2708.065834014241,
+            "ops_per_sec": 11672697.56040621,
+            "checksum": 2952001353
+          },
+          "ondemand-walk": {
+            "status": "ok",
+            "mode": "ondemand-walk",
+            "samples": 3,
+            "bytes": 232,
+            "iterations": 4784688,
+            "ns_per_op": 107.204,
+            "mb_per_sec": 2164.09835453901,
+            "ops_per_sec": 9328010.148875043,
+            "checksum": 2569379425
+          }
+        }
+      }
+    },
+    "baohulu_rust": {
+      "benchmarks": {
+        "AllTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 37006.252,
+          "mb_per_sec": 3465.198258932031,
+          "ops_per_sec": 27022.460961461322,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 27125,
+              "ns_per_op": 37549.376,
+              "reported_mb_per_sec": 3415.077,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 27125,
+              "ns_per_op": 36900.917,
+              "reported_mb_per_sec": 3475.09,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 27125,
+              "ns_per_op": 37006.252,
+              "reported_mb_per_sec": 3465.198,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 50.274,
+          "mb_per_sec": 4614.711381628675,
+          "ops_per_sec": 19890997.334606357,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 19947332,
+              "ns_per_op": 50.198,
+              "reported_mb_per_sec": 4621.695,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 19947332,
+              "ns_per_op": 50.274,
+              "reported_mb_per_sec": 4614.672,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 19947332,
+              "ns_per_op": 50.611,
+              "reported_mb_per_sec": 4583.979,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 9521.443,
+          "mb_per_sec": 8490.204688512025,
+          "ops_per_sec": 105026.09740981489,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 105704,
+              "ns_per_op": 9549.473,
+              "reported_mb_per_sec": 8465.284,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 105704,
+              "ns_per_op": 9441.568,
+              "reported_mb_per_sec": 8562.032,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 105704,
+              "ns_per_op": 9521.443,
+              "reported_mb_per_sec": 8490.205,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 3.535,
+          "mb_per_sec": 16690.24045261669,
+          "ops_per_sec": 282885431.40028286,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 291538204,
+              "ns_per_op": 3.535,
+              "reported_mb_per_sec": 16691.244,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 291538204,
+              "ns_per_op": 3.571,
+              "reported_mb_per_sec": 16524.127,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 291538204,
+              "ns_per_op": 3.527,
+              "reported_mb_per_sec": 16728.169,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 72458.813,
+          "mb_per_sec": 1769.75021658166,
+          "ops_per_sec": 13800.943716811922,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 13820,
+              "ns_per_op": 72857.167,
+              "reported_mb_per_sec": 1760.074,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 13820,
+              "ns_per_op": 72343.599,
+              "reported_mb_per_sec": 1772.569,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 13820,
+              "ns_per_op": 72458.813,
+              "reported_mb_per_sec": 1769.75,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 76.388,
+          "mb_per_sec": 3037.1262501963656,
+          "ops_per_sec": 13091061.423260197,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 13128894,
+              "ns_per_op": 76.287,
+              "reported_mb_per_sec": 3041.156,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 13128894,
+              "ns_per_op": 76.895,
+              "reported_mb_per_sec": 3017.112,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 13128894,
+              "ns_per_op": 76.388,
+              "reported_mb_per_sec": 3037.113,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 37744.006,
+          "mb_per_sec": 2141.7705370224876,
+          "ops_per_sec": 26494.27302443731,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 26590,
+              "ns_per_op": 38083.028,
+              "reported_mb_per_sec": 2122.704,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 26590,
+              "ns_per_op": 37744.006,
+              "reported_mb_per_sec": 2141.771,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 26590,
+              "ns_per_op": 37702.401,
+              "reported_mb_per_sec": 2144.134,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 11.965,
+          "mb_per_sec": 4931.048892603427,
+          "ops_per_sec": 83577099.87463436,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 88546688,
+              "ns_per_op": 11.958,
+              "reported_mb_per_sec": 4934.015,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 88546688,
+              "ns_per_op": 12.048,
+              "reported_mb_per_sec": 4897.014,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 88546688,
+              "ns_per_op": 11.965,
+              "reported_mb_per_sec": 4931.028,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_JSONEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 38768.68,
+          "mb_per_sec": 3307.6700057881776,
+          "ops_per_sec": 25794.01723246703,
+          "b_per_op": 491505,
+          "allocs_per_op": 15,
+          "raw_samples": [
+            {
+              "iterations": 26167,
+              "ns_per_op": 38768.68,
+              "reported_mb_per_sec": 3307.67,
+              "b_per_op": 491505,
+              "allocs_per_op": 15
+            },
+            {
+              "iterations": 26167,
+              "ns_per_op": 38461.457,
+              "reported_mb_per_sec": 3334.091,
+              "b_per_op": 491505,
+              "allocs_per_op": 15
+            },
+            {
+              "iterations": 26167,
+              "ns_per_op": 38982.099,
+              "reported_mb_per_sec": 3289.561,
+              "b_per_op": 491505,
+              "allocs_per_op": 15
+            }
+          ]
+        },
+        "AllTypes_ProtobufEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 10601.852,
+          "mb_per_sec": 7624.98853973815,
+          "ops_per_sec": 94323.14278675083,
+          "b_per_op": 262016,
+          "allocs_per_op": 11,
+          "raw_samples": [
+            {
+              "iterations": 94146,
+              "ns_per_op": 10601.852,
+              "reported_mb_per_sec": 7624.989,
+              "b_per_op": 262016,
+              "allocs_per_op": 11
+            },
+            {
+              "iterations": 94146,
+              "ns_per_op": 10681.779,
+              "reported_mb_per_sec": 7567.934,
+              "b_per_op": 262016,
+              "allocs_per_op": 11
+            },
+            {
+              "iterations": 94146,
+              "ns_per_op": 10582.402,
+              "reported_mb_per_sec": 7639.003,
+              "b_per_op": 262016,
+              "allocs_per_op": 11
+            }
+          ]
+        },
+        "AllTypes_JSONDecodeFresh": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 108852.882,
+          "mb_per_sec": 1178.0487355401394,
+          "ops_per_sec": 9186.711289830617,
+          "b_per_op": 331891,
+          "allocs_per_op": 911,
+          "raw_samples": [
+            {
+              "iterations": 9242,
+              "ns_per_op": 108852.882,
+              "reported_mb_per_sec": 1178.049,
+              "b_per_op": 331891,
+              "allocs_per_op": 911
+            },
+            {
+              "iterations": 9242,
+              "ns_per_op": 108340.272,
+              "reported_mb_per_sec": 1183.623,
+              "b_per_op": 331891,
+              "allocs_per_op": 911
+            },
+            {
+              "iterations": 9242,
+              "ns_per_op": 109285.936,
+              "reported_mb_per_sec": 1173.381,
+              "b_per_op": 331891,
+              "allocs_per_op": 911
+            }
+          ]
+        },
+        "AllTypes_ProtobufDecodeFresh": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 47937.293,
+          "mb_per_sec": 1686.3488724738795,
+          "ops_per_sec": 20860.58551533146,
+          "b_per_op": 158416,
+          "allocs_per_op": 65,
+          "raw_samples": [
+            {
+              "iterations": 20871,
+              "ns_per_op": 47937.293,
+              "reported_mb_per_sec": 1686.349,
+              "b_per_op": 158416,
+              "allocs_per_op": 65
+            },
+            {
+              "iterations": 20871,
+              "ns_per_op": 48387.182,
+              "reported_mb_per_sec": 1670.67,
+              "b_per_op": 158416,
+              "allocs_per_op": 65
+            },
+            {
+              "iterations": 20871,
+              "ns_per_op": 47814.689,
+              "reported_mb_per_sec": 1690.673,
+              "b_per_op": 158416,
+              "allocs_per_op": 65
+            }
+          ]
+        },
+        "AllTypes_ProtobufDecodeOwned": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 84068.12,
+          "mb_per_sec": 961.5892445316964,
+          "ops_per_sec": 11895.115532499121,
+          "b_per_op": 172896,
+          "allocs_per_op": 1877,
+          "raw_samples": [
+            {
+              "iterations": 11922,
+              "ns_per_op": 84068.12,
+              "reported_mb_per_sec": 961.589,
+              "b_per_op": 172896,
+              "allocs_per_op": 1877
+            },
+            {
+              "iterations": 11922,
+              "ns_per_op": 83987.883,
+              "reported_mb_per_sec": 962.508,
+              "b_per_op": 172896,
+              "allocs_per_op": 1877
+            },
+            {
+              "iterations": 11922,
+              "ns_per_op": 84443.249,
+              "reported_mb_per_sec": 957.317,
+              "b_per_op": 172896,
+              "allocs_per_op": 1877
+            }
+          ]
+        }
+      },
+      "verify": {
+        "AllTypes_ProtobufEncode_bytes": 80839,
+        "ValueTypes_ProtobufEncode_bytes": 59,
+        "AllTypes_JSONEncode_bytes": 128234,
+        "ValueTypes_JSONEncode_bytes": 232
+      }
+    },
+    "sonic_rs": {
+      "benchmarks": {
+        "AllTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 66381.199,
+          "mb_per_sec": 1931.7819191545486,
+          "ops_per_sec": 15064.506442554617,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 15109,
+              "ns_per_op": 66381.199,
+              "reported_mb_per_sec": 1931.782,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 15109,
+              "ns_per_op": 66400.71,
+              "reported_mb_per_sec": 1931.214,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 15109,
+              "ns_per_op": 66106.598,
+              "reported_mb_per_sec": 1939.806,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 92.605,
+          "mb_per_sec": 2505.2642945845255,
+          "ops_per_sec": 10798552.993898816,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 10891859,
+              "ns_per_op": 92.972,
+              "reported_mb_per_sec": 2495.372,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 10891859,
+              "ns_per_op": 91.198,
+              "reported_mb_per_sec": 2543.925,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 10891859,
+              "ns_per_op": 92.605,
+              "reported_mb_per_sec": 2505.273,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 189344.231,
+          "mb_per_sec": 677.2532721105192,
+          "ops_per_sec": 5281.386154300101,
+          "b_per_op": 319209,
+          "allocs_per_op": 2121,
+          "raw_samples": [
+            {
+              "iterations": 5261,
+              "ns_per_op": 189344.231,
+              "reported_mb_per_sec": 677.253,
+              "b_per_op": 319209,
+              "allocs_per_op": 2121
+            },
+            {
+              "iterations": 5261,
+              "ns_per_op": 191334.109,
+              "reported_mb_per_sec": 670.21,
+              "b_per_op": 319209,
+              "allocs_per_op": 2121
+            },
+            {
+              "iterations": 5261,
+              "ns_per_op": 189329.936,
+              "reported_mb_per_sec": 677.304,
+              "b_per_op": 319209,
+              "allocs_per_op": 2121
+            }
+          ]
+        },
+        "ValueTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 128.123,
+          "mb_per_sec": 1810.7599728386006,
+          "ops_per_sec": 7804999.882925002,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 7652683,
+              "ns_per_op": 129.509,
+              "reported_mb_per_sec": 1791.387,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 7652683,
+              "ns_per_op": 127.006,
+              "reported_mb_per_sec": 1826.685,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 7652683,
+              "ns_per_op": 128.123,
+              "reported_mb_per_sec": 1810.766,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_JSONEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 69231.44,
+          "mb_per_sec": 1852.2509426353113,
+          "ops_per_sec": 14444.304495183113,
+          "b_per_op": 340556,
+          "allocs_per_op": 11,
+          "raw_samples": [
+            {
+              "iterations": 14691,
+              "ns_per_op": 69859.645,
+              "reported_mb_per_sec": 1835.595,
+              "b_per_op": 340556,
+              "allocs_per_op": 11
+            },
+            {
+              "iterations": 14691,
+              "ns_per_op": 69231.44,
+              "reported_mb_per_sec": 1852.251,
+              "b_per_op": 340556,
+              "allocs_per_op": 11
+            },
+            {
+              "iterations": 14691,
+              "ns_per_op": 68847.466,
+              "reported_mb_per_sec": 1862.581,
+              "b_per_op": 340556,
+              "allocs_per_op": 11
+            }
+          ]
+        },
+        "ValueTypes_JSONEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 152.554,
+          "mb_per_sec": 1520.772972193453,
+          "ops_per_sec": 6555055.914626951,
+          "b_per_op": 896,
+          "allocs_per_op": 3,
+          "raw_samples": [
+            {
+              "iterations": 6591161,
+              "ns_per_op": 152.554,
+              "reported_mb_per_sec": 1520.769,
+              "b_per_op": 896,
+              "allocs_per_op": 3
+            },
+            {
+              "iterations": 6591161,
+              "ns_per_op": 150.831,
+              "reported_mb_per_sec": 1538.143,
+              "b_per_op": 896,
+              "allocs_per_op": 3
+            },
+            {
+              "iterations": 6591161,
+              "ns_per_op": 152.764,
+              "reported_mb_per_sec": 1518.68,
+              "b_per_op": 896,
+              "allocs_per_op": 3
+            }
+          ]
+        }
+      },
+      "verify": {
+        "AllTypes_JSONEncode_bytes": 128234,
+        "ValueTypes_JSONEncode_bytes": 232
+      }
+    },
+    "simd_json": {
+      "benchmarks": {
+        "AllTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 108047.8,
+          "mb_per_sec": 1186.8265712027455,
+          "ops_per_sec": 9255.162992675463,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 9422,
+              "ns_per_op": 106294.386,
+              "reported_mb_per_sec": 1206.404,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 9422,
+              "ns_per_op": 108259.764,
+              "reported_mb_per_sec": 1184.503,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 9422,
+              "ns_per_op": 108047.8,
+              "reported_mb_per_sec": 1186.827,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 169.14,
+          "mb_per_sec": 1371.6447912971503,
+          "ops_per_sec": 5912262.031453234,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 5955153,
+              "ns_per_op": 170.626,
+              "reported_mb_per_sec": 1359.701,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 5955153,
+              "ns_per_op": 169.14,
+              "reported_mb_per_sec": 1371.647,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 5955153,
+              "ns_per_op": 168.843,
+              "reported_mb_per_sec": 1374.056,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 166470.178,
+          "mb_per_sec": 770.3121456384819,
+          "ops_per_sec": 6007.081941127016,
+          "b_per_op": 1028337,
+          "allocs_per_op": 1878,
+          "raw_samples": [
+            {
+              "iterations": 5987,
+              "ns_per_op": 166470.178,
+              "reported_mb_per_sec": 770.312,
+              "b_per_op": 1028337,
+              "allocs_per_op": 1878
+            },
+            {
+              "iterations": 5987,
+              "ns_per_op": 167164.927,
+              "reported_mb_per_sec": 767.111,
+              "b_per_op": 1028337,
+              "allocs_per_op": 1878
+            },
+            {
+              "iterations": 5987,
+              "ns_per_op": 166210.874,
+              "reported_mb_per_sec": 771.514,
+              "b_per_op": 1028337,
+              "allocs_per_op": 1878
+            }
+          ]
+        },
+        "ValueTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 163.951,
+          "mb_per_sec": 1415.056937743594,
+          "ops_per_sec": 6099383.352343079,
+          "b_per_op": 1368,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 6094535,
+              "ns_per_op": 163.951,
+              "reported_mb_per_sec": 1415.056,
+              "b_per_op": 1368,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 6094535,
+              "ns_per_op": 163.885,
+              "reported_mb_per_sec": 1415.631,
+              "b_per_op": 1368,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 6094535,
+              "ns_per_op": 164.27,
+              "reported_mb_per_sec": 1412.309,
+              "b_per_op": 1368,
+              "allocs_per_op": 1
+            }
+          ]
+        },
+        "AllTypes_JSONEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 100164.305,
+          "mb_per_sec": 1280.2365074065058,
+          "ops_per_sec": 9983.59645184979,
+          "b_per_op": 261632,
+          "allocs_per_op": 9,
+          "raw_samples": [
+            {
+              "iterations": 9932,
+              "ns_per_op": 100307.642,
+              "reported_mb_per_sec": 1278.407,
+              "b_per_op": 261632,
+              "allocs_per_op": 9
+            },
+            {
+              "iterations": 9932,
+              "ns_per_op": 100164.305,
+              "reported_mb_per_sec": 1280.237,
+              "b_per_op": 261632,
+              "allocs_per_op": 9
+            },
+            {
+              "iterations": 9932,
+              "ns_per_op": 99482.082,
+              "reported_mb_per_sec": 1289.016,
+              "b_per_op": 261632,
+              "allocs_per_op": 9
+            }
+          ]
+        },
+        "ValueTypes_JSONEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 185.797,
+          "mb_per_sec": 1248.6746287614978,
+          "ops_per_sec": 5382218.227420249,
+          "b_per_op": 512,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 5426641,
+              "ns_per_op": 185.825,
+              "reported_mb_per_sec": 1248.484,
+              "b_per_op": 512,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 5426641,
+              "ns_per_op": 184.799,
+              "reported_mb_per_sec": 1255.418,
+              "b_per_op": 512,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 5426641,
+              "ns_per_op": 185.797,
+              "reported_mb_per_sec": 1248.677,
+              "b_per_op": 512,
+              "allocs_per_op": 1
+            }
+          ]
+        },
+        "AllTypes_JSONDecodeNoReuse": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 128234,
+          "ns_per_op": 167529.122,
+          "mb_per_sec": 765.443037420085,
+          "ops_per_sec": 5969.111447978579,
+          "b_per_op": 1938023,
+          "allocs_per_op": 1887,
+          "raw_samples": [
+            {
+              "iterations": 5952,
+              "ns_per_op": 167529.122,
+              "reported_mb_per_sec": 765.443,
+              "b_per_op": 1938023,
+              "allocs_per_op": 1887
+            },
+            {
+              "iterations": 5952,
+              "ns_per_op": 168370.786,
+              "reported_mb_per_sec": 761.617,
+              "b_per_op": 1938023,
+              "allocs_per_op": 1887
+            },
+            {
+              "iterations": 5952,
+              "ns_per_op": 167474.224,
+              "reported_mb_per_sec": 765.694,
+              "b_per_op": 1938023,
+              "allocs_per_op": 1887
+            }
+          ]
+        },
+        "ValueTypes_JSONDecodeNoReuse": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 232,
+          "ns_per_op": 335.342,
+          "mb_per_sec": 691.8310262359024,
+          "ops_per_sec": 2982030.2854995797,
+          "b_per_op": 4440,
+          "allocs_per_op": 10,
+          "raw_samples": [
+            {
+              "iterations": 2993739,
+              "ns_per_op": 335.897,
+              "reported_mb_per_sec": 690.687,
+              "b_per_op": 4440,
+              "allocs_per_op": 10
+            },
+            {
+              "iterations": 2993739,
+              "ns_per_op": 335.342,
+              "reported_mb_per_sec": 691.83,
+              "b_per_op": 4440,
+              "allocs_per_op": 10
+            },
+            {
+              "iterations": 2993739,
+              "ns_per_op": 335.318,
+              "reported_mb_per_sec": 691.881,
+              "b_per_op": 4440,
+              "allocs_per_op": 10
+            }
+          ]
+        }
+      },
+      "verify": {
+        "AllTypes_JSONEncode_bytes": 128234,
+        "ValueTypes_JSONEncode_bytes": 232
+      }
+    },
+    "prost": {
+      "benchmarks": {
+        "AllTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 57309.044,
+          "mb_per_sec": 1410.580152061165,
+          "ops_per_sec": 17449.25286138083,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 17345,
+              "ns_per_op": 57309.044,
+              "reported_mb_per_sec": 1410.58,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 17345,
+              "ns_per_op": 57509.064,
+              "reported_mb_per_sec": 1405.674,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 17345,
+              "ns_per_op": 57292.467,
+              "reported_mb_per_sec": 1410.988,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 17.258,
+          "mb_per_sec": 3418.7043689882958,
+          "ops_per_sec": 57944141.847259246,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 58615242,
+              "ns_per_op": 17.273,
+              "reported_mb_per_sec": 3415.707,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 58615242,
+              "ns_per_op": 17.16,
+              "reported_mb_per_sec": 3438.272,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 58615242,
+              "ns_per_op": 17.258,
+              "reported_mb_per_sec": 3418.739,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 172461.855,
+          "mb_per_sec": 468.73553575078967,
+          "ops_per_sec": 5798.383648372563,
+          "b_per_op": 328221,
+          "allocs_per_op": 2423,
+          "raw_samples": [
+            {
+              "iterations": 5785,
+              "ns_per_op": 172461.855,
+              "reported_mb_per_sec": 468.736,
+              "b_per_op": 328221,
+              "allocs_per_op": 2423
+            },
+            {
+              "iterations": 5785,
+              "ns_per_op": 173506.187,
+              "reported_mb_per_sec": 465.914,
+              "b_per_op": 328221,
+              "allocs_per_op": 2423
+            },
+            {
+              "iterations": 5785,
+              "ns_per_op": 172343.287,
+              "reported_mb_per_sec": 469.058,
+              "b_per_op": 328221,
+              "allocs_per_op": 2423
+            }
+          ]
+        },
+        "ValueTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 27.706,
+          "mb_per_sec": 2129.5026348083447,
+          "ops_per_sec": 36093264.99675161,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 37210118,
+              "ns_per_op": 27.79,
+              "reported_mb_per_sec": 2123.08,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 37210118,
+              "ns_per_op": 27.24,
+              "reported_mb_per_sec": 2165.942,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 37210118,
+              "ns_per_op": 27.706,
+              "reported_mb_per_sec": 2129.509,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 57426.951,
+          "mb_per_sec": 1407.68399840695,
+          "ops_per_sec": 17413.4266679072,
+          "b_per_op": 80717,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 17369,
+              "ns_per_op": 57353.938,
+              "reported_mb_per_sec": 1409.476,
+              "b_per_op": 80717,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 17369,
+              "ns_per_op": 57772.766,
+              "reported_mb_per_sec": 1399.258,
+              "b_per_op": 80717,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 17369,
+              "ns_per_op": 57426.951,
+              "reported_mb_per_sec": 1407.684,
+              "b_per_op": 80717,
+              "allocs_per_op": 1
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncodeAlloc": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 26.889,
+          "mb_per_sec": 2194.2058090669047,
+          "ops_per_sec": 37189928.96723568,
+          "b_per_op": 59,
+          "allocs_per_op": 1,
+          "raw_samples": [
+            {
+              "iterations": 39670686,
+              "ns_per_op": 26.922,
+              "reported_mb_per_sec": 2191.492,
+              "b_per_op": 59,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 39670686,
+              "ns_per_op": 26.707,
+              "reported_mb_per_sec": 2209.182,
+              "b_per_op": 59,
+              "allocs_per_op": 1
+            },
+            {
+              "iterations": 39670686,
+              "ns_per_op": 26.889,
+              "reported_mb_per_sec": 2194.231,
+              "b_per_op": 59,
+              "allocs_per_op": 1
+            }
+          ]
+        },
+        "AllTypes_ProtobufDecodeReuse": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 153381.271,
+          "mb_per_sec": 527.0460954779804,
+          "ops_per_sec": 6519.700831009543,
+          "b_per_op": 228177,
+          "allocs_per_op": 2324,
+          "raw_samples": [
+            {
+              "iterations": 6512,
+              "ns_per_op": 153389.16,
+              "reported_mb_per_sec": 527.019,
+              "b_per_op": 228177,
+              "allocs_per_op": 2324
+            },
+            {
+              "iterations": 6512,
+              "ns_per_op": 153381.271,
+              "reported_mb_per_sec": 527.046,
+              "b_per_op": 228177,
+              "allocs_per_op": 2324
+            },
+            {
+              "iterations": 6512,
+              "ns_per_op": 153364.654,
+              "reported_mb_per_sec": 527.103,
+              "b_per_op": 228177,
+              "allocs_per_op": 2324
+            }
+          ]
+        },
+        "ValueTypes_ProtobufDecodeReuse": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 28.366,
+          "mb_per_sec": 2079.9548755552423,
+          "ops_per_sec": 35253472.467038006,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 35511946,
+              "ns_per_op": 28.366,
+              "reported_mb_per_sec": 2079.977,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 35511946,
+              "ns_per_op": 28.061,
+              "reported_mb_per_sec": 2102.546,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 35511946,
+              "ns_per_op": 28.536,
+              "reported_mb_per_sec": 2067.581,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        }
+      },
+      "verify": {
+        "AllTypes_ProtobufEncode_bytes": 80717,
+        "ValueTypes_ProtobufEncode_bytes": 59
+      }
+    },
+    "quick_protobuf": {
+      "benchmarks": {
+        "AllTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 37108.504,
+          "mb_per_sec": 2178.4494465203984,
+          "ops_per_sec": 26948.000921837214,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 26872,
+              "ns_per_op": 37108.504,
+              "reported_mb_per_sec": 2178.449,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 26872,
+              "ns_per_op": 37068.142,
+              "reported_mb_per_sec": 2180.821,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 26872,
+              "ns_per_op": 37210.298,
+              "reported_mb_per_sec": 2172.49,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "ValueTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 28.818,
+          "mb_per_sec": 2047.331528905545,
+          "ops_per_sec": 34700534.38822958,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 35399207,
+              "ns_per_op": 28.866,
+              "reported_mb_per_sec": 2043.959,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 35399207,
+              "ns_per_op": 28.806,
+              "reported_mb_per_sec": 2048.18,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 35399207,
+              "ns_per_op": 28.818,
+              "reported_mb_per_sec": 2047.341,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 148216.183,
+          "mb_per_sec": 545.412777226897,
+          "ops_per_sec": 6746.9015849639045,
+          "b_per_op": 318020,
+          "allocs_per_op": 2117,
+          "raw_samples": [
+            {
+              "iterations": 6757,
+              "ns_per_op": 147750.691,
+              "reported_mb_per_sec": 547.131,
+              "b_per_op": 318020,
+              "allocs_per_op": 2117
+            },
+            {
+              "iterations": 6757,
+              "ns_per_op": 148698.967,
+              "reported_mb_per_sec": 543.642,
+              "b_per_op": 318020,
+              "allocs_per_op": 2117
+            },
+            {
+              "iterations": 6757,
+              "ns_per_op": 148216.183,
+              "reported_mb_per_sec": 545.413,
+              "b_per_op": 318020,
+              "allocs_per_op": 2117
+            }
+          ]
+        },
+        "ValueTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 59,
+          "ns_per_op": 22.195,
+          "mb_per_sec": 2658.256364045956,
+          "ops_per_sec": 45055192.61094841,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 43402671,
+              "ns_per_op": 22.396,
+              "reported_mb_per_sec": 2634.364,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 43402671,
+              "ns_per_op": 22.195,
+              "reported_mb_per_sec": 2658.246,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 43402671,
+              "ns_per_op": 22.037,
+              "reported_mb_per_sec": 2677.313,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufDecodeBorrowed": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 124571.952,
+          "mb_per_sec": 648.93419989116,
+          "ops_per_sec": 8027.489205595814,
+          "b_per_op": 292508,
+          "allocs_per_op": 290,
+          "raw_samples": [
+            {
+              "iterations": 7992,
+              "ns_per_op": 124571.952,
+              "reported_mb_per_sec": 648.934,
+              "b_per_op": 292508,
+              "allocs_per_op": 290
+            },
+            {
+              "iterations": 7992,
+              "ns_per_op": 125567.641,
+              "reported_mb_per_sec": 643.788,
+              "b_per_op": 292508,
+              "allocs_per_op": 290
+            },
+            {
+              "iterations": 7992,
+              "ns_per_op": 124402.673,
+              "reported_mb_per_sec": 649.817,
+              "b_per_op": 292508,
+              "allocs_per_op": 290
+            }
+          ]
+        },
+        "AllTypes_ProtobufEncodeHashbrown": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 37519.429,
+          "mb_per_sec": 2154.5903590377134,
+          "ops_per_sec": 26652.857643435887,
+          "b_per_op": 0,
+          "allocs_per_op": 0,
+          "raw_samples": [
+            {
+              "iterations": 26560,
+              "ns_per_op": 37519.429,
+              "reported_mb_per_sec": 2154.59,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 26560,
+              "ns_per_op": 37400.257,
+              "reported_mb_per_sec": 2161.456,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            },
+            {
+              "iterations": 26560,
+              "ns_per_op": 37615.965,
+              "reported_mb_per_sec": 2149.061,
+              "b_per_op": 0,
+              "allocs_per_op": 0
+            }
+          ]
+        },
+        "AllTypes_ProtobufDecodeHashbrown": {
+          "status": "ok",
+          "samples": 3,
+          "bytes": 80839,
+          "ns_per_op": 115137.211,
+          "mb_per_sec": 702.1101110396013,
+          "ops_per_sec": 8685.289415252555,
+          "b_per_op": 317420,
+          "allocs_per_op": 2117,
+          "raw_samples": [
+            {
+              "iterations": 8667,
+              "ns_per_op": 115137.211,
+              "reported_mb_per_sec": 702.11,
+              "b_per_op": 317420,
+              "allocs_per_op": 2117
+            },
+            {
+              "iterations": 8667,
+              "ns_per_op": 115471.184,
+              "reported_mb_per_sec": 700.079,
+              "b_per_op": 317420,
+              "allocs_per_op": 2117
+            },
+            {
+              "iterations": 8667,
+              "ns_per_op": 114465.727,
+              "reported_mb_per_sec": 706.229,
+              "b_per_op": 317420,
+              "allocs_per_op": 2117
+            }
+          ]
+        }
+      },
+      "verify": {
+        "AllTypes_ProtobufEncode_bytes": 80839,
+        "ValueTypes_ProtobufEncode_bytes": 59
+      }
+    },
+    "baohulu_csharp": {
+      "benchmarks": {
+        "AllTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "iterations": 26,
+          "bytes": 128234,
+          "ns_per_op": 96486.05498631939,
+          "mb_per_sec": 1329.0417979902081,
+          "ops_per_sec": 10364.192008283357,
+          "b_per_op": 0,
+          "allocs_per_op": null,
+          "gen0_per_1k": 0.0,
+          "gen1_per_1k": 0.0,
+          "launch_medians_ns": [
+            95443.64500762195,
+            96853.65548312884,
+            96504.26813271605
+          ],
+          "stddev_ns": 985.8023986220021
+        },
+        "ValueTypes_JSONEncode": {
+          "status": "ok",
+          "samples": 3,
+          "iterations": 27,
+          "bytes": 232,
+          "ns_per_op": 78.81285525846248,
+          "mb_per_sec": 2943.6822107150997,
+          "ops_per_sec": 12688285.391013362,
+          "b_per_op": 0,
+          "allocs_per_op": null,
+          "gen0_per_1k": 0.0,
+          "gen1_per_1k": 0.0,
+          "launch_medians_ns": [
+            80.11288039246821,
+            80.60286803502242,
+            81.70890550942426
+          ],
+          "stddev_ns": 0.7034146601704206
+        },
+        "AllTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "iterations": 27,
+          "bytes": 128234,
+          "ns_per_op": 127891.51473577236,
+          "mb_per_sec": 1002.6779357874932,
+          "ops_per_sec": 7819.1270317349,
+          "b_per_op": 370040,
+          "allocs_per_op": null,
+          "gen0_per_1k": 44.207317073170735,
+          "gen1_per_1k": 13.71951219512195,
+          "launch_medians_ns": [
+            128189.1219262295,
+            127788.33206300813,
+            127624.06859756098
+          ],
+          "stddev_ns": 498.44009548768184
+        },
+        "ValueTypes_JSONDecode": {
+          "status": "ok",
+          "samples": 3,
+          "iterations": 27,
+          "bytes": 232,
+          "ns_per_op": 122.59445324535073,
+          "mb_per_sec": 1892.4184076721135,
+          "ops_per_sec": 8156975.89513842,
+          "b_per_op": 0,
+          "allocs_per_op": null,
+          "gen0_per_1k": 0.0,
+          "gen1_per_1k": 0.0,
+          "launch_medians_ns": [
+            125.94181227956079,
+            124.19534562747154,
+            124.1424284054203
+          ],
+          "stddev_ns": 0.9953939199363389
+        },
+        "AllTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "iterations": 27,
+          "bytes": 80839,
+          "ns_per_op": 38394.47681203931,
+          "mb_per_sec": 2105.485129951072,
+          "ops_per_sec": 26045.412857050083,
+          "b_per_op": 0,
+          "allocs_per_op": null,
+          "gen0_per_1k": 0.0,
+          "gen1_per_1k": 0.0,
+          "launch_medians_ns": [
+            38264.19275914634,
+            38429.91139434889,
+            38380.221130221136
+          ],
+          "stddev_ns": 1008.6020044274005
+        },
+        "ValueTypes_ProtobufEncode": {
+          "status": "ok",
+          "samples": 3,
+          "iterations": 26,
+          "bytes": 59,
+          "ns_per_op": 6.9166020332298945,
+          "mb_per_sec": 8530.200193179013,
+          "ops_per_sec": 144579664.2911697,
+          "b_per_op": 0,
+          "allocs_per_op": null,
+          "gen0_per_1k": 0.0,
+          "gen1_per_1k": 0.0,
+          "launch_medians_ns": [
+            8.079125343504977,
+            8.075629250711145,
+            7.807274858243848
+          ],
+          "stddev_ns": 0.18968671717454774
+        },
+        "AllTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "iterations": 26,
+          "bytes": 80839,
+          "ns_per_op": 79709.88775510204,
+          "mb_per_sec": 1014.1652720471393,
+          "ops_per_sec": 12545.495021550729,
+          "b_per_op": 394952,
+          "allocs_per_op": null,
+          "gen0_per_1k": 46.954314720812185,
+          "gen1_per_1k": 1.2690355329949239,
+          "launch_medians_ns": [
+            79748.13329081633,
+            79307.04166666667,
+            80804.70717005077
+          ],
+          "stddev_ns": 555.9250740893758
+        },
+        "ValueTypes_ProtobufDecode": {
+          "status": "ok",
+          "samples": 3,
+          "iterations": 26,
+          "bytes": 59,
+          "ns_per_op": 17.06394830322671,
+          "mb_per_sec": 3457.5819705714525,
+          "ops_per_sec": 58603084.246973775,
+          "b_per_op": 0,
+          "allocs_per_op": null,
+          "gen0_per_1k": 0.0,
+          "gen1_per_1k": 0.0,
+          "launch_medians_ns": [
+            18.535754126944262,
+            18.559980245121757,
+            18.638858952157115
+          ],
+          "stddev_ns": 0.11982506420281651
+        },
+        "AllTypes_JSONEncodeToArray": {
+          "status": "ok",
+          "samples": 3,
+          "iterations": 26,
+          "bytes": 128234,
+          "ns_per_op": 108493.72284482759,
+          "mb_per_sec": 1181.9485647423658,
+          "ops_per_sec": 9217.123108866337,
+          "b_per_op": 131348,
+          "allocs_per_op": null,
+          "gen0_per_1k": 41.52097902097902,
+          "gen1_per_1k": 41.52097902097902,
+          "launch_medians_ns": [
+            108154.4900862069,
+            108534.87780172413,
+            111024.51201923078
+          ],
+          "stddev_ns": 1308.901403767072
+        },
+        "AllTypes_ProtobufEncodeToArray": {
+          "status": "ok",
+          "samples": 3,
+          "iterations": 27,
+          "bytes": 80839,
+          "ns_per_op": 43691.59836350975,
+          "mb_per_sec": 1850.2184179078909,
+          "ops_per_sec": 22887.695517112912,
+          "b_per_op": 80864,
+          "allocs_per_op": null,
+          "gen0_per_1k": 9.453781512605042,
+          "gen1_per_1k": 0.0,
+          "launch_medians_ns": [
+            43681.86725278551,
+            43936.46631267409,
+            43672.87797619047
+          ],
+          "stddev_ns": 318.1828382467929
+        },
+        "AllTypes_JSONDecodeFresh": {
+          "status": "ok",
+          "samples": 3,
+          "iterations": 28,
+          "bytes": 128234,
+          "ns_per_op": 133731.45886752137,
+          "mb_per_sec": 958.8918051588196,
+          "ops_per_sec": 7477.672108479963,
+          "b_per_op": 502320,
+          "allocs_per_op": null,
+          "gen0_per_1k": 59.82905982905983,
+          "gen1_per_1k": 1.0683760683760684,
+          "launch_medians_ns": [
+            151216.798828125,
+            133447.69444444444,
+            133654.4468482906
+          ],
+          "stddev_ns": 29017.810370200863
+        },
+        "AllTypes_ProtobufDecodeFresh": {
+          "status": "ok",
+          "samples": 3,
+          "iterations": 29,
+          "bytes": 80839,
+          "ns_per_op": 88825.9375,
+          "mb_per_sec": 910.0832738185285,
+          "ops_per_sec": 11257.972931611332,
+          "b_per_op": 527232,
+          "allocs_per_op": null,
+          "gen0_per_1k": 59.642857142857146,
+          "gen1_per_1k": 29.285714285714285,
+          "launch_medians_ns": [
+            88984.14817415731,
+            88106.98428672316,
+            88828.1175
+          ],
+          "stddev_ns": 1381.1778650150436
+        }
+      },
+      "verify": "ok   BaoHuLu"
+    }
+  }
+}

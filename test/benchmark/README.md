@@ -39,6 +39,8 @@ macOS Apple M5（4 P 核 + 6 E 核）上加入 Rust 库后的完整报告：
   QiWa.Common 流式读取器后，BaoHuLu C# 8 个维度均为第一
 - [`reports_macos_m5_20261226_2002/`](reports_macos_m5_20261226_2002/global.md)：多语言总报告，BaoHuLu 的 golang / rust / csharp
   三个实现与全部 Go 库、C++ simdjson、4 个 Rust 库放在一起，库名带语言后缀
+- [`reports_macos_m5_20261227_1224/`](reports_macos_m5_20261227_1224/global.md)：同上，新增 francoispqt/gojay (golang)
+  （`internal/gojaycodec` 手写 `UnmarshalerJSONObject`/`MarshalerJSONObject`）
 
 C# 版本（BaoHuLu C# 生成代码 vs System.Text.Json / Newtonsoft.Json / SpanJson / Utf8Json /
 Google.Protobuf / protobuf-net / LightProto）位于 [`csharp/`](csharp/)，使用同一份 canonical 输入和
@@ -59,7 +61,8 @@ test/benchmark/
 ├── internal/
 │   ├── benchdata/               # 共享的 AllTypes/ValueTypes 数据与构造函数
 │   ├── benchutil/               # JSON 语义相等校验
-│   └── jxcodec/                 # go-faster/jx 的 schema 专用手写编解码器
+│   ├── jxcodec/                 # go-faster/jx 的 schema 专用手写编解码器
+│   └── gojaycodec/              # francoispqt/gojay 的 (Un)MarshalerJSONObject 手写实现
 ├── baohulu/                     # 每个待测库一个目录，内含 bench_test.go
 ├── encoding_json/
 ├── encoding_json_v2/
@@ -68,6 +71,7 @@ test/benchmark/
 ├── json_iterator/
 ├── segmentio_encoding_json/
 ├── go_faster_jx/
+├── gojay/
 ├── easyjson/
 ├── google_protobuf/
 ├── vtprotobuf/
@@ -104,6 +108,7 @@ test/benchmark/
 | json-iterator/go (golang) | v1.1.12 | JSON（默认 ConfigDefault） |
 | segmentio/encoding/json (golang) | v0.5.4 | JSON |
 | go-faster/jx (golang) | v1.2.0 | JSON（通过 `internal/jxcodec` 手写 schema 专用编解码） |
+| francoispqt/gojay (golang) | v1.2.13 | JSON（通过 `internal/gojaycodec` 手写 `UnmarshalerJSONObject`/`MarshalerJSONObject`） |
 | mailru/easyjson (golang) | v0.9.2 | JSON |
 | google.golang.org/protobuf (golang) | v1.36.11 | Protobuf |
 | planetscale/vtprotobuf (golang) | v0.6.0 | Protobuf |
@@ -239,6 +244,7 @@ python3 scripts/bench_report.py --only sonic_rs --only simd_json --only prost --
 ```bash
 go test ./baohulu -run '^$' -bench . -benchmem -benchtime=1s -count=3
 go test ./go_faster_jx -run '^$' -bench . -benchmem -benchtime=1s -count=3
+go test ./gojay -run '^$' -bench . -benchmem -benchtime=1s -count=3
 ```
 
 运行所有一致性/round-trip 测试：
@@ -408,7 +414,11 @@ python3 scripts/rust_report.py --run --samples 3 --duration-ms 1000 --output-dir
   其它库每个迭代使用零值结构体。`go-faster/jx` 没有反射式解码，`internal/jxcodec` 的手写
   解码器同样写入普通的 `AllTypes`/`ValueTypes`：每次迭代先赋零值，map 按需创建，嵌套消息用
   `new` 分配，字符串/字节/map key 都从输入复制，不使用预分配 map、对象池或 arena，只复用
-  `jx.Decoder` 本身。BaoHuLu 的复用是其 API 设计的一部分，不是遗漏 reset；
+  `jx.Decoder` 本身。`francoispqt/gojay` 同样没有反射式映射，`internal/gojaycodec` 在目标类型及其
+  map/slice 上实现 gojay 的 `UnmarshalerJSONObject` 接口，主指标走安全 API `gojay.UnmarshalJSONObject`
+  （每次调用拷贝一次输入，解码出的字符串和 map key 引用这份拷贝），编码复用同一个 `gojay.Encoder`；
+  不拷贝输入的 `gojay.Unsafe` 只在附录中用于 ValueTypes（gojay 会原地反转义字符串）。
+  BaoHuLu 的复用是其 API 设计的一部分，不是遗漏 reset；
   AllTypes Protobuf decode 的 allocs/op 优势主要来自 map/slice 容量和 parser cache 的复用。
 - **Map 顺序**：Go map 迭代顺序不确定，protobuf/JSON 输出字节顺序可能不同；各库测试用
   `proto.Equal` 或 JSON 语义比较校验，不比较原始字节顺序。

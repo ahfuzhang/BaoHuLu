@@ -2,6 +2,7 @@ package fastjson
 
 import (
 	"fmt"
+	"math/bits"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -81,6 +82,7 @@ func skipWS(s string) string {
 	return skipWSSlow(s)
 }
 
+//go:noinline
 func skipWSSlow(s string) string {
 	if len(s) == 0 || s[0] != 0x20 && s[0] != 0x0A && s[0] != 0x09 && s[0] != 0x0D {
 		return s
@@ -363,19 +365,38 @@ func (c *cache) unescapeStringBestEffort(s string) (bool, string) {
 
 // parseRawKey is similar to parseRawString, but is optimized
 // for small-sized keys without escape sequences.
-func parseRawKey(s string) (string, string, error) { // todo: accounts for 5.17%, worth optimizing
-	for i := range len(s) {
+func parseRawKey(s string) (string, string, error) {
+	// SWAR: test 8 bytes per step for '"' or '\\'.
+	i := 0
+	for i+8 <= len(s) {
+		v := *(*uint64)(unsafe.Add(unsafe.Pointer(unsafe.StringData(s)), i))
+		m := swarZero(v^(swarLo*'"')) | swarZero(v^(swarLo*'\\'))
+		if m != 0 {
+			i += bits.TrailingZeros64(m) >> 3
+			if s[i] == '"' {
+				return s[:i], s[i+1:], nil
+			}
+			return parseRawString(s)
+		}
+		i += 8
+	}
+	for ; i < len(s); i++ {
 		if s[i] == '"' {
-			// Fast path.
 			return s[:i], s[i+1:], nil
 		}
 		if s[i] == '\\' {
-			// Slow path.
 			return parseRawString(s)
 		}
 	}
 	return s, "", fmt.Errorf(`missing closing '"'`)
 }
+
+const (
+	swarLo = 0x0101010101010101
+	swarHi = 0x8080808080808080
+)
+
+func swarZero(v uint64) uint64 { return (v - swarLo) &^ v & swarHi }
 
 func parseRawString(s string) (string, string, error) {
 	n := strings.IndexByte(s, '"')
@@ -409,29 +430,30 @@ func parseRawString(s string) (string, string, error) {
 	}
 }
 
+var numChar = [256]bool{'0': true, '1': true, '2': true, '3': true, '4': true, '5': true, '6': true, '7': true,
+	'8': true, '9': true, '.': true, '-': true, '+': true, 'e': true, 'E': true}
+
 func parseRawNumber(s string) (string, string, error) {
 	// The caller must ensure len(s) > 0
-
-	// Find the end of the number.
-	for i := range len(s) {
-		ch := s[i]
-		if (ch >= '0' && ch <= '9') || ch == '.' || ch == '-' || ch == 'e' || ch == 'E' || ch == '+' {
-			continue
-		}
-		if i == 0 || i == 1 && (s[0] == '-' || s[0] == '+') {
-			if len(s[i:]) >= 3 {
-				xs := s[i : i+3]
-				if strings.EqualFold(xs, "inf") || strings.EqualFold(xs, "nan") {
-					return s[:i+3], s[i+3:], nil
-				}
-			}
-			return "", s, fmt.Errorf("unexpected char: %q", s[:1])
-		}
-		ns := s[:i]
-		s = s[i:]
-		return ns, s, nil
+	i := 0
+	for i < len(s) && numChar[s[i]] {
+		i++
 	}
-	return s, "", nil
+	if i < len(s) && (i == 0 || i == 1 && (s[0] == '-' || s[0] == '+')) {
+		return parseRawNumberSpecial(s, i)
+	}
+	return s[:i], s[i:], nil
+}
+
+//go:noinline
+func parseRawNumberSpecial(s string, i int) (string, string, error) {
+	if len(s[i:]) >= 3 {
+		xs := s[i : i+3]
+		if strings.EqualFold(xs, "inf") || strings.EqualFold(xs, "nan") {
+			return s[:i+3], s[i+3:], nil
+		}
+	}
+	return "", s, fmt.Errorf("unexpected char: %q", s[:1])
 }
 
 // Object represents JSON object.

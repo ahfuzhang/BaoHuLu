@@ -683,6 +683,61 @@ LIBRARIES: list[dict[str, Any]] = [
         },
     },
     {
+        "id": "gojay",
+        "name": "francoispqt/gojay (golang)",
+        "chart_name": "francoispqt/gojay (golang)",
+        "version": "v1.2.13",
+        "language": "Go",
+        "url": "https://github.com/francoispqt/gojay",
+        "package": "./gojay",
+        "capabilities": JSON_CAPS,
+        "api": (
+            "`gojay.UnmarshalJSONObject` / 复用的 `gojay.Encoder.EncodeObject` + `internal/gojaycodec` 手写 "
+            "`UnmarshalerJSONObject`/`MarshalerJSONObject` 实现"
+        ),
+        "implementation": (
+            "gojay 不做反射式结构体映射，类型通过实现 `UnmarshalerJSONObject`（`UnmarshalJSONObject(dec, key)` + "
+            "`NKeys()`）和 `MarshalerJSONObject`（`MarshalJSONObject(enc)` + `IsNil()`）来编解码，map 和 slice "
+            "同样通过在 map/slice 类型上实现这些接口完成；gojay 自带的代码生成器生成的也是这类方法。本 benchmark 在 "
+            "`internal/gojaycodec` 中为 `AllTypes`/`ValueTypes`/`Child` 及各个 map、slice 手写了这些方法"
+            "（`NKeys()` 按 gojay 惯例返回消息字段数，map 返回 0 表示解析全部 key）。"
+            "解码主指标使用安全 API `gojay.UnmarshalJSONObject`：每次调用都把输入拷贝到新分配的缓冲区"
+            "（gojay 会原地反转义字符串，解码出的 string 和 map key 直接引用这份拷贝），目标结构体每次迭代赋零值，"
+            "map 按需创建，嵌套消息用 `new` 分配，decoder 来自 gojay 内部池。编码主指标复用一个 `gojay.Encoder`："
+            "`EncodeObject` 写完后把内部 buffer 交给 writer 并保留容量。gojay 没有 bytes/base64 类型，"
+            "bytes 字段用 `base64` 编码到栈上 buffer 后经 `EmbeddedJSON` 写入，解码时先读字符串再 base64 解码。"
+            "附录给出分配版 `gojay.MarshalJSONObject` 和不拷贝输入的 `gojay.Unsafe.UnmarshalJSONObject`"
+            "（仅 ValueTypes：它没有字符串字段，不会被原地反转义改写）。"
+        ),
+        "performance_notes": (
+            "ValueTypes 解码为 BaoHuLu 的 {{ratio:gojay:ValueTypes_JSONDecode}}"
+            "（goccy/go-json 为 {{ratio:goccy_go_json:ValueTypes_JSONDecode}}）。gojay 单遍扫描、直接写字段，但每次调用都要分配并拷贝一份输入"
+            "（{{allocs:gojay:ValueTypes_JSONDecode}} allocs/op），每个字段还要经过 `nextKey` 逐字节扫描 key、一次接口方法调用"
+            "（`UnmarshalJSONObject`）和对 key 的字符串 `switch`；不拷贝输入的 `Unsafe` 版本（附录）为 "
+            "{{ns:gojay:ValueTypes_JSONDecodeUnsafe}} ns/op。AllTypes 解码为 {{ratio:gojay:AllTypes_JSONDecode}}，"
+            "需要 {{allocs:gojay:AllTypes_JSONDecode}} allocs/op、~{{kb:gojay:AllTypes_JSONDecode}}/op（BaoHuLu "
+            "{{allocs:baohulu:AllTypes_JSONDecode}} allocs/op）。编码复用 encoder 后为 0 allocs/op，但浮点数走 "
+            "`strconv.AppendFloat`、整数 key 先格式化成字符串再写入，AllTypes 编码为 {{ratio:gojay:AllTypes_JSONEncode}}、"
+            "ValueTypes 编码为 {{ratio:gojay:ValueTypes_JSONEncode}}。"
+        ),
+        "why_faster": {
+            "ValueTypes_JSONDecode": (
+                "gojay 在一个游标上单遍扫描字段并直接写入目标结构体；BaoHuLu 先构建 `fastjson` AST（key/value 缓存），"
+                "再用 `Object.Visit` 闭包第二遍访问，`Reset()` 时还要清理 AST 缓存。对 232 字节的小消息，gojay 每次拷贝输入"
+                "（{{allocs:gojay:ValueTypes_JSONDecode}} alloc/op）的代价小于这两遍处理的开销；不拷贝输入的 `Unsafe` 版本为 "
+                "{{ns:gojay:ValueTypes_JSONDecodeUnsafe}} ns/op。"
+            ),
+        },
+        "appendix_notes": {
+            "AllTypes_JSONEncodeAlloc": "`gojay.MarshalJSONObject`：从池中借 encoder，返回新分配的结果切片。",
+            "ValueTypes_JSONEncodeAlloc": "`gojay.MarshalJSONObject`：从池中借 encoder，返回新分配的结果切片。",
+            "ValueTypes_JSONDecodeUnsafe": (
+                "`gojay.Unsafe.UnmarshalJSONObject`：不拷贝输入，0 allocs/op。gojay 会原地反转义字符串，"
+                "所以这个 API 只适用于不再复用的输入；ValueTypes 没有字符串字段，因此可以在循环中重复解码同一份输入。"
+            ),
+        },
+    },
+    {
         "id": "easyjson",
         "name": "mailru/easyjson (golang)",
         "chart_name": "mailru/easyjson (golang)",

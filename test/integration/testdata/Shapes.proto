@@ -39,6 +39,28 @@ message Price {
 
 message Empty {}
 
+// Value-type messages (numbers, bools and enums only): Go decodes them with jsonscan.
+message Flag {
+  bool on = 1;
+}
+
+message Reading {
+  // @jsonName=t
+  sint64 time = 1;
+  State state = 2;
+  float ratio = 3;
+  fixed32 a_rather_long_field_name = 4;
+  uint64 counter = 5;
+  int32 delta = 6;
+}
+
+// Value-type messages nested in another message keep the fastjson path.
+message Series {
+  Reading last = 1;
+  repeated Reading points = 2;
+  map<string, Flag> flags = 3;
+}
+
 enum State {
   STATE_NONE = 0;
   STATE_READY = 1;

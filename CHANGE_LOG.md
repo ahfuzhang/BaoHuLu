@@ -1,3 +1,15 @@
+* 2026-12-27（未发布）：Go 模板中值类型 message 的 JSON 解码改为单遍读取器；修复 fastjson 在 nil arena 上反转义时的 panic。
+  - golang:
+    - 值类型 message（普通对象形式，字段只有数字、bool、枚举，不含 string/bytes/decimal/repeated/map/message）的顶层 `FromJSON` 改用新运行库 `dependencies/golang/jsonscan`：不建语法树，游标从头到尾扫一遍，值直接写入字段；错误粘滞（记录第一个错误并把游标移到末尾），结尾检查一次。
+    - 每个这类 message 生成一个字段名表变量 `_X_jsonKeys`，顺序与 ToJSON 输出相同。解码时先猜下一个 key 是表里的下一项，用两次 8 字节比较确认，不扫描 key 内容；猜错时对 key 的第一个 8 字节做哈希查表。每个字段一行，调用泛型 helper `jsonscan.Int/Uint/Float/Bool`，模板不按类型展开代码。
+    - 数字边扫描边解析。浮点数不超过 15 位有效数字且没有指数时，`尾数/10^n` 是精确结果，与 fastfloat 逐位相同；其余形式交给与原路径相同的 fastfloat 函数。
+    - 行为与原 fastjson 路径一致（旧/新生成代码对 50 万份随机文档、以及 3790 万次 fuzz，接受/拒绝和取值都逐位相同）：null 保持原值；可解析裸 NaN/Inf（ToJSON 会输出）；只有 64 位整数和浮点数接受带引号的数字；32 位整数越界保留低 32 位；未知成员跳过但检查结构；嵌套深度上限 300；顶层 null 报错。不同之处只有错误信息文字（`*jsonscan.Error`，形如 `jsonscan: syntax error at offset N`）。
+    - 这类 message 嵌套在其它 message 中时，仍由父 message 的 fastjson 路径解码（`fromJSONValue` 保留）。
+    - perf: ValueTypes JSON 解码 203.0 ns → 79.7 ns（Apple M5，0 分配；基线已含 8565688 中的 fastjson 解析优化），在 Go 库中排第一（goccy/go-json 137 ns）。key 顺序完全颠倒时 134 ns，带缩进且 key 按字母排序时 163 ns（原路径 203 / 231 ns）。AllTypes 不变。
+    - 生成代码新增依赖包 `dependencies/golang/jsonscan`，生成项目需要使用包含该包的 BaoHuLu 版本。
+    - 测试：`test/integration/testdata/Shapes.proto` 新增值类型 message `Flag`、`Reading`（短 key、改名 key、超过 16 字节的 key、枚举），以及嵌套它们的 `Series`。
+  - bug fix（Go 运行库 fastjson）：没有 string/bytes 字段的 message 解码时 arena 为 nil，带引号且含转义的数字（如 `"1\n"`、`"1"`）在反转义时会触发空指针 panic；int64/uint64/double/float 字段、repeated 元素、map 值都受影响。现在 `fastjson.Arena` 的方法接受 nil receiver，改为分配堆内存；三个方法仍可内联，JSON/Protobuf 解码性能不变。
+
 * 2026-12-26（未发布，分支 `feat/rust-template`）：新增 Rust 模板包；C# JSON 解码改为自研流式读取器。
   - 核心:
     - 模板协议新增语言无关的 `module` 映射：文件级输出，每次生成都覆盖，不受 `@gen_project_file` 控制（用于 Rust 的 `mod.rs`）。新增通用模板函数 `snakeCase`。

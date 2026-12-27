@@ -9,6 +9,9 @@ import (
 
 	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/fastfloat"
 	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/fastjson"
+{{- if isJSONValueTypeMsg .Msg}}
+	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/jsonscan"
+{{- end}}
 {{- if hasDecimalFields .Msg.Fields}}
 	"github.com/govalues/decimal"
 {{- end}}
@@ -954,6 +957,38 @@ func (r *Readonly{{$goName}}) fromJSONValue(obj *fastjson.Object, parser *fastjs
 	return visitErr
 }
 {{- end}}
+{{- if isJSONValueTypeMsg .}}
+
+// _{{$goName}}_jsonKeys lists the JSON names in ToJSON order; a name's index is its case in FromJSON.
+var _{{$goName}}_jsonKeys = jsonscan.NewKeys(
+{{- range .Fields}}
+	NameOf{{$goName}}{{.Name}},
+{{- end}}
+)
+
+// FromJSON decodes src in a single pass, without a parse tree: each value is written
+// straight into its field. Members in ToJSON order are matched without scanning their names.
+// (fromJSONValue above is the decoder used when this message is nested in another one.)
+func (r *Readonly{{$goName}}) FromJSON(src []byte) error {
+	r.rawBufferLen = len(src)
+	var d jsonscan.Decoder
+	var o jsonscan.Obj
+	d.Reset(src)
+	if !d.ObjStart(&o, _{{$goName}}_jsonKeys) {
+		return d.Err()
+	}
+	for {
+		switch d.Next(&o) {
+{{- range $i, $f := .Fields}}
+		case {{$i}}:
+			jsonscan.{{jsonScanFunc $f}}(&d, &r.{{$f.Name}})
+{{- end}}
+		case -1:
+			return d.Done()
+		}
+	}
+}
+{{- else}}
 
 func (r *Readonly{{$goName}}) FromJSON(src []byte) error {
 	r.rawBufferLen = len(src)
@@ -981,5 +1016,6 @@ func (r *Readonly{{$goName}}) FromJSON(src []byte) error {
 	return r.fromJSONValue(obj, parser, r.strArena)
 {{- end}}
 }
+{{- end}}
 {{end -}}
 {{end -}}

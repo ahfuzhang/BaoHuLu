@@ -9,6 +9,7 @@ import (
 
 	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/fastfloat"
 	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/fastjson"
+	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/jsonscan"
 )
 
 // Keep field-dependent imports valid for every message shape.
@@ -329,16 +330,67 @@ func (r *ReadonlyValueTypes) fromJSONValue(obj *fastjson.Object, parser *fastjso
 	return visitErr
 }
 
+// _ValueTypes_jsonKeys lists the JSON names in ToJSON order; a name's index is its case in FromJSON.
+var _ValueTypes_jsonKeys = jsonscan.NewKeys(
+	NameOfValueTypesDoubleValue,
+	NameOfValueTypesInt64Value,
+	NameOfValueTypesUint64Value,
+	NameOfValueTypesSint64Value,
+	NameOfValueTypesFixed64Value,
+	NameOfValueTypesSfixed64Value,
+	NameOfValueTypesFloatValue,
+	NameOfValueTypesInt32Value,
+	NameOfValueTypesUint32Value,
+	NameOfValueTypesSint32Value,
+	NameOfValueTypesFixed32Value,
+	NameOfValueTypesSfixed32Value,
+	NameOfValueTypesStatus,
+	NameOfValueTypesBoolValue,
+)
+
+// FromJSON decodes src in a single pass, without a parse tree: each value is written
+// straight into its field. Members in ToJSON order are matched without scanning their names.
+// (fromJSONValue above is the decoder used when this message is nested in another one.)
 func (r *ReadonlyValueTypes) FromJSON(src []byte) error {
 	r.rawBufferLen = len(src)
-	parser := &r.parser
-	v, err := parser.Parse(unsafe.String(unsafe.SliceData(src), len(src)), r.strArena)
-	if err != nil {
-		return err
+	var d jsonscan.Decoder
+	var o jsonscan.Obj
+	d.Reset(src)
+	if !d.ObjStart(&o, _ValueTypes_jsonKeys) {
+		return d.Err()
 	}
-	obj, err := v.Object()
-	if err != nil {
-		return err
+	for {
+		switch d.Next(&o) {
+		case 0:
+			jsonscan.Float(&d, &r.DoubleValue)
+		case 1:
+			jsonscan.Int(&d, &r.Int64Value)
+		case 2:
+			jsonscan.Uint(&d, &r.Uint64Value)
+		case 3:
+			jsonscan.Int(&d, &r.Sint64Value)
+		case 4:
+			jsonscan.Uint(&d, &r.Fixed64Value)
+		case 5:
+			jsonscan.Int(&d, &r.Sfixed64Value)
+		case 6:
+			jsonscan.Float(&d, &r.FloatValue)
+		case 7:
+			jsonscan.Int(&d, &r.Int32Value)
+		case 8:
+			jsonscan.Uint(&d, &r.Uint32Value)
+		case 9:
+			jsonscan.Int(&d, &r.Sint32Value)
+		case 10:
+			jsonscan.Uint(&d, &r.Fixed32Value)
+		case 11:
+			jsonscan.Int(&d, &r.Sfixed32Value)
+		case 12:
+			jsonscan.Int(&d, &r.Status)
+		case 13:
+			jsonscan.Bool(&d, &r.BoolValue)
+		case -1:
+			return d.Done()
+		}
 	}
-	return r.fromJSONValue(obj, parser, r.strArena)
 }

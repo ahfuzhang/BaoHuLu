@@ -41,6 +41,9 @@ macOS Apple M5（4 P 核 + 6 E 核）上加入 Rust 库后的完整报告：
   三个实现与全部 Go 库、C++ simdjson、4 个 Rust 库放在一起，库名带语言后缀
 - [`reports_macos_m5_20261227_1224/`](reports_macos_m5_20261227_1224/global.md)：同上，新增 francoispqt/gojay (golang)
   （`internal/gojaycodec` 手写 `UnmarshalerJSONObject`/`MarshalerJSONObject`）
+- [`reports_macos_m5_20261227_1646/`](reports_macos_m5_20261227_1646/global.md)：Go 模板的值类型 message 改用单遍读取器
+  `jsonscan` 解码后（`d0ed4a4`）：BaoHuLu (golang) ValueTypes JSON 解码 261.5 ns → 82.7 ns，第 10/15 → 第 2/15
+  （仅次于 BaoHuLu (rust) 的 76.3 ns）；其余维度不变
 
 C# 版本（BaoHuLu C# 生成代码 vs System.Text.Json / Newtonsoft.Json / SpanJson / Utf8Json /
 Google.Protobuf / protobuf-net / LightProto）位于 [`csharp/`](csharp/)，使用同一份 canonical 输入和

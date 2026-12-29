@@ -148,9 +148,10 @@ BOTH_CAPS = {"json_encode": True, "json_decode": True, "protobuf_encode": True, 
 # -cpuprofile` for BaoHuLu, macOS `sample` for the Rust binary) and are labelled so.
 RUST_CONCLUSION = (
     "- **Rust 库对比**：JSON 方面，sonic-rs 的 AllTypes 编码为 BaoHuLu 的 {{ratio:sonic_rs:AllTypes_JSONEncode}}、"
-    "ValueTypes 编码为 {{ratio:sonic_rs:ValueTypes_JSONEncode}}；两个 Rust JSON 库的解码都快于 BaoHuLu"
-    "（AllTypes：simd-json {{ratio:simd_json:AllTypes_JSONDecode}}、sonic-rs {{ratio:sonic_rs:AllTypes_JSONDecode}}；"
-    "ValueTypes：sonic-rs {{ratio:sonic_rs:ValueTypes_JSONDecode}}、simd-json {{ratio:simd_json:ValueTypes_JSONDecode}}），"
+    "ValueTypes 编码为 {{ratio:sonic_rs:ValueTypes_JSONEncode}}；两个 Rust JSON 库的 AllTypes 解码都快于 BaoHuLu"
+    "（simd-json {{ratio:simd_json:AllTypes_JSONDecode}}、sonic-rs {{ratio:sonic_rs:AllTypes_JSONDecode}}），"
+    "ValueTypes 解码 sonic-rs 为 {{ratio:sonic_rs:ValueTypes_JSONDecode}}、simd-json 为 {{ratio:simd_json:ValueTypes_JSONDecode}}"
+    "（BaoHuLu 对值类型 message 用单遍读取器 `jsonscan`），"
     "但 AllTypes 解码要 {{allocs:simd_json:AllTypes_JSONDecode}}～{{allocs:sonic_rs:AllTypes_JSONDecode}} allocs/op"
     "（BaoHuLu {{allocs:baohulu:AllTypes_JSONDecode}}）。Protobuf 方面，quick-protobuf 的 AllTypes 编码为 BaoHuLu 的 "
     "{{ratio:quick_protobuf:AllTypes_ProtobufEncode}}、prost 为 {{ratio:prost:AllTypes_ProtobufEncode}}；其余 3 个 Protobuf 维度 "
@@ -202,8 +203,7 @@ RUST_SONIC_WHY = {
         "（{{allocs:sonic_rs:AllTypes_JSONDecode}} allocs/op），但单遍解析省下的时间更多。"
     ),
     "ValueTypes_JSONDecode": (
-        "232 字节的纯标量消息：serde 生成的字段匹配 + SIMD 空白/字符串扫描直接写入结构体，0 allocs/op，"
-        "固定开销远低于 BaoHuLu 的 `fastjson` AST 构建 + `Object.Visit`。"
+        "232 字节的纯标量消息：serde 生成的字段匹配 + SIMD 空白/字符串扫描直接写入结构体，0 allocs/op。"
     ),
 }
 
@@ -355,7 +355,9 @@ RUST_BHL_WHY = {
     ),
     "ValueTypes_JSONDecode": (
         "单遍流式扫描直接写字段：读取器只有两个指针、整个循环在寄存器中；字段名字比较；整数逐位累加、浮点数走 Clinger 快速路径"
-        "（尾数 < 2^53 且 |指数| ≤ 22 时一次乘/除即为正确舍入结果）。Go 版需要先构建 fastjson AST。"
+        "（尾数 < 2^53 且 |指数| ≤ 22 时一次乘/除即为正确舍入结果）。Go 版（`jsonscan`）同样单遍读取，"
+        "并按 ToJSON 顺序预测字段名；差别在调用方式：Go 版每个成员调用一次非内联的 `Next` 和一个泛型 helper，"
+        "游标经 `*Decoder` 在内存中读写。"
     ),
     "AllTypes_ProtobufEncode": (
         "单遍正向写入：map entry 与嵌套 message 的长度前缀先占 1 字节、写完回填（≥128 字节时整体后移一次），"
@@ -395,7 +397,8 @@ CSHARP_BHL_IMPLEMENTATION = (
 )
 CSHARP_BHL_NOTES = (
     "C# 版与 Go 版是同一套设计（写类型/只读类型分离、编码追加到调用方 buffer、解码复用 `Readonly*` + `Reset()`），"
-    "最大的差别在 JSON 解码：Go 版先用 fastjson 建 AST 再遍历，C# 版是单遍流式读取，AllTypes / ValueTypes JSON 解码分别为 "
+    "最大的差别在 JSON 解码：C# 版全部是单遍流式读取；Go 版只有值类型 message（如 ValueTypes）用单遍读取器 `jsonscan`，"
+    "其它 message 先用 fastjson 建 AST 再遍历。AllTypes / ValueTypes JSON 解码分别为 "
     "BaoHuLu (golang) 的 {{ratio:baohulu_csharp:AllTypes_JSONDecode}} / {{ratio:baohulu_csharp:ValueTypes_JSONDecode}}。"
     ".NET 没有 Go 那样的 allocs/op 计数，表中 allocs/op 为 N/A；B/op 是 BenchmarkDotNet `MemoryDiagnoser` 统计的托管堆分配。"
     "AllTypes 解码每次分配 {{kb:baohulu_csharp:AllTypes_JSONDecode}}（JSON）/ {{kb:baohulu_csharp:AllTypes_ProtobufDecode}}（protobuf），"
@@ -412,7 +415,7 @@ CSHARP_BHL_WHY = {
     ),
     "ValueTypes_JSONDecode": (
         "同样单遍流式读取 14 个标量字段：读取位置保存在局部变量中（.NET JIT 不会把经 `ref` 传入的结构体字段放进寄存器），"
-        "`Peek` 对无空白的紧凑 JSON 有快速路径，0 B/op；Go 版要先建 fastjson AST。"
+        "`Peek` 对无空白的紧凑 JSON 有快速路径，0 B/op。"
     ),
     "AllTypes_ProtobufEncode": (
         "与 Go 版算法相同（嵌套 message / map entry 先算 `ProtobufSize()` 再写入），差别在 map 遍历：Go 每个元素一次非内联的 "
@@ -438,6 +441,10 @@ BAOHULU_GAP_NOTES = {
     ("baohulu_csharp", "ValueTypes_ProtobufEncode"): (
         "两者都按最大长度一次预留后写入 14 个标量；Go 版的写入全部使用无边界检查的 `PutVarintNoCheck` / `PutFixed*NoCheck`。"
     ),
+    ("baohulu_csharp", "ValueTypes_JSONDecode"): (
+        "两者都是单遍读取、0 B/op。差别在字段名匹配：Go 版按 ToJSON 顺序预测下一个字段名，两次 8 字节比较即可确认，"
+        "不扫描 key；C# 版 `NextMember` 先扫出成员名，再依次与各字段名 `SequenceEqual`（第 k 个字段要比较 k 次）。"
+    ),
     ("baohulu_csharp", "AllTypes_ProtobufDecode"): (
         "C# 版每个字符串/bytes 单独分配，`Reset()` 丢弃嵌套 wrapper，每次分配 {{kb:baohulu_csharp:AllTypes_ProtobufDecode}}；"
         "Go 版字符串集中分配在 arena 中（{{kb:baohulu:AllTypes_ProtobufDecode}}，{{allocs:baohulu:AllTypes_ProtobufDecode}} allocs/op）。"
@@ -457,15 +464,18 @@ LIBRARIES: list[dict[str, Any]] = [
         "api": "生成代码：`ToJSON` / `FromJSON` / `ToProtobuf` / `FromProtobuf`，配合 `Readonly*` + `Reset()` 复用状态",
         "implementation": (
             "BaoHuLu 是 schema 驱动的 Go 代码生成器。JSON 编码直接向调用方 buffer append，"
-            "不经过反射；JSON 解码使用内置的 `fastjson` parser/AST，并通过 `Readonly*` 对象复用 "
-            "parser cache 以及 map/slice 的底层容量（`Reset()` 会释放 `strArena`，下次解码重新创建）。"
+            "不经过反射。JSON 解码分两种：值类型 message（字段只有数字、bool、枚举，如 ValueTypes）的 `FromJSON` "
+            "使用内置的单遍读取器 `jsonscan`，不建 AST，游标从头扫到尾、值直接写入字段；按 ToJSON 输出顺序预测下一个字段名，"
+            "用两次 8 字节比较确认，猜错时按 key 的第一个 8 字节查哈希表。其它 message（如 AllTypes）使用内置的 "
+            "`fastjson` parser/AST，并通过 `Readonly*` 对象复用 parser cache 以及 map/slice 的底层容量"
+            "（`Reset()` 会释放 `strArena`，下次解码重新创建）。"
             "Protobuf 编码根据消息形状选择路径：所有字段均为定长标量的消息在 `ToProtobuf` 中预留最大编码上界后"
             "单遍前向写入（`PutVarintNoCheck` / `PutFixed*NoCheck`），含 map/嵌套 message 的消息使用 "
             "`ToProtobufByAppend`；`ToProtobufVT` 作为 backward-fill 对照保留在附录。"
             "Protobuf 解码同样使用 `Readonly*` 复用 parser cache 和 map/slice 容量，并在 `Reset()` 中清空 map。"
         ),
         "performance_notes": (
-            "BaoHuLu 在 JSON 编码和全部 4 个 Protobuf 维度上排名第一。AllTypes Protobuf 解码利用 "
+            "AllTypes Protobuf 解码利用 "
             "`Readonly*` + `Reset()` 复用 map/slice 容量和 parser cache，把分配控制在 "
             "{{allocs:baohulu:AllTypes_ProtobufDecode}} allocs/op"
             "（B/op 中约 60%–70% 来自每次 `Reset()` 后重建的字符串 arena），远低于通用生成器的数千次分配。"
@@ -473,7 +483,9 @@ LIBRARIES: list[dict[str, Any]] = [
             "（vtprotobuf {{ns:vtprotobuf:ValueTypes_ProtobufEncode}}、gogo {{ns:gogo_protobuf:ValueTypes_ProtobufEncode}} ns/op），"
             "解码为 {{ns:baohulu:ValueTypes_ProtobufDecode}} ns/op"
             "（vtprotobuf {{ns:vtprotobuf:ValueTypes_ProtobufDecode}}、gogo {{ns:gogo_protobuf:ValueTypes_ProtobufDecode}} ns/op）。"
-            "JSON 解码仍受 `fastjson` AST 构建影响，在 AllTypes 和 ValueTypes 上分别落后于直接扫描/专用解码器。"
+            "ValueTypes JSON 解码走单遍读取器 `jsonscan`：{{ns:baohulu:ValueTypes_JSONDecode}} ns/op、"
+            "{{allocs:baohulu:ValueTypes_JSONDecode}} allocs/op；AllTypes JSON 解码仍先构建 `fastjson` AST 再遍历"
+            "（{{ns:baohulu:AllTypes_JSONDecode}} ns/op）。"
         ),
         "platform_overrides": {
             "linux/amd64": {
@@ -489,7 +501,8 @@ LIBRARIES: list[dict[str, Any]] = [
                     "ValueTypes 解码为 {{ns:baohulu:ValueTypes_ProtobufDecode}} ns/op"
                     "（vtprotobuf {{ns:vtprotobuf:ValueTypes_ProtobufDecode}}、gogo {{ns:gogo_protobuf:ValueTypes_ProtobufDecode}} ns/op），"
                     "AllTypes 解码为 {{ns:baohulu:AllTypes_ProtobufDecode}} ns/op。"
-                    "JSON 解码仍需先构建 `fastjson` AST，在 ValueTypes 这类小消息上落后于直接扫描写字段的库。"
+                    "ValueTypes JSON 解码走单遍读取器 `jsonscan`（{{ns:baohulu:ValueTypes_JSONDecode}} ns/op），"
+                    "AllTypes JSON 解码仍先构建 `fastjson` AST 再遍历。"
                 ),
             },
         },
@@ -591,15 +604,14 @@ LIBRARIES: list[dict[str, Any]] = [
             "减少接口调用和分配。对简单标量结构体有很好的内联/零分配表现。"
         ),
         "performance_notes": (
-            "ValueTypes 解码是 goccy 的强项：14 个标量字段可以直接扫描写入，0 allocs/op，快于 BaoHuLu "
-            "先构建 `fastjson` AST 再访问字段的路径。但 AllTypes 的 15 个 map、嵌套对象和大量 key "
-            "仍需要约 2,519 allocs/op，复杂结构优势不如 BaoHuLu。"
+            "ValueTypes 解码是 goccy 的强项：14 个标量字段直接扫描写入，0 allocs/op，为 BaoHuLu 的 "
+            "{{ratio:goccy_go_json:ValueTypes_JSONDecode}}。但 AllTypes 的 15 个 map、嵌套对象和大量 key "
+            "需要约 {{allocs:goccy_go_json:AllTypes_JSONDecode}} allocs/op。"
         ),
         "why_faster": {
             "ValueTypes_JSONDecode": (
                 "goccy/go-json 对 14 个标量字段的简单结构体走直接字节扫描/反射缓存路径，"
-                "不需要像 BaoHuLu 那样先把整个 JSON 解析成 `fastjson` 的 Value/Object 缓存再第二遍 "
-                "`Object.Visit` 写字段；同时该用例 0 allocs/op，固定开销更低。"
+                "单遍写入字段，0 allocs/op。"
             ),
         },
     },
@@ -643,7 +655,7 @@ LIBRARIES: list[dict[str, Any]] = [
         "why_faster": {
             "ValueTypes_JSONDecode": (
                 "segmentio/encoding/json 的手写扫描器配合反射字段缓存，可以直接把 232 字节 JSON 写入 "
-                "14 个标量字段，避免 BaoHuLu 的 `fastjson` AST 构建和第二次遍历；小消息上固定开销更低。"
+                "14 个标量字段，单遍写入，0 allocs/op。"
             ),
         },
     },
@@ -665,7 +677,8 @@ LIBRARIES: list[dict[str, Any]] = [
             "对象池或 arena），只复用 `jx.Decoder`；直接按 key 扫描字段，不构建 AST。"
         ),
         "performance_notes": (
-            "jx 解码不构建 AST，ValueTypes（纯标量、0 allocs/op）JSON decode 的固定开销低于 BaoHuLu；"
+            "jx 解码不构建 AST，ValueTypes（纯标量、0 allocs/op）JSON decode 为 BaoHuLu 的 "
+            "{{ratio:go_faster_jx:ValueTypes_JSONDecode}}；"
             "AllTypes 解码需要为每个 map、嵌套消息、字符串和字节切片分配内存，分配成本与 easyjson "
             "等生成式解码器同一量级。其编码输出把 `\\b`/`\\f` 转义为 `\\u0008`/`\\u000c`，AllTypes 输出"
             "比 canonical JSON 多 24 字节。本报告 MB/s 仍按 canonical 数据大小计算，且语义一致性测试通过。"
@@ -677,8 +690,7 @@ LIBRARIES: list[dict[str, Any]] = [
                 "构建 `fastjson` AST 的开销。"
             ),
             "ValueTypes_JSONDecode": (
-                "ValueTypes 只有 14 个标量字段；jx 的专用扫描器不需要 AST，直接读取字段并写入零值结构体，"
-                "固定开销低于 BaoHuLu 的 `fastjson` AST 构建 + `Object.Visit` 路径。"
+                "ValueTypes 只有 14 个标量字段；jx 的专用扫描器不需要 AST，直接读取字段并写入零值结构体，0 allocs/op。"
             ),
         },
     },
@@ -722,9 +734,8 @@ LIBRARIES: list[dict[str, Any]] = [
         ),
         "why_faster": {
             "ValueTypes_JSONDecode": (
-                "gojay 在一个游标上单遍扫描字段并直接写入目标结构体；BaoHuLu 先构建 `fastjson` AST（key/value 缓存），"
-                "再用 `Object.Visit` 闭包第二遍访问，`Reset()` 时还要清理 AST 缓存。对 232 字节的小消息，gojay 每次拷贝输入"
-                "（{{allocs:gojay:ValueTypes_JSONDecode}} alloc/op）的代价小于这两遍处理的开销；不拷贝输入的 `Unsafe` 版本为 "
+                "gojay 在一个游标上单遍扫描字段并直接写入目标结构体；每次调用拷贝一份输入"
+                "（{{allocs:gojay:ValueTypes_JSONDecode}} alloc/op），不拷贝输入的 `Unsafe` 版本为 "
                 "{{ns:gojay:ValueTypes_JSONDecodeUnsafe}} ns/op。"
             ),
         },
@@ -903,7 +914,8 @@ LIBRARIES: list[dict[str, Any]] = [
         "performance_notes": (
             "主指标使用 DOM parse + 完整遍历，最接近 `simdjson-go` 的 Parse+walk 语义，也避免只测 parse "
             "而高估解码能力。C++ simdjson 的 SIMD 结构索引、内部 buffer 复用和“不物化 Go 结构体”使它"
-            "在 JSON decode 上超过 BaoHuLu；附录中的 parse-only 更快，on-demand 在 ValueTypes 上更快、"
+            "在 AllTypes JSON decode 上超过 BaoHuLu（ValueTypes 为 {{ratio:simdjson:ValueTypes_JSONDecode}}）；"
+            "附录中的 parse-only 更快，on-demand 在 ValueTypes 上更快、"
             "在 AllTypes 上与 DOM 接近，但都不等同于把数据解码成 Go struct。"
         ),
         "why_faster": {
@@ -915,8 +927,8 @@ LIBRARIES: list[dict[str, Any]] = [
             ),
             "ValueTypes_JSONDecode": (
                 "ValueTypes 只有 232 字节；simdjson 的 SIMD 结构索引固定开销极低，DOM parse + 遍历"
-                "只读取 14 个标量，不物化 Go 结构体。相比 BaoHuLu 的 `fastjson` AST 构建，"
-                "simdjson 更接近“解析并读取全部值”的下限。"
+                "只读取 14 个标量，不物化 Go 结构体，"
+                "更接近“解析并读取全部值”的下限。"
             ),
         },
         "platform_overrides": {
@@ -929,7 +941,7 @@ LIBRARIES: list[dict[str, Any]] = [
                 "performance_notes": (
                     "主指标使用 DOM parse + 完整遍历，最接近 `simdjson-go` 的 Parse+walk 语义，也避免只测 parse "
                     "而高估解码能力。C++ simdjson 的 SIMD 结构索引、内部 buffer 复用和“不物化 Go 结构体”使它"
-                    "在 JSON decode 上超过 BaoHuLu；附录中的 parse-only 更快，on-demand 在本机两种输入上都与 DOM 接近"
+                    "在 AllTypes JSON decode 上超过 BaoHuLu；附录中的 parse-only 更快，on-demand 在本机两种输入上都与 DOM 接近"
                     "（差异在 ±3% 以内，快慢方向随运行波动）。Go 版 `minio/simdjson-go` 则明显慢于 C++ 版，也慢于 BaoHuLu："
                     "本次 AllTypes 为 {{ratio:simdjson_go:AllTypes_JSONDecode}}（{{allocs:simdjson_go:AllTypes_JSONDecode}} allocs/op），"
                     "ValueTypes 为 {{ratio:simdjson_go:ValueTypes_JSONDecode}}（{{allocs:simdjson_go:ValueTypes_JSONDecode}} allocs/op），"
@@ -944,8 +956,8 @@ LIBRARIES: list[dict[str, Any]] = [
                     ),
                     "ValueTypes_JSONDecode": (
                         "ValueTypes 只有 232 字节；simdjson 的 SIMD 结构索引固定开销极低，DOM parse + 遍历"
-                        "只读取 14 个标量，不物化 Go 结构体。相比 BaoHuLu 的 `fastjson` AST 构建，"
-                        "simdjson 更接近“解析并读取全部值”的下限。"
+                        "只读取 14 个标量，不物化 Go 结构体，"
+                        "更接近“解析并读取全部值”的下限。"
                     ),
                 },
             },

@@ -1,0 +1,1063 @@
+# command (cwd test/benchmark/csharp): taskpolicy -t 0 -l 0 dotnet bin/Release/net10.0/BaoHuLu.CSharpBench.dll --filter *.NewtonsoftJsonBenchmarks.* --launchCount 3 --warmupCount 5 --iterationCount 10 --iterationTime 250 --artifacts <dir>
+// Validating benchmarks:
+// ***** BenchmarkRunner: Start   *****
+// ***** Found 5 benchmark(s) in total *****
+// ***** Building 1 exe(s) in Parallel: Start   *****
+// start dotnet  restore --nodeReuse:false /p:UseSharedCompilation=false /p:Deterministic=true /p:Optimize=true /p:ArtifactsPath="/Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/" /p:OutDir="/Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0/" /p:OutputPath="/Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0/" /p:PublishDir="/Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/publish/" in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1
+// command took 3.35 sec and exited with 0
+// start dotnet  build -c Release --no-restore --nodeReuse:false /p:UseSharedCompilation=false /p:Deterministic=true /p:Optimize=true /p:ArtifactsPath="/Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/" /p:OutDir="/Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0/" /p:OutputPath="/Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0/" /p:PublishDir="/Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/publish/" --output "/Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0/" in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1
+// command took 1.71 sec and exited with 0
+// ***** Done, took 00:00:05 (5.08 sec)   *****
+// Found 5 benchmarks:
+//   NewtonsoftJsonBenchmarks.AllTypes_JSONEncode: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+//   NewtonsoftJsonBenchmarks.ValueTypes_JSONEncode: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+//   NewtonsoftJsonBenchmarks.AllTypes_JSONDecode: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+//   NewtonsoftJsonBenchmarks.ValueTypes_JSONDecode: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+//   NewtonsoftJsonBenchmarks.AllTypes_JSONEncodeToString: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+// **************************
+// Benchmark: NewtonsoftJsonBenchmarks.AllTypes_JSONEncode: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+// *** Execute ***
+// Launch: 1 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.AllTypes_JSONEncode --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 0 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 65250.00 ns, 65.2500 us/op
+WorkloadJitting  1: 1 op, 25188917.00 ns, 25.1889 ms/op
+
+WorkloadPilot    1: 4 op, 6107042.00 ns, 1.5268 ms/op
+WorkloadPilot    2: 164 op, 269616417.00 ns, 1.6440 ms/op
+WorkloadPilot    3: 152 op, 90575667.00 ns, 595.8925 us/op
+WorkloadPilot    4: 420 op, 239483791.00 ns, 570.1995 us/op
+WorkloadPilot    5: 438 op, 122952417.00 ns, 280.7133 us/op
+WorkloadPilot    6: 891 op, 223214666.00 ns, 250.5215 us/op
+WorkloadPilot    7: 998 op, 248743417.00 ns, 249.2419 us/op
+WorkloadPilot    8: 1003 op, 248316542.00 ns, 247.5738 us/op
+WorkloadPilot    9: 1010 op, 253516458.00 ns, 251.0064 us/op
+WorkloadPilot   10: 996 op, 246699416.00 ns, 247.6902 us/op
+WorkloadPilot   11: 1009 op, 250313792.00 ns, 248.0811 us/op
+
+WorkloadWarmup   1: 1009 op, 251231667.00 ns, 248.9908 us/op
+WorkloadWarmup   2: 1009 op, 252412208.00 ns, 250.1608 us/op
+WorkloadWarmup   3: 1009 op, 253696375.00 ns, 251.4335 us/op
+WorkloadWarmup   4: 1009 op, 250541250.00 ns, 248.3065 us/op
+WorkloadWarmup   5: 1009 op, 250774333.00 ns, 248.5375 us/op
+
+// BeforeActualRun
+WorkloadActual   1: 1009 op, 251189709.00 ns, 248.9492 us/op
+WorkloadActual   2: 1009 op, 253810417.00 ns, 251.5465 us/op
+WorkloadActual   3: 1009 op, 255807542.00 ns, 253.5258 us/op
+WorkloadActual   4: 1009 op, 257747708.00 ns, 255.4487 us/op
+WorkloadActual   5: 1009 op, 251253709.00 ns, 249.0126 us/op
+WorkloadActual   6: 1009 op, 250641583.00 ns, 248.4059 us/op
+WorkloadActual   7: 1009 op, 256844792.00 ns, 254.5538 us/op
+WorkloadActual   8: 1009 op, 261252750.00 ns, 258.9224 us/op
+WorkloadActual   9: 1009 op, 250779209.00 ns, 248.5423 us/op
+WorkloadActual  10: 1009 op, 254798708.00 ns, 252.5260 us/op
+
+// AfterActualRun
+WorkloadResult   1: 1009 op, 251189709.00 ns, 248.9492 us/op
+WorkloadResult   2: 1009 op, 253810417.00 ns, 251.5465 us/op
+WorkloadResult   3: 1009 op, 255807542.00 ns, 253.5258 us/op
+WorkloadResult   4: 1009 op, 257747708.00 ns, 255.4487 us/op
+WorkloadResult   5: 1009 op, 251253709.00 ns, 249.0126 us/op
+WorkloadResult   6: 1009 op, 250641583.00 ns, 248.4059 us/op
+WorkloadResult   7: 1009 op, 256844792.00 ns, 254.5538 us/op
+WorkloadResult   8: 1009 op, 261252750.00 ns, 258.9224 us/op
+WorkloadResult   9: 1009 op, 250779209.00 ns, 248.5423 us/op
+WorkloadResult  10: 1009 op, 254798708.00 ns, 252.5260 us/op
+// GC:  35 0 0 296355408 1009
+// Threading:  0 0 1009
+
+// AfterAll
+// Benchmark Process 82739 has exited with code 0.
+// Launch: 2 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.AllTypes_JSONEncode --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 0 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 64166.00 ns, 64.1660 us/op
+WorkloadJitting  1: 1 op, 24895708.00 ns, 24.8957 ms/op
+
+WorkloadPilot    1: 4 op, 6124250.00 ns, 1.5311 ms/op
+WorkloadPilot    2: 163 op, 273984000.00 ns, 1.6809 ms/op
+WorkloadPilot    3: 149 op, 84308959.00 ns, 565.8319 us/op
+WorkloadPilot    4: 442 op, 246767625.00 ns, 558.2978 us/op
+WorkloadPilot    5: 448 op, 121281542.00 ns, 270.7177 us/op
+WorkloadPilot    6: 923 op, 224388000.00 ns, 243.1073 us/op
+WorkloadPilot    7: 1028 op, 256928458.00 ns, 249.9304 us/op
+WorkloadPilot    8: 1000 op, 250253291.00 ns, 250.2533 us/op
+
+WorkloadWarmup   1: 1000 op, 247665959.00 ns, 247.6660 us/op
+WorkloadWarmup   2: 1000 op, 246231583.00 ns, 246.2316 us/op
+WorkloadWarmup   3: 1000 op, 247326667.00 ns, 247.3267 us/op
+WorkloadWarmup   4: 1000 op, 255148250.00 ns, 255.1483 us/op
+WorkloadWarmup   5: 1000 op, 256085167.00 ns, 256.0852 us/op
+
+// BeforeActualRun
+WorkloadActual   1: 1000 op, 253697209.00 ns, 253.6972 us/op
+WorkloadActual   2: 1000 op, 251681917.00 ns, 251.6819 us/op
+WorkloadActual   3: 1000 op, 244007459.00 ns, 244.0075 us/op
+WorkloadActual   4: 1000 op, 244629625.00 ns, 244.6296 us/op
+WorkloadActual   5: 1000 op, 243634333.00 ns, 243.6343 us/op
+WorkloadActual   6: 1000 op, 244414208.00 ns, 244.4142 us/op
+WorkloadActual   7: 1000 op, 253027083.00 ns, 253.0271 us/op
+WorkloadActual   8: 1000 op, 243798083.00 ns, 243.7981 us/op
+WorkloadActual   9: 1000 op, 251143458.00 ns, 251.1435 us/op
+WorkloadActual  10: 1000 op, 245354416.00 ns, 245.3544 us/op
+
+// AfterActualRun
+WorkloadResult   1: 1000 op, 253697209.00 ns, 253.6972 us/op
+WorkloadResult   2: 1000 op, 251681917.00 ns, 251.6819 us/op
+WorkloadResult   3: 1000 op, 244007459.00 ns, 244.0075 us/op
+WorkloadResult   4: 1000 op, 244629625.00 ns, 244.6296 us/op
+WorkloadResult   5: 1000 op, 243634333.00 ns, 243.6343 us/op
+WorkloadResult   6: 1000 op, 244414208.00 ns, 244.4142 us/op
+WorkloadResult   7: 1000 op, 253027083.00 ns, 253.0271 us/op
+WorkloadResult   8: 1000 op, 243798083.00 ns, 243.7981 us/op
+WorkloadResult   9: 1000 op, 251143458.00 ns, 251.1435 us/op
+WorkloadResult  10: 1000 op, 245354416.00 ns, 245.3544 us/op
+// GC:  35 0 0 293712000 1000
+// Threading:  0 0 1000
+
+// AfterAll
+// Benchmark Process 82780 has exited with code 0.
+// Launch: 3 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.AllTypes_JSONEncode --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 0 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 63875.00 ns, 63.8750 us/op
+WorkloadJitting  1: 1 op, 25042083.00 ns, 25.0421 ms/op
+
+WorkloadPilot    1: 4 op, 6174125.00 ns, 1.5435 ms/op
+WorkloadPilot    2: 162 op, 264666083.00 ns, 1.6337 ms/op
+WorkloadPilot    3: 153 op, 80444750.00 ns, 525.7827 us/op
+WorkloadPilot    4: 475 op, 243972917.00 ns, 513.6272 us/op
+WorkloadPilot    5: 487 op, 193562625.00 ns, 397.4592 us/op
+WorkloadPilot    6: 629 op, 159963583.00 ns, 254.3141 us/op
+WorkloadPilot    7: 983 op, 254072125.00 ns, 258.4660 us/op
+WorkloadPilot    8: 967 op, 252114250.00 ns, 260.7179 us/op
+
+WorkloadWarmup   1: 967 op, 249457250.00 ns, 257.9703 us/op
+WorkloadWarmup   2: 967 op, 251829833.00 ns, 260.4238 us/op
+WorkloadWarmup   3: 967 op, 253995000.00 ns, 262.6629 us/op
+WorkloadWarmup   4: 967 op, 245617375.00 ns, 253.9994 us/op
+WorkloadWarmup   5: 967 op, 253472375.00 ns, 262.1224 us/op
+
+// BeforeActualRun
+WorkloadActual   1: 967 op, 260855667.00 ns, 269.7577 us/op
+WorkloadActual   2: 967 op, 247021916.00 ns, 255.4518 us/op
+WorkloadActual   3: 967 op, 258708417.00 ns, 267.5371 us/op
+WorkloadActual   4: 967 op, 245871333.00 ns, 254.2620 us/op
+WorkloadActual   5: 967 op, 253753750.00 ns, 262.4134 us/op
+WorkloadActual   6: 967 op, 258928458.00 ns, 267.7647 us/op
+WorkloadActual   7: 967 op, 259586084.00 ns, 268.4448 us/op
+WorkloadActual   8: 967 op, 258294791.00 ns, 267.1094 us/op
+WorkloadActual   9: 967 op, 258148792.00 ns, 266.9584 us/op
+WorkloadActual  10: 967 op, 245765875.00 ns, 254.1529 us/op
+
+// AfterActualRun
+WorkloadResult   1: 967 op, 260855667.00 ns, 269.7577 us/op
+WorkloadResult   2: 967 op, 247021916.00 ns, 255.4518 us/op
+WorkloadResult   3: 967 op, 258708417.00 ns, 267.5371 us/op
+WorkloadResult   4: 967 op, 245871333.00 ns, 254.2620 us/op
+WorkloadResult   5: 967 op, 253753750.00 ns, 262.4134 us/op
+WorkloadResult   6: 967 op, 258928458.00 ns, 267.7647 us/op
+WorkloadResult   7: 967 op, 259586084.00 ns, 268.4448 us/op
+WorkloadResult   8: 967 op, 258294791.00 ns, 267.1094 us/op
+WorkloadResult   9: 967 op, 258148792.00 ns, 266.9584 us/op
+WorkloadResult  10: 967 op, 245765875.00 ns, 254.1529 us/op
+// GC:  33 0 0 284019504 967
+// Threading:  0 0 967
+
+// AfterAll
+// Benchmark Process 82798 has exited with code 0.
+
+Mean = 254.356 us, StdErr = 1.503 us (0.59%), N = 30, StdDev = 8.233 us
+Min = 243.634 us, Q1 = 248.644 us, Median = 253.276 us, Q3 = 258.055 us, Max = 269.758 us
+IQR = 9.411 us, LowerFence = 234.528 us, UpperFence = 272.171 us
+ConfidenceInterval = [248.855 us; 259.856 us] (CI 99.9%), Margin = 5.500 us (2.16% of Mean)
+Skewness = 0.53, Kurtosis = 2.04, MValue = 2.53
+
+// ** Remained 4 (80.0%) benchmark(s) to run. Estimated finish 2026-12-31 22:32 (0h 1m from now) **
+// **************************
+// Benchmark: NewtonsoftJsonBenchmarks.ValueTypes_JSONEncode: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+// *** Execute ***
+// Launch: 1 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.ValueTypes_JSONEncode --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 1 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 63833.00 ns, 63.8330 us/op
+WorkloadJitting  1: 1 op, 17422041.00 ns, 17.4220 ms/op
+
+WorkloadPilot    1: 4 op, 20875.00 ns, 5.2188 us/op
+WorkloadPilot    2: 47904 op, 89965334.00 ns, 1.8780 us/op
+WorkloadPilot    3: 133118 op, 470791208.00 ns, 3.5366 us/op
+WorkloadPilot    4: 70688 op, 174826416.00 ns, 2.4732 us/op
+WorkloadPilot    5: 101083 op, 40589167.00 ns, 401.5430 ns/op
+WorkloadPilot    6: 622598 op, 234919083.00 ns, 377.3207 ns/op
+WorkloadPilot    7: 662566 op, 249223083.00 ns, 376.1483 ns/op
+WorkloadPilot    8: 664631 op, 249900416.00 ns, 375.9987 ns/op
+WorkloadPilot    9: 664896 op, 250708917.00 ns, 377.0649 ns/op
+WorkloadPilot   10: 663016 op, 249353875.00 ns, 376.0903 ns/op
+WorkloadPilot   11: 664734 op, 251143334.00 ns, 377.8103 ns/op
+
+WorkloadWarmup   1: 664734 op, 250020833.00 ns, 376.1216 ns/op
+WorkloadWarmup   2: 664734 op, 249916583.00 ns, 375.9648 ns/op
+WorkloadWarmup   3: 664734 op, 250691625.00 ns, 377.1307 ns/op
+WorkloadWarmup   4: 664734 op, 249386250.00 ns, 375.1670 ns/op
+WorkloadWarmup   5: 664734 op, 250514459.00 ns, 376.8642 ns/op
+
+// BeforeActualRun
+WorkloadActual   1: 664734 op, 249679500.00 ns, 375.6081 ns/op
+WorkloadActual   2: 664734 op, 249507542.00 ns, 375.3495 ns/op
+WorkloadActual   3: 664734 op, 250150042.00 ns, 376.3160 ns/op
+WorkloadActual   4: 664734 op, 249608459.00 ns, 375.5013 ns/op
+WorkloadActual   5: 664734 op, 249300583.00 ns, 375.0381 ns/op
+WorkloadActual   6: 664734 op, 249424708.00 ns, 375.2248 ns/op
+WorkloadActual   7: 664734 op, 250147792.00 ns, 376.3126 ns/op
+WorkloadActual   8: 664734 op, 251364792.00 ns, 378.1434 ns/op
+WorkloadActual   9: 664734 op, 250926125.00 ns, 377.4835 ns/op
+WorkloadActual  10: 664734 op, 250100708.00 ns, 376.2418 ns/op
+
+// AfterActualRun
+WorkloadResult   1: 664734 op, 249679500.00 ns, 375.6081 ns/op
+WorkloadResult   2: 664734 op, 249507542.00 ns, 375.3495 ns/op
+WorkloadResult   3: 664734 op, 250150042.00 ns, 376.3160 ns/op
+WorkloadResult   4: 664734 op, 249608459.00 ns, 375.5013 ns/op
+WorkloadResult   5: 664734 op, 249300583.00 ns, 375.0381 ns/op
+WorkloadResult   6: 664734 op, 249424708.00 ns, 375.2248 ns/op
+WorkloadResult   7: 664734 op, 250147792.00 ns, 376.3126 ns/op
+WorkloadResult   8: 664734 op, 250926125.00 ns, 377.4835 ns/op
+WorkloadResult   9: 664734 op, 250100708.00 ns, 376.2418 ns/op
+// GC:  65 0 0 547740816 664734
+// Threading:  0 0 664734
+
+// AfterAll
+// Benchmark Process 82799 has exited with code 0.
+// Launch: 2 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.ValueTypes_JSONEncode --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 1 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 64042.00 ns, 64.0420 us/op
+WorkloadJitting  1: 1 op, 17600041.00 ns, 17.6000 ms/op
+
+WorkloadPilot    1: 4 op, 21500.00 ns, 5.3750 us/op
+WorkloadPilot    2: 46512 op, 91288000.00 ns, 1.9627 us/op
+WorkloadPilot    3: 127377 op, 363840833.00 ns, 2.8564 us/op
+WorkloadPilot    4: 87522 op, 354102583.00 ns, 4.0459 us/op
+WorkloadPilot    5: 61791 op, 39927250.00 ns, 646.1661 ns/op
+WorkloadPilot    6: 386897 op, 163968375.00 ns, 423.8037 ns/op
+WorkloadPilot    7: 589896 op, 277143916.00 ns, 469.8183 ns/op
+
+WorkloadWarmup   1: 589896 op, 279392542.00 ns, 473.6302 ns/op
+WorkloadWarmup   2: 589896 op, 281710542.00 ns, 477.5597 ns/op
+WorkloadWarmup   3: 589896 op, 277387916.00 ns, 470.2319 ns/op
+WorkloadWarmup   4: 589896 op, 247529083.00 ns, 419.6148 ns/op
+WorkloadWarmup   5: 589896 op, 259091417.00 ns, 439.2154 ns/op
+
+// BeforeActualRun
+WorkloadActual   1: 589896 op, 266292459.00 ns, 451.4227 ns/op
+WorkloadActual   2: 589896 op, 265788333.00 ns, 450.5681 ns/op
+WorkloadActual   3: 589896 op, 277017459.00 ns, 469.6039 ns/op
+WorkloadActual   4: 589896 op, 280799000.00 ns, 476.0144 ns/op
+WorkloadActual   5: 589896 op, 260579417.00 ns, 441.7379 ns/op
+WorkloadActual   6: 589896 op, 244024042.00 ns, 413.6730 ns/op
+WorkloadActual   7: 589896 op, 255724584.00 ns, 433.5079 ns/op
+WorkloadActual   8: 589896 op, 265542375.00 ns, 450.1512 ns/op
+WorkloadActual   9: 589896 op, 283875042.00 ns, 481.2290 ns/op
+WorkloadActual  10: 589896 op, 274726084.00 ns, 465.7195 ns/op
+
+// AfterActualRun
+WorkloadResult   1: 589896 op, 266292459.00 ns, 451.4227 ns/op
+WorkloadResult   2: 589896 op, 265788333.00 ns, 450.5681 ns/op
+WorkloadResult   3: 589896 op, 277017459.00 ns, 469.6039 ns/op
+WorkloadResult   4: 589896 op, 280799000.00 ns, 476.0144 ns/op
+WorkloadResult   5: 589896 op, 260579417.00 ns, 441.7379 ns/op
+WorkloadResult   6: 589896 op, 244024042.00 ns, 413.6730 ns/op
+WorkloadResult   7: 589896 op, 255724584.00 ns, 433.5079 ns/op
+WorkloadResult   8: 589896 op, 265542375.00 ns, 450.1512 ns/op
+WorkloadResult   9: 589896 op, 283875042.00 ns, 481.2290 ns/op
+WorkloadResult  10: 589896 op, 274726084.00 ns, 465.7195 ns/op
+// GC:  58 0 0 486074304 589896
+// Threading:  0 0 589896
+
+// AfterAll
+// Benchmark Process 82823 has exited with code 0.
+// Launch: 3 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.ValueTypes_JSONEncode --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 1 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 74875.00 ns, 74.8750 us/op
+WorkloadJitting  1: 1 op, 17573500.00 ns, 17.5735 ms/op
+
+WorkloadPilot    1: 4 op, 20208.00 ns, 5.0520 us/op
+WorkloadPilot    2: 49485 op, 92798084.00 ns, 1.8753 us/op
+WorkloadPilot    3: 133314 op, 464228542.00 ns, 3.4822 us/op
+WorkloadPilot    4: 71793 op, 177575333.00 ns, 2.4734 us/op
+WorkloadPilot    5: 101074 op, 38146000.00 ns, 377.4067 ns/op
+WorkloadPilot    6: 662415 op, 246463584.00 ns, 372.0682 ns/op
+WorkloadPilot    7: 671920 op, 250538500.00 ns, 372.8695 ns/op
+WorkloadPilot    8: 670476 op, 249212250.00 ns, 371.6945 ns/op
+WorkloadPilot    9: 672595 op, 250479541.00 ns, 372.4077 ns/op
+
+WorkloadWarmup   1: 672595 op, 249214375.00 ns, 370.5267 ns/op
+WorkloadWarmup   2: 672595 op, 249565209.00 ns, 371.0483 ns/op
+WorkloadWarmup   3: 672595 op, 249218000.00 ns, 370.5320 ns/op
+WorkloadWarmup   4: 672595 op, 249014625.00 ns, 370.2297 ns/op
+WorkloadWarmup   5: 672595 op, 248792917.00 ns, 369.9000 ns/op
+
+// BeforeActualRun
+WorkloadActual   1: 672595 op, 249050917.00 ns, 370.2836 ns/op
+WorkloadActual   2: 672595 op, 248643458.00 ns, 369.6778 ns/op
+WorkloadActual   3: 672595 op, 248741791.00 ns, 369.8240 ns/op
+WorkloadActual   4: 672595 op, 249054583.00 ns, 370.2891 ns/op
+WorkloadActual   5: 672595 op, 249302334.00 ns, 370.6574 ns/op
+WorkloadActual   6: 672595 op, 248721458.00 ns, 369.7938 ns/op
+WorkloadActual   7: 672595 op, 249202167.00 ns, 370.5085 ns/op
+WorkloadActual   8: 672595 op, 248476792.00 ns, 369.4300 ns/op
+WorkloadActual   9: 672595 op, 249470917.00 ns, 370.9081 ns/op
+WorkloadActual  10: 672595 op, 248785542.00 ns, 369.8891 ns/op
+
+// AfterActualRun
+WorkloadResult   1: 672595 op, 249050917.00 ns, 370.2836 ns/op
+WorkloadResult   2: 672595 op, 248643458.00 ns, 369.6778 ns/op
+WorkloadResult   3: 672595 op, 248741791.00 ns, 369.8240 ns/op
+WorkloadResult   4: 672595 op, 249054583.00 ns, 370.2891 ns/op
+WorkloadResult   5: 672595 op, 249302334.00 ns, 370.6574 ns/op
+WorkloadResult   6: 672595 op, 248721458.00 ns, 369.7938 ns/op
+WorkloadResult   7: 672595 op, 249202167.00 ns, 370.5085 ns/op
+WorkloadResult   8: 672595 op, 248476792.00 ns, 369.4300 ns/op
+WorkloadResult   9: 672595 op, 249470917.00 ns, 370.9081 ns/op
+WorkloadResult  10: 672595 op, 248785542.00 ns, 369.8891 ns/op
+// GC:  66 0 0 554218280 672595
+// Threading:  0 0 672595
+
+// AfterAll
+// Benchmark Process 82842 has exited with code 0.
+
+Mean = 400.619 ns, StdErr = 7.564 ns (1.89%), N = 29, StdDev = 40.733 ns
+Min = 369.430 ns, Q1 = 370.509 ns, Median = 375.608 ns, Q3 = 441.738 ns, Max = 481.229 ns
+IQR = 71.229 ns, LowerFence = 263.664 ns, UpperFence = 548.582 ns
+ConfidenceInterval = [372.830 ns; 428.409 ns] (CI 99.9%), Margin = 27.789 ns (6.94% of Mean)
+Skewness = 0.83, Kurtosis = 1.88, MValue = 2.74
+
+// ** Remained 3 (60.0%) benchmark(s) to run. Estimated finish 2026-12-31 22:32 (0h 0m from now) **
+// **************************
+// Benchmark: NewtonsoftJsonBenchmarks.AllTypes_JSONDecode: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+// *** Execute ***
+// Launch: 1 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.AllTypes_JSONDecode --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 2 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 74375.00 ns, 74.3750 us/op
+WorkloadJitting  1: 1 op, 29265292.00 ns, 29.2653 ms/op
+
+WorkloadPilot    1: 4 op, 13234334.00 ns, 3.3086 ms/op
+WorkloadPilot    2: 76 op, 278913250.00 ns, 3.6699 ms/op
+WorkloadPilot    3: 68 op, 253652250.00 ns, 3.7302 ms/op
+
+WorkloadWarmup   1: 68 op, 244975625.00 ns, 3.6026 ms/op
+WorkloadWarmup   2: 68 op, 164206416.00 ns, 2.4148 ms/op
+WorkloadWarmup   3: 68 op, 46723792.00 ns, 687.1146 us/op
+WorkloadWarmup   4: 68 op, 36271333.00 ns, 533.4020 us/op
+WorkloadWarmup   5: 68 op, 36030000.00 ns, 529.8529 us/op
+
+// BeforeActualRun
+WorkloadActual   1: 68 op, 36207375.00 ns, 532.4614 us/op
+WorkloadActual   2: 68 op, 36305250.00 ns, 533.9007 us/op
+WorkloadActual   3: 68 op, 36254000.00 ns, 533.1471 us/op
+WorkloadActual   4: 68 op, 36843625.00 ns, 541.8180 us/op
+WorkloadActual   5: 68 op, 35858334.00 ns, 527.3284 us/op
+WorkloadActual   6: 68 op, 35680625.00 ns, 524.7151 us/op
+WorkloadActual   7: 68 op, 35707792.00 ns, 525.1146 us/op
+WorkloadActual   8: 68 op, 35620125.00 ns, 523.8254 us/op
+WorkloadActual   9: 68 op, 35827042.00 ns, 526.8683 us/op
+WorkloadActual  10: 68 op, 35631291.00 ns, 523.9896 us/op
+
+// AfterActualRun
+WorkloadResult   1: 68 op, 36207375.00 ns, 532.4614 us/op
+WorkloadResult   2: 68 op, 36305250.00 ns, 533.9007 us/op
+WorkloadResult   3: 68 op, 36254000.00 ns, 533.1471 us/op
+WorkloadResult   4: 68 op, 36843625.00 ns, 541.8180 us/op
+WorkloadResult   5: 68 op, 35858334.00 ns, 527.3284 us/op
+WorkloadResult   6: 68 op, 35680625.00 ns, 524.7151 us/op
+WorkloadResult   7: 68 op, 35707792.00 ns, 525.1146 us/op
+WorkloadResult   8: 68 op, 35620125.00 ns, 523.8254 us/op
+WorkloadResult   9: 68 op, 35827042.00 ns, 526.8683 us/op
+WorkloadResult  10: 68 op, 35631291.00 ns, 523.9896 us/op
+// GC:  6 2 0 56825576 68
+// Threading:  0 0 68
+
+// AfterAll
+// Benchmark Process 82843 has exited with code 0.
+// Launch: 2 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.AllTypes_JSONDecode --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 2 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 70000.00 ns, 70.0000 us/op
+WorkloadJitting  1: 1 op, 28554292.00 ns, 28.5543 ms/op
+
+WorkloadPilot    1: 4 op, 12999250.00 ns, 3.2498 ms/op
+WorkloadPilot    2: 77 op, 281531042.00 ns, 3.6562 ms/op
+WorkloadPilot    3: 68 op, 260176792.00 ns, 3.8261 ms/op
+WorkloadPilot    4: 65 op, 236454958.00 ns, 3.6378 ms/op
+WorkloadPilot    5: 69 op, 87621000.00 ns, 1.2699 ms/op
+WorkloadPilot    6: 197 op, 103803834.00 ns, 526.9230 us/op
+WorkloadPilot    7: 474 op, 245586459.00 ns, 518.1149 us/op
+WorkloadPilot    8: 483 op, 248623583.00 ns, 514.7486 us/op
+WorkloadPilot    9: 486 op, 250600959.00 ns, 515.6398 us/op
+
+WorkloadWarmup   1: 486 op, 250361208.00 ns, 515.1465 us/op
+WorkloadWarmup   2: 486 op, 250040500.00 ns, 514.4866 us/op
+WorkloadWarmup   3: 486 op, 252396167.00 ns, 519.3337 us/op
+WorkloadWarmup   4: 486 op, 250876209.00 ns, 516.2062 us/op
+WorkloadWarmup   5: 486 op, 250113792.00 ns, 514.6374 us/op
+
+// BeforeActualRun
+WorkloadActual   1: 486 op, 251475375.00 ns, 517.4390 us/op
+WorkloadActual   2: 486 op, 249876416.00 ns, 514.1490 us/op
+WorkloadActual   3: 486 op, 251807500.00 ns, 518.1224 us/op
+WorkloadActual   4: 486 op, 250049625.00 ns, 514.5054 us/op
+WorkloadActual   5: 486 op, 252868083.00 ns, 520.3047 us/op
+WorkloadActual   6: 486 op, 249600750.00 ns, 513.5818 us/op
+WorkloadActual   7: 486 op, 250015042.00 ns, 514.4342 us/op
+WorkloadActual   8: 486 op, 249433167.00 ns, 513.2370 us/op
+WorkloadActual   9: 486 op, 249348458.00 ns, 513.0627 us/op
+WorkloadActual  10: 486 op, 249017708.00 ns, 512.3821 us/op
+
+// AfterActualRun
+WorkloadResult   1: 486 op, 251475375.00 ns, 517.4390 us/op
+WorkloadResult   2: 486 op, 249876416.00 ns, 514.1490 us/op
+WorkloadResult   3: 486 op, 251807500.00 ns, 518.1224 us/op
+WorkloadResult   4: 486 op, 250049625.00 ns, 514.5054 us/op
+WorkloadResult   5: 486 op, 252868083.00 ns, 520.3047 us/op
+WorkloadResult   6: 486 op, 249600750.00 ns, 513.5818 us/op
+WorkloadResult   7: 486 op, 250015042.00 ns, 514.4342 us/op
+WorkloadResult   8: 486 op, 249433167.00 ns, 513.2370 us/op
+WorkloadResult   9: 486 op, 249348458.00 ns, 513.0627 us/op
+WorkloadResult  10: 486 op, 249017708.00 ns, 512.3821 us/op
+// GC:  48 16 0 406135512 486
+// Threading:  0 0 486
+
+// AfterAll
+// Benchmark Process 82844 has exited with code 0.
+// Launch: 3 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.AllTypes_JSONDecode --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 2 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 67708.00 ns, 67.7080 us/op
+WorkloadJitting  1: 1 op, 29297458.00 ns, 29.2975 ms/op
+
+WorkloadPilot    1: 4 op, 13046167.00 ns, 3.2615 ms/op
+WorkloadPilot    2: 77 op, 284558750.00 ns, 3.6956 ms/op
+WorkloadPilot    3: 68 op, 255506750.00 ns, 3.7575 ms/op
+
+WorkloadWarmup   1: 68 op, 247120167.00 ns, 3.6341 ms/op
+WorkloadWarmup   2: 68 op, 162657417.00 ns, 2.3920 ms/op
+WorkloadWarmup   3: 68 op, 43275708.00 ns, 636.4075 us/op
+WorkloadWarmup   4: 68 op, 34757167.00 ns, 511.1348 us/op
+WorkloadWarmup   5: 68 op, 34521459.00 ns, 507.6685 us/op
+
+// BeforeActualRun
+WorkloadActual   1: 68 op, 34651375.00 ns, 509.5790 us/op
+WorkloadActual   2: 68 op, 34508667.00 ns, 507.4804 us/op
+WorkloadActual   3: 68 op, 34475042.00 ns, 506.9859 us/op
+WorkloadActual   4: 68 op, 35027125.00 ns, 515.1048 us/op
+WorkloadActual   5: 68 op, 34764167.00 ns, 511.2378 us/op
+WorkloadActual   6: 68 op, 34466500.00 ns, 506.8603 us/op
+WorkloadActual   7: 68 op, 34426500.00 ns, 506.2721 us/op
+WorkloadActual   8: 68 op, 34521041.00 ns, 507.6624 us/op
+WorkloadActual   9: 68 op, 34635292.00 ns, 509.3425 us/op
+WorkloadActual  10: 68 op, 34459291.00 ns, 506.7543 us/op
+
+// AfterActualRun
+WorkloadResult   1: 68 op, 34651375.00 ns, 509.5790 us/op
+WorkloadResult   2: 68 op, 34508667.00 ns, 507.4804 us/op
+WorkloadResult   3: 68 op, 34475042.00 ns, 506.9859 us/op
+WorkloadResult   4: 68 op, 34764167.00 ns, 511.2378 us/op
+WorkloadResult   5: 68 op, 34466500.00 ns, 506.8603 us/op
+WorkloadResult   6: 68 op, 34426500.00 ns, 506.2721 us/op
+WorkloadResult   7: 68 op, 34521041.00 ns, 507.6624 us/op
+WorkloadResult   8: 68 op, 34635292.00 ns, 509.3425 us/op
+WorkloadResult   9: 68 op, 34459291.00 ns, 506.7543 us/op
+// GC:  6 2 0 56825576 68
+// Threading:  0 0 68
+
+// AfterAll
+// Benchmark Process 82847 has exited with code 0.
+
+Mean = 517.812 us, StdErr = 1.807 us (0.35%), N = 29, StdDev = 9.730 us
+Min = 506.272 us, Q1 = 509.579 us, Median = 514.434 us, Q3 = 524.715 us, Max = 541.818 us
+IQR = 15.136 us, LowerFence = 486.875 us, UpperFence = 547.419 us
+ConfidenceInterval = [511.174 us; 524.451 us] (CI 99.9%), Margin = 6.638 us (1.28% of Mean)
+Skewness = 0.67, Kurtosis = 2.39, MValue = 2
+
+// ** Remained 2 (40.0%) benchmark(s) to run. Estimated finish 2026-12-31 22:32 (0h 0m from now) **
+// **************************
+// Benchmark: NewtonsoftJsonBenchmarks.ValueTypes_JSONDecode: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+// *** Execute ***
+// Launch: 1 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.ValueTypes_JSONDecode --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 3 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 67625.00 ns, 67.6250 us/op
+WorkloadJitting  1: 1 op, 18921416.00 ns, 18.9214 ms/op
+
+WorkloadPilot    1: 4 op, 47500.00 ns, 11.8750 us/op
+WorkloadPilot    2: 21053 op, 129499167.00 ns, 6.1511 us/op
+WorkloadPilot    3: 40643 op, 182669583.00 ns, 4.4945 us/op
+WorkloadPilot    4: 55624 op, 54899917.00 ns, 986.9825 ns/op
+WorkloadPilot    5: 253297 op, 248369458.00 ns, 980.5464 ns/op
+WorkloadPilot    6: 254960 op, 250761500.00 ns, 983.5327 ns/op
+WorkloadPilot    7: 254186 op, 249591334.00 ns, 981.9240 ns/op
+WorkloadPilot    8: 254602 op, 249681917.00 ns, 980.6754 ns/op
+WorkloadPilot    9: 254926 op, 249356916.00 ns, 978.1541 ns/op
+WorkloadPilot   10: 255583 op, 250244834.00 ns, 979.1138 ns/op
+WorkloadPilot   11: 255333 op, 249977084.00 ns, 979.0238 ns/op
+WorkloadPilot   12: 255356 op, 249806083.00 ns, 978.2660 ns/op
+WorkloadPilot   13: 255554 op, 249519708.00 ns, 976.3874 ns/op
+WorkloadPilot   14: 256046 op, 251200916.00 ns, 981.0773 ns/op
+
+WorkloadWarmup   1: 256046 op, 258502917.00 ns, 1.0096 us/op
+WorkloadWarmup   2: 256046 op, 251496709.00 ns, 982.2325 ns/op
+WorkloadWarmup   3: 256046 op, 248603375.00 ns, 970.9325 ns/op
+WorkloadWarmup   4: 256046 op, 249931209.00 ns, 976.1184 ns/op
+WorkloadWarmup   5: 256046 op, 249632291.00 ns, 974.9510 ns/op
+
+// BeforeActualRun
+WorkloadActual   1: 256046 op, 248498917.00 ns, 970.5245 ns/op
+WorkloadActual   2: 256046 op, 248442542.00 ns, 970.3043 ns/op
+WorkloadActual   3: 256046 op, 248137083.00 ns, 969.1113 ns/op
+WorkloadActual   4: 256046 op, 249357583.00 ns, 973.8781 ns/op
+WorkloadActual   5: 256046 op, 249907083.00 ns, 976.0242 ns/op
+WorkloadActual   6: 256046 op, 250794417.00 ns, 979.4897 ns/op
+WorkloadActual   7: 256046 op, 252243333.00 ns, 985.1485 ns/op
+WorkloadActual   8: 256046 op, 249590833.00 ns, 974.7890 ns/op
+WorkloadActual   9: 256046 op, 249269875.00 ns, 973.5355 ns/op
+WorkloadActual  10: 256046 op, 248002208.00 ns, 968.5846 ns/op
+
+// AfterActualRun
+WorkloadResult   1: 256046 op, 248498917.00 ns, 970.5245 ns/op
+WorkloadResult   2: 256046 op, 248442542.00 ns, 970.3043 ns/op
+WorkloadResult   3: 256046 op, 248137083.00 ns, 969.1113 ns/op
+WorkloadResult   4: 256046 op, 249357583.00 ns, 973.8781 ns/op
+WorkloadResult   5: 256046 op, 249907083.00 ns, 976.0242 ns/op
+WorkloadResult   6: 256046 op, 250794417.00 ns, 979.4897 ns/op
+WorkloadResult   7: 256046 op, 249590833.00 ns, 974.7890 ns/op
+WorkloadResult   8: 256046 op, 249269875.00 ns, 973.5355 ns/op
+WorkloadResult   9: 256046 op, 248002208.00 ns, 968.5846 ns/op
+// GC:  187 2 0 1567042128 256046
+// Threading:  0 0 256046
+
+// AfterAll
+// Benchmark Process 82848 has exited with code 0.
+// Launch: 2 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.ValueTypes_JSONDecode --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 3 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 67125.00 ns, 67.1250 us/op
+WorkloadJitting  1: 1 op, 18831083.00 ns, 18.8311 ms/op
+
+WorkloadPilot    1: 4 op, 46041.00 ns, 11.5103 us/op
+WorkloadPilot    2: 21720 op, 131256750.00 ns, 6.0431 us/op
+WorkloadPilot    3: 41369 op, 187409084.00 ns, 4.5302 us/op
+WorkloadPilot    4: 55185 op, 53185500.00 ns, 963.7673 ns/op
+WorkloadPilot    5: 259399 op, 245459458.00 ns, 946.2622 ns/op
+WorkloadPilot    6: 264197 op, 251085709.00 ns, 950.3731 ns/op
+WorkloadPilot    7: 263055 op, 253379042.00 ns, 963.2170 ns/op
+WorkloadPilot    8: 259547 op, 250332541.00 ns, 964.4979 ns/op
+
+WorkloadWarmup   1: 259547 op, 248128458.00 ns, 956.0059 ns/op
+WorkloadWarmup   2: 259547 op, 245769458.00 ns, 946.9170 ns/op
+WorkloadWarmup   3: 259547 op, 246504625.00 ns, 949.7495 ns/op
+WorkloadWarmup   4: 259547 op, 246323291.00 ns, 949.0508 ns/op
+WorkloadWarmup   5: 259547 op, 247627916.00 ns, 954.0774 ns/op
+
+// BeforeActualRun
+WorkloadActual   1: 259547 op, 247210959.00 ns, 952.4709 ns/op
+WorkloadActual   2: 259547 op, 247002541.00 ns, 951.6679 ns/op
+WorkloadActual   3: 259547 op, 247602417.00 ns, 953.9791 ns/op
+WorkloadActual   4: 259547 op, 246724875.00 ns, 950.5981 ns/op
+WorkloadActual   5: 259547 op, 247179000.00 ns, 952.3477 ns/op
+WorkloadActual   6: 259547 op, 247409958.00 ns, 953.2376 ns/op
+WorkloadActual   7: 259547 op, 248740333.00 ns, 958.3634 ns/op
+WorkloadActual   8: 259547 op, 248886583.00 ns, 958.9268 ns/op
+WorkloadActual   9: 259547 op, 248132792.00 ns, 956.0226 ns/op
+WorkloadActual  10: 259547 op, 247544250.00 ns, 953.7550 ns/op
+
+// AfterActualRun
+WorkloadResult   1: 259547 op, 247210959.00 ns, 952.4709 ns/op
+WorkloadResult   2: 259547 op, 247002541.00 ns, 951.6679 ns/op
+WorkloadResult   3: 259547 op, 247602417.00 ns, 953.9791 ns/op
+WorkloadResult   4: 259547 op, 246724875.00 ns, 950.5981 ns/op
+WorkloadResult   5: 259547 op, 247179000.00 ns, 952.3477 ns/op
+WorkloadResult   6: 259547 op, 247409958.00 ns, 953.2376 ns/op
+WorkloadResult   7: 259547 op, 248740333.00 ns, 958.3634 ns/op
+WorkloadResult   8: 259547 op, 248886583.00 ns, 958.9268 ns/op
+WorkloadResult   9: 259547 op, 248132792.00 ns, 956.0226 ns/op
+WorkloadResult  10: 259547 op, 247544250.00 ns, 953.7550 ns/op
+// GC:  189 2 0 1588468680 259547
+// Threading:  0 0 259547
+
+// AfterAll
+// Benchmark Process 82878 has exited with code 0.
+// Launch: 3 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.ValueTypes_JSONDecode --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 3 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 75208.00 ns, 75.2080 us/op
+WorkloadJitting  1: 1 op, 18994958.00 ns, 18.9950 ms/op
+
+WorkloadPilot    1: 4 op, 45208.00 ns, 11.3020 us/op
+WorkloadPilot    2: 22120 op, 132914875.00 ns, 6.0088 us/op
+WorkloadPilot    3: 41606 op, 186154041.00 ns, 4.4742 us/op
+WorkloadPilot    4: 55876 op, 54175708.00 ns, 969.5703 ns/op
+WorkloadPilot    5: 257846 op, 247229125.00 ns, 958.8247 ns/op
+WorkloadPilot    6: 260736 op, 250627667.00 ns, 961.2315 ns/op
+WorkloadPilot    7: 260083 op, 249376333.00 ns, 958.8337 ns/op
+WorkloadPilot    8: 260733 op, 249624333.00 ns, 957.3945 ns/op
+WorkloadPilot    9: 261125 op, 249773791.00 ns, 956.5296 ns/op
+WorkloadPilot   10: 261361 op, 250405250.00 ns, 958.0819 ns/op
+WorkloadPilot   11: 260938 op, 249017542.00 ns, 954.3169 ns/op
+WorkloadPilot   12: 261967 op, 249978916.00 ns, 954.2382 ns/op
+WorkloadPilot   13: 261989 op, 250138584.00 ns, 954.7675 ns/op
+
+WorkloadWarmup   1: 261989 op, 250893875.00 ns, 957.6504 ns/op
+WorkloadWarmup   2: 261989 op, 249953167.00 ns, 954.0598 ns/op
+WorkloadWarmup   3: 261989 op, 250298250.00 ns, 955.3769 ns/op
+WorkloadWarmup   4: 261989 op, 250692417.00 ns, 956.8815 ns/op
+WorkloadWarmup   5: 261989 op, 251931291.00 ns, 961.6102 ns/op
+
+// BeforeActualRun
+WorkloadActual   1: 261989 op, 263013167.00 ns, 1.0039 us/op
+WorkloadActual   2: 261989 op, 251906167.00 ns, 961.5143 ns/op
+WorkloadActual   3: 261989 op, 258604834.00 ns, 987.0828 ns/op
+WorkloadActual   4: 261989 op, 250854500.00 ns, 957.5001 ns/op
+WorkloadActual   5: 261989 op, 249651333.00 ns, 952.9077 ns/op
+WorkloadActual   6: 261989 op, 249803500.00 ns, 953.4885 ns/op
+WorkloadActual   7: 261989 op, 249662583.00 ns, 952.9506 ns/op
+WorkloadActual   8: 261989 op, 249646167.00 ns, 952.8880 ns/op
+WorkloadActual   9: 261989 op, 249494750.00 ns, 952.3100 ns/op
+WorkloadActual  10: 261989 op, 248844792.00 ns, 949.8292 ns/op
+
+// AfterActualRun
+WorkloadResult   1: 261989 op, 251906167.00 ns, 961.5143 ns/op
+WorkloadResult   2: 261989 op, 250854500.00 ns, 957.5001 ns/op
+WorkloadResult   3: 261989 op, 249651333.00 ns, 952.9077 ns/op
+WorkloadResult   4: 261989 op, 249803500.00 ns, 953.4885 ns/op
+WorkloadResult   5: 261989 op, 249662583.00 ns, 952.9506 ns/op
+WorkloadResult   6: 261989 op, 249646167.00 ns, 952.8880 ns/op
+WorkloadResult   7: 261989 op, 249494750.00 ns, 952.3100 ns/op
+WorkloadResult   8: 261989 op, 248844792.00 ns, 949.8292 ns/op
+// GC:  191 2 0 1603414152 261989
+// Threading:  0 0 261989
+
+// AfterAll
+// Benchmark Process 82884 has exited with code 0.
+
+Mean = 960.407 ns, StdErr = 1.841 ns (0.19%), N = 27, StdDev = 9.564 ns
+Min = 949.829 ns, Q1 = 952.898 ns, Median = 956.023 ns, Q3 = 969.708 ns, Max = 979.490 ns
+IQR = 16.810 ns, LowerFence = 927.683 ns, UpperFence = 994.923 ns
+ConfidenceInterval = [953.585 ns; 967.230 ns] (CI 99.9%), Margin = 6.822 ns (0.71% of Mean)
+Skewness = 0.62, Kurtosis = 1.71, MValue = 2
+
+// ** Remained 1 (20.0%) benchmark(s) to run. Estimated finish 2026-12-31 22:32 (0h 0m from now) **
+// **************************
+// Benchmark: NewtonsoftJsonBenchmarks.AllTypes_JSONEncodeToString: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+// *** Execute ***
+// Launch: 1 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.AllTypes_JSONEncodeToString --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 4 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 66958.00 ns, 66.9580 us/op
+WorkloadJitting  1: 1 op, 25016375.00 ns, 25.0164 ms/op
+
+WorkloadPilot    1: 4 op, 6374625.00 ns, 1.5937 ms/op
+WorkloadPilot    2: 157 op, 282289208.00 ns, 1.7980 ms/op
+WorkloadPilot    3: 139 op, 155023625.00 ns, 1.1153 ms/op
+WorkloadPilot    4: 224 op, 116709541.00 ns, 521.0247 us/op
+WorkloadPilot    5: 480 op, 149110375.00 ns, 310.6466 us/op
+WorkloadPilot    6: 805 op, 240476334.00 ns, 298.7284 us/op
+WorkloadPilot    7: 837 op, 254071083.00 ns, 303.5497 us/op
+WorkloadPilot    8: 824 op, 247317292.00 ns, 300.1423 us/op
+WorkloadPilot    9: 833 op, 248864917.00 ns, 298.7574 us/op
+WorkloadPilot   10: 837 op, 250234000.00 ns, 298.9654 us/op
+
+WorkloadWarmup   1: 837 op, 249237292.00 ns, 297.7745 us/op
+WorkloadWarmup   2: 837 op, 248592958.00 ns, 297.0047 us/op
+WorkloadWarmup   3: 837 op, 248272041.00 ns, 296.6213 us/op
+WorkloadWarmup   4: 837 op, 248728667.00 ns, 297.1669 us/op
+WorkloadWarmup   5: 837 op, 247739666.00 ns, 295.9853 us/op
+
+// BeforeActualRun
+WorkloadActual   1: 837 op, 247973458.00 ns, 296.2646 us/op
+WorkloadActual   2: 837 op, 247562708.00 ns, 295.7738 us/op
+WorkloadActual   3: 837 op, 246882916.00 ns, 294.9617 us/op
+WorkloadActual   4: 837 op, 246276959.00 ns, 294.2377 us/op
+WorkloadActual   5: 837 op, 246486875.00 ns, 294.4885 us/op
+WorkloadActual   6: 837 op, 246406583.00 ns, 294.3926 us/op
+WorkloadActual   7: 837 op, 246829959.00 ns, 294.8984 us/op
+WorkloadActual   8: 837 op, 247242375.00 ns, 295.3911 us/op
+WorkloadActual   9: 837 op, 248380959.00 ns, 296.7514 us/op
+WorkloadActual  10: 837 op, 247533541.00 ns, 295.7390 us/op
+
+// AfterActualRun
+WorkloadResult   1: 837 op, 247973458.00 ns, 296.2646 us/op
+WorkloadResult   2: 837 op, 247562708.00 ns, 295.7738 us/op
+WorkloadResult   3: 837 op, 246882916.00 ns, 294.9617 us/op
+WorkloadResult   4: 837 op, 246276959.00 ns, 294.2377 us/op
+WorkloadResult   5: 837 op, 246486875.00 ns, 294.4885 us/op
+WorkloadResult   6: 837 op, 246406583.00 ns, 294.3926 us/op
+WorkloadResult   7: 837 op, 246829959.00 ns, 294.8984 us/op
+WorkloadResult   8: 837 op, 247242375.00 ns, 295.3911 us/op
+WorkloadResult   9: 837 op, 248380959.00 ns, 296.7514 us/op
+WorkloadResult  10: 837 op, 247533541.00 ns, 295.7390 us/op
+// GC:  64 64 64 690142296 837
+// Threading:  0 0 837
+
+// AfterAll
+// Benchmark Process 82916 has exited with code 0.
+// Launch: 2 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.AllTypes_JSONEncodeToString --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 4 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 65500.00 ns, 65.5000 us/op
+WorkloadJitting  1: 1 op, 24952459.00 ns, 24.9525 ms/op
+
+WorkloadPilot    1: 4 op, 6309041.00 ns, 1.5773 ms/op
+WorkloadPilot    2: 159 op, 288043125.00 ns, 1.8116 ms/op
+WorkloadPilot    3: 138 op, 154418166.00 ns, 1.1190 ms/op
+WorkloadPilot    4: 223 op, 110759583.00 ns, 496.6797 us/op
+WorkloadPilot    5: 503 op, 153524916.00 ns, 305.2185 us/op
+WorkloadPilot    6: 819 op, 250360833.00 ns, 305.6909 us/op
+
+WorkloadWarmup   1: 819 op, 248972125.00 ns, 303.9953 us/op
+WorkloadWarmup   2: 819 op, 251860958.00 ns, 307.5225 us/op
+WorkloadWarmup   3: 819 op, 249992125.00 ns, 305.2407 us/op
+WorkloadWarmup   4: 819 op, 251684708.00 ns, 307.3073 us/op
+WorkloadWarmup   5: 819 op, 248933959.00 ns, 303.9487 us/op
+
+// BeforeActualRun
+WorkloadActual   1: 819 op, 248138208.00 ns, 302.9771 us/op
+WorkloadActual   2: 819 op, 249008208.00 ns, 304.0393 us/op
+WorkloadActual   3: 819 op, 248880125.00 ns, 303.8829 us/op
+WorkloadActual   4: 819 op, 248638292.00 ns, 303.5877 us/op
+WorkloadActual   5: 819 op, 249559416.00 ns, 304.7124 us/op
+WorkloadActual   6: 819 op, 248489750.00 ns, 303.4063 us/op
+WorkloadActual   7: 819 op, 246809833.00 ns, 301.3551 us/op
+WorkloadActual   8: 819 op, 246253458.00 ns, 300.6758 us/op
+WorkloadActual   9: 819 op, 246588167.00 ns, 301.0845 us/op
+WorkloadActual  10: 819 op, 246180542.00 ns, 300.5867 us/op
+
+// AfterActualRun
+WorkloadResult   1: 819 op, 248138208.00 ns, 302.9771 us/op
+WorkloadResult   2: 819 op, 249008208.00 ns, 304.0393 us/op
+WorkloadResult   3: 819 op, 248880125.00 ns, 303.8829 us/op
+WorkloadResult   4: 819 op, 248638292.00 ns, 303.5877 us/op
+WorkloadResult   5: 819 op, 249559416.00 ns, 304.7124 us/op
+WorkloadResult   6: 819 op, 248489750.00 ns, 303.4063 us/op
+WorkloadResult   7: 819 op, 246809833.00 ns, 301.3551 us/op
+WorkloadResult   8: 819 op, 246253458.00 ns, 300.6758 us/op
+WorkloadResult   9: 819 op, 246588167.00 ns, 301.0845 us/op
+WorkloadResult  10: 819 op, 246180542.00 ns, 300.5867 us/op
+// GC:  62 62 62 675299688 819
+// Threading:  0 0 819
+
+// AfterAll
+// Benchmark Process 82927 has exited with code 0.
+// Launch: 3 / 3
+// Execute: dotnet BaoHuLu.CSharpBench-Job-AOAOQD-1.dll --anonymousPipes 147 148 --benchmarkName BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks.AllTypes_JSONEncodeToString --job "IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5" --benchmarkId 4 in /Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/csharp/bin/Release/net10.0/BaoHuLu.CSharpBench-Job-AOAOQD-1/bin/Release/net10.0
+// Failed to set up high priority (Permission denied). In order to run benchmarks with high priority, make sure you have the right permissions.
+// BeforeAnythingElse
+
+// Benchmark Process Environment Information:
+// BenchmarkDotNet v0.15.8
+// Runtime=.NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+// GC=Non-concurrent Workstation
+// HardwareIntrinsics=ArmBase+AdvSimd,AES,CRC32,DP,RDM,SHA1,SHA256 VectorSize=128
+// Job: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+
+OverheadJitting  1: 1 op, 67208.00 ns, 67.2080 us/op
+WorkloadJitting  1: 1 op, 25027458.00 ns, 25.0275 ms/op
+
+WorkloadPilot    1: 4 op, 6302167.00 ns, 1.5755 ms/op
+WorkloadPilot    2: 159 op, 278831666.00 ns, 1.7537 ms/op
+WorkloadPilot    3: 143 op, 160191291.00 ns, 1.1202 ms/op
+WorkloadPilot    4: 223 op, 118200500.00 ns, 530.0471 us/op
+WorkloadPilot    5: 472 op, 143244834.00 ns, 303.4848 us/op
+WorkloadPilot    6: 824 op, 248925042.00 ns, 302.0935 us/op
+WorkloadPilot    7: 828 op, 248786000.00 ns, 300.4662 us/op
+WorkloadPilot    8: 832 op, 249776375.00 ns, 300.2120 us/op
+
+WorkloadWarmup   1: 832 op, 249223208.00 ns, 299.5471 us/op
+WorkloadWarmup   2: 832 op, 249047291.00 ns, 299.3357 us/op
+WorkloadWarmup   3: 832 op, 248665500.00 ns, 298.8768 us/op
+WorkloadWarmup   4: 832 op, 248545458.00 ns, 298.7325 us/op
+WorkloadWarmup   5: 832 op, 248611208.00 ns, 298.8115 us/op
+
+// BeforeActualRun
+WorkloadActual   1: 832 op, 249695167.00 ns, 300.1144 us/op
+WorkloadActual   2: 832 op, 248853583.00 ns, 299.1029 us/op
+WorkloadActual   3: 832 op, 248850083.00 ns, 299.0987 us/op
+WorkloadActual   4: 832 op, 247805500.00 ns, 297.8431 us/op
+WorkloadActual   5: 832 op, 246648916.00 ns, 296.4530 us/op
+WorkloadActual   6: 832 op, 246112834.00 ns, 295.8087 us/op
+WorkloadActual   7: 832 op, 246268125.00 ns, 295.9953 us/op
+WorkloadActual   8: 832 op, 247002291.00 ns, 296.8778 us/op
+WorkloadActual   9: 832 op, 247124542.00 ns, 297.0247 us/op
+WorkloadActual  10: 832 op, 246146208.00 ns, 295.8488 us/op
+
+// AfterActualRun
+WorkloadResult   1: 832 op, 249695167.00 ns, 300.1144 us/op
+WorkloadResult   2: 832 op, 248853583.00 ns, 299.1029 us/op
+WorkloadResult   3: 832 op, 248850083.00 ns, 299.0987 us/op
+WorkloadResult   4: 832 op, 247805500.00 ns, 297.8431 us/op
+WorkloadResult   5: 832 op, 246648916.00 ns, 296.4530 us/op
+WorkloadResult   6: 832 op, 246112834.00 ns, 295.8087 us/op
+WorkloadResult   7: 832 op, 246268125.00 ns, 295.9953 us/op
+WorkloadResult   8: 832 op, 247002291.00 ns, 296.8778 us/op
+WorkloadResult   9: 832 op, 247124542.00 ns, 297.0247 us/op
+WorkloadResult  10: 832 op, 246146208.00 ns, 295.8488 us/op
+// GC:  63 63 63 686018752 832
+// Threading:  0 0 832
+
+// AfterAll
+// Benchmark Process 82930 has exited with code 0.
+
+Mean = 298.446 us, StdErr = 0.620 us (0.21%), N = 30, StdDev = 3.398 us
+Min = 294.238 us, Q1 = 295.783 us, Median = 296.951 us, Q3 = 300.982 us, Max = 304.712 us
+IQR = 5.200 us, LowerFence = 287.983 us, UpperFence = 308.782 us
+ConfidenceInterval = [296.176 us; 300.716 us] (CI 99.9%), Margin = 2.270 us (0.76% of Mean)
+Skewness = 0.48, Kurtosis = 1.7, MValue = 2
+
+// ** Remained 0 (0.0%) benchmark(s) to run. Estimated finish 2026-12-31 22:32 (0h 0m from now) **
+// ***** BenchmarkRunner: Finish  *****
+
+// * Export *
+  Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/reports_macos_m5_ultra_20261231_2216/raw/cs_newtonsoft_json_bdn_artifacts/results/BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks-report.csv
+  Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/reports_macos_m5_ultra_20261231_2216/raw/cs_newtonsoft_json_bdn_artifacts/results/BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks-report-github.md
+  Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/reports_macos_m5_ultra_20261231_2216/raw/cs_newtonsoft_json_bdn_artifacts/results/BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks-report.html
+  Volumes/Models/code/github.com/ahfuzhang/BaoHuLu/test/benchmark/reports_macos_m5_ultra_20261231_2216/raw/cs_newtonsoft_json_bdn_artifacts/results/BenchCs.Libraries.NewtonsoftJson.NewtonsoftJsonBenchmarks-report-full.json
+
+// * Detailed results *
+NewtonsoftJsonBenchmarks.AllTypes_JSONEncode: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+Runtime = .NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a; GC = Non-concurrent Workstation
+Mean = 254.356 us, StdErr = 1.503 us (0.59%), N = 30, StdDev = 8.233 us
+Min = 243.634 us, Q1 = 248.644 us, Median = 253.276 us, Q3 = 258.055 us, Max = 269.758 us
+IQR = 9.411 us, LowerFence = 234.528 us, UpperFence = 272.171 us
+ConfidenceInterval = [248.855 us; 259.856 us] (CI 99.9%), Margin = 5.500 us (2.16% of Mean)
+Skewness = 0.53, Kurtosis = 2.04, MValue = 2.53
+-------------------- Histogram --------------------
+[242.543 us ; 248.520 us) | @@@@@@@
+[248.520 us ; 257.190 us) | @@@@@@@@@@@@@@@
+[257.190 us ; 264.881 us) | @@
+[264.881 us ; 271.836 us) | @@@@@@
+---------------------------------------------------
+
+NewtonsoftJsonBenchmarks.ValueTypes_JSONEncode: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+Runtime = .NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a; GC = Non-concurrent Workstation
+Mean = 400.619 ns, StdErr = 7.564 ns (1.89%), N = 29, StdDev = 40.733 ns
+Min = 369.430 ns, Q1 = 370.509 ns, Median = 375.608 ns, Q3 = 441.738 ns, Max = 481.229 ns
+IQR = 71.229 ns, LowerFence = 263.664 ns, UpperFence = 548.582 ns
+ConfidenceInterval = [372.830 ns; 428.409 ns] (CI 99.9%), Margin = 27.789 ns (6.94% of Mean)
+Skewness = 0.83, Kurtosis = 1.88, MValue = 2.74
+-------------------- Histogram --------------------
+[356.055 ns ; 390.858 ns) | @@@@@@@@@@@@@@@@@@@
+[390.858 ns ; 410.304 ns) | 
+[410.304 ns ; 448.289 ns) | @@@
+[448.289 ns ; 483.091 ns) | @@@@@@@
+---------------------------------------------------
+
+NewtonsoftJsonBenchmarks.AllTypes_JSONDecode: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+Runtime = .NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a; GC = Non-concurrent Workstation
+Mean = 517.812 us, StdErr = 1.807 us (0.35%), N = 29, StdDev = 9.730 us
+Min = 506.272 us, Q1 = 509.579 us, Median = 514.434 us, Q3 = 524.715 us, Max = 541.818 us
+IQR = 15.136 us, LowerFence = 486.875 us, UpperFence = 547.419 us
+ConfidenceInterval = [511.174 us; 524.451 us] (CI 99.9%), Margin = 6.638 us (1.28% of Mean)
+Skewness = 0.67, Kurtosis = 2.39, MValue = 2
+-------------------- Histogram --------------------
+[505.285 us ; 518.578 us) | @@@@@@@@@@@@@@@@@@
+[518.578 us ; 545.975 us) | @@@@@@@@@@@
+---------------------------------------------------
+
+NewtonsoftJsonBenchmarks.ValueTypes_JSONDecode: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+Runtime = .NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a; GC = Non-concurrent Workstation
+Mean = 960.407 ns, StdErr = 1.841 ns (0.19%), N = 27, StdDev = 9.564 ns
+Min = 949.829 ns, Q1 = 952.898 ns, Median = 956.023 ns, Q3 = 969.708 ns, Max = 979.490 ns
+IQR = 16.810 ns, LowerFence = 927.683 ns, UpperFence = 994.923 ns
+ConfidenceInterval = [953.585 ns; 967.230 ns] (CI 99.9%), Margin = 6.822 ns (0.71% of Mean)
+Skewness = 0.62, Kurtosis = 1.71, MValue = 2
+-------------------- Histogram --------------------
+[945.645 ns ; 983.674 ns) | @@@@@@@@@@@@@@@@@@@@@@@@@@@
+---------------------------------------------------
+
+NewtonsoftJsonBenchmarks.AllTypes_JSONEncodeToString: Job-AOAOQD(IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5)
+Runtime = .NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a; GC = Non-concurrent Workstation
+Mean = 298.446 us, StdErr = 0.620 us (0.21%), N = 30, StdDev = 3.398 us
+Min = 294.238 us, Q1 = 295.783 us, Median = 296.951 us, Q3 = 300.982 us, Max = 304.712 us
+IQR = 5.200 us, LowerFence = 287.983 us, UpperFence = 308.782 us
+ConfidenceInterval = [296.176 us; 300.716 us] (CI 99.9%), Margin = 2.270 us (0.76% of Mean)
+Skewness = 0.48, Kurtosis = 1.7, MValue = 2
+-------------------- Histogram --------------------
+[292.803 us ; 306.148 us) | @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+---------------------------------------------------
+
+// * Summary *
+
+BenchmarkDotNet v0.15.8, macOS 27.2.1 (26B131) [Darwin 27.2.0]
+Apple M5 Ultra, 1 CPU, 36 logical and 36 physical cores
+.NET SDK 10.0.405
+  [Host]     : .NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+  Job-AOAOQD : .NET 10.0.16 (10.0.16, 10.0.1626.57010), Arm64 RyuJIT armv8.0-a
+
+IterationCount=10  IterationTime=250ms  LaunchCount=3  
+WarmupCount=5  
+
+| Method                      | Mean         | Error       | StdDev      | Median       | Gen0    | Gen1    | Gen2    | Allocated |
+|---------------------------- |-------------:|------------:|------------:|-------------:|--------:|--------:|--------:|----------:|
+| AllTypes_JSONEncode         | 254,355.8 ns | 5,500.38 ns | 8,232.70 ns | 253,276.4 ns | 34.1262 |       - |       - |  293712 B |
+| ValueTypes_JSONEncode       |     400.6 ns |    27.79 ns |    40.73 ns |     375.6 ns |  0.0981 |       - |       - |     824 B |
+| AllTypes_JSONDecode         | 517,812.5 ns | 6,638.20 ns | 9,730.18 ns | 514,434.2 ns | 88.2353 | 29.4118 |       - |  835670 B |
+| ValueTypes_JSONDecode       |     960.4 ns |     6.82 ns |     9.56 ns |     956.0 ns |  0.7290 |  0.0076 |       - |    6120 B |
+| AllTypes_JSONEncodeToString | 298,445.8 ns | 2,270.04 ns | 3,397.69 ns | 296,951.2 ns | 75.7212 | 75.7212 | 75.7212 |  824542 B |
+
+// * Warnings *
+MinIterationTime
+  NewtonsoftJsonBenchmarks.AllTypes_JSONDecode: IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5 -> The minimum observed iteration time is 34.427ms which is very small. It's recommended to increase it to at least 100ms using more operations.
+
+// * Hints *
+Outliers
+  NewtonsoftJsonBenchmarks.ValueTypes_JSONDecode: IterationCount=10, IterationTime=250ms, LaunchCount=3, WarmupCount=5 -> 1 outlier  was  removed (1.00 us)
+
+// * Legends *
+  Mean      : Arithmetic mean of all measurements
+  Error     : Half of 99.9% confidence interval
+  StdDev    : Standard deviation of all measurements
+  Median    : Value separating the higher half of all measurements (50th percentile)
+  Gen0      : GC Generation 0 collects per 1000 operations
+  Gen1      : GC Generation 1 collects per 1000 operations
+  Gen2      : GC Generation 2 collects per 1000 operations
+  Allocated : Allocated memory per single operation (managed only, inclusive, 1KB = 1024B)
+  1 ns      : 1 Nanosecond (0.000000001 sec)
+
+// * Diagnostic Output - MemoryDiagnoser *
+
+
+// ***** BenchmarkRunner: End *****
+Run time: 00:01:20 (80.76 sec), executed benchmarks: 5
+
+Global total time: 00:01:25 (85.99 sec), executed benchmarks: 5
+// * Artifacts cleanup *
+Artifacts cleanup is finished

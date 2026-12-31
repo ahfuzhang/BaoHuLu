@@ -1,0 +1,27 @@
+# command: go test ./json_iterator -run ^$ -bench . -benchmem -benchtime 1s -count 5
+goos: linux
+goarch: amd64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/json_iterator
+cpu: Intel(R) Core(TM) Ultra 7 265KF
+BenchmarkAllTypes_JSONEncode-12      	    4275	    275099 ns/op	 466.14 MB/s	  151039 B/op	     269 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    4168	    275350 ns/op	 465.71 MB/s	  151041 B/op	     269 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    4243	    275210 ns/op	 465.95 MB/s	  151038 B/op	     269 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    4291	    275133 ns/op	 466.08 MB/s	  151159 B/op	     269 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    4226	    279442 ns/op	 458.89 MB/s	  151038 B/op	     269 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 2552192	       472.8 ns/op	 490.69 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 2532468	       469.5 ns/op	 494.11 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 2525553	       471.2 ns/op	 492.38 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 2561280	       470.9 ns/op	 492.64 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 2557926	       471.8 ns/op	 491.77 MB/s	     240 B/op	       1 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1587	    752202 ns/op	 170.48 MB/s	  477478 B/op	   16335 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1588	    748849 ns/op	 171.24 MB/s	  477477 B/op	   16335 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1591	    752514 ns/op	 170.41 MB/s	  477477 B/op	   16335 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1594	    750855 ns/op	 170.78 MB/s	  477478 B/op	   16335 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    1579	    751617 ns/op	 170.61 MB/s	  477477 B/op	   16335 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1476920	       814.4 ns/op	 284.86 MB/s	     208 B/op	      14 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1465413	       822.6 ns/op	 282.04 MB/s	     208 B/op	      14 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1497076	       808.0 ns/op	 287.14 MB/s	     208 B/op	      14 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1490146	       810.3 ns/op	 286.30 MB/s	     208 B/op	      14 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 1477465	       809.0 ns/op	 286.79 MB/s	     208 B/op	      14 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/json_iterator	30.891s

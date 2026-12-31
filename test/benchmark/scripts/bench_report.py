@@ -199,8 +199,8 @@ RUST_SONIC_WHY = {
     ),
     "AllTypes_JSONDecode": (
         "sonic-rs 不建 AST/tape，SIMD 扫描字符串和空白后直接由 serde visitor 写入目标结构体；"
-        "BaoHuLu 需要先构建 `fastjson` AST 再第二遍访问字段。sonic-rs 每次解码都要重新分配 map/字符串"
-        "（{{allocs:sonic_rs:AllTypes_JSONDecode}} allocs/op），但单遍解析省下的时间更多。"
+        "BaoHuLu (golang) 也是单遍读取（`jsonscan`），但不用 SIMD，并把字符串拷贝进 arena。sonic-rs 每次解码都要重新分配 map/字符串"
+        "（{{allocs:sonic_rs:AllTypes_JSONDecode}} allocs/op）。"
     ),
     "ValueTypes_JSONDecode": (
         "232 字节的纯标量消息：serde 生成的字段匹配 + SIMD 空白/字符串扫描直接写入结构体，0 allocs/op。"
@@ -229,8 +229,8 @@ RUST_SIMD_JSON_NOTES = (
 RUST_SIMD_JSON_WHY = {
     "AllTypes_JSONDecode": (
         "stage 1 用 SIMD 一次性完成结构索引和 UTF-8 校验，字符串在输入缓冲内原地反转义；"
-        "serde 单态化代码随后顺序遍历 tape 写入结构体。BaoHuLu 的 `fastjson` 逐字节构建 AST，再第二遍访问字段，"
-        "因此即使 simd-json 每次要拷贝 128 KB 输入、为 map/字符串分配内存，整体仍更快。"
+        "serde 单态化代码随后顺序遍历 tape 写入结构体。BaoHuLu (golang) 的 `jsonscan` 不建 tape，逐字节单遍读取并直接写字段；"
+        "simd-json 每次要拷贝 128 KB 输入、为 map/字符串分配内存。"
     ),
     "ValueTypes_JSONDecode": (
         "232 字节输入上 SIMD 结构索引和 serde 单态化字段匹配的固定开销很低；`Buffers` 复用后每次只分配 1 次 tape。"
@@ -345,7 +345,7 @@ RUST_BHL_WHY = {
         "省去每个字段的“是否第一个成员”判断；写游标在整个函数内保存在寄存器中。"
     ),
     "AllTypes_JSONDecode": (
-        "流式解析，不建 AST（Go 版先用 fastjson 建 AST 再第二遍 `Object.Visit`）；字段名按 8/4/2 字节字比较；"
+        "流式解析，不建 AST（Go 版同样单遍读取，用 `jsonscan`）；字段名按 8/4/2 字节字比较；"
         "字符串借用输入，只有含转义的字符串和 base64 bytes 才需要 owned 缓冲区，而 `reset()` 会把这些缓冲区还给每线程池供下次解码复用；"
         "`reset()` 同时保留 map 容量和嵌套 message 的容器，因此复用对象时为 {{allocs:baohulu_rust:AllTypes_JSONDecode}} allocs/op。"
     ),
@@ -397,8 +397,7 @@ CSHARP_BHL_IMPLEMENTATION = (
 )
 CSHARP_BHL_NOTES = (
     "C# 版与 Go 版是同一套设计（写类型/只读类型分离、编码追加到调用方 buffer、解码复用 `Readonly*` + `Reset()`），"
-    "最大的差别在 JSON 解码：C# 版全部是单遍流式读取；Go 版只有值类型 message（如 ValueTypes）用单遍读取器 `jsonscan`，"
-    "其它 message 先用 fastjson 建 AST 再遍历。AllTypes / ValueTypes JSON 解码分别为 "
+    "JSON 解码两者都是单遍流式读取（Go 版用 `jsonscan`）。C# 的 AllTypes / ValueTypes JSON 解码分别为 "
     "BaoHuLu (golang) 的 {{ratio:baohulu_csharp:AllTypes_JSONDecode}} / {{ratio:baohulu_csharp:ValueTypes_JSONDecode}}。"
     ".NET 没有 Go 那样的 allocs/op 计数，表中 allocs/op 为 N/A；B/op 是 BenchmarkDotNet `MemoryDiagnoser` 统计的托管堆分配。"
     "AllTypes 解码每次分配 {{kb:baohulu_csharp:AllTypes_JSONDecode}}（JSON）/ {{kb:baohulu_csharp:AllTypes_ProtobufDecode}}（protobuf），"
@@ -409,7 +408,7 @@ CSHARP_BHL_NOTES = (
 )
 CSHARP_BHL_WHY = {
     "AllTypes_JSONDecode": (
-        "单遍流式读取、直接写字段，不建 AST（Go 版先用 fastjson 建 AST，再第二遍 `Object.Visit`）；成员名按长度 + 字比较；"
+        "单遍流式读取、直接写字段，不建 AST（Go 版同样单遍读取，用 `jsonscan`）；成员名按长度 + 字比较；"
         "数字直接在 UTF-8 字节上解析；map/list 由泛型 helper 读取（JIT 特化后内联）；短 ASCII 字符串（map key 等）经每线程缓存"
         "复用同一个 string 实例。代价是分配更多：{{kb:baohulu_csharp:AllTypes_JSONDecode}}/op，Go 版 {{kb:baohulu:AllTypes_JSONDecode}}/op。"
     ),
@@ -464,11 +463,11 @@ LIBRARIES: list[dict[str, Any]] = [
         "api": "生成代码：`ToJSON` / `FromJSON` / `ToProtobuf` / `FromProtobuf`，配合 `Readonly*` + `Reset()` 复用状态",
         "implementation": (
             "BaoHuLu 是 schema 驱动的 Go 代码生成器。JSON 编码直接向调用方 buffer append，"
-            "不经过反射。JSON 解码分两种：值类型 message（字段只有数字、bool、枚举，如 ValueTypes）的 `FromJSON` "
-            "使用内置的单遍读取器 `jsonscan`，不建 AST，游标从头扫到尾、值直接写入字段；按 ToJSON 输出顺序预测下一个字段名，"
-            "用两次 8 字节比较确认，猜错时按 key 的第一个 8 字节查哈希表。其它 message（如 AllTypes）使用内置的 "
-            "`fastjson` parser/AST，并通过 `Readonly*` 对象复用 parser cache 以及 map/slice 的底层容量"
-            "（`Reset()` 会释放 `strArena`，下次解码重新创建）。"
+            "不经过反射。JSON 解码使用内置的单遍读取器 `jsonscan`，不建 AST，游标从头扫到尾、值直接写入字段；"
+            "按 ToJSON 输出顺序预测下一个字段名，用两次 8 字节比较确认，猜错时按 key 的第一个 8 字节查哈希表。"
+            "嵌套 message、repeated 和 map 字段各由一个泛型 helper 读取；字符串和 bytes 拷贝进每个对象一块的 `strArena`"
+            "（`Reset()` 释放，下次解码重新创建），解码结果不引用输入；`Readonly*` 对象复用 map/slice 的底层容量，"
+            "字段还没有容量时先数一遍元素个数再一次分配。"
             "Protobuf 编码根据消息形状选择路径：所有字段均为定长标量的消息在 `ToProtobuf` 中预留最大编码上界后"
             "单遍前向写入（`PutVarintNoCheck` / `PutFixed*NoCheck`），含 map/嵌套 message 的消息使用 "
             "`ToProtobufByAppend`；`ToProtobufVT` 作为 backward-fill 对照保留在附录。"
@@ -483,9 +482,9 @@ LIBRARIES: list[dict[str, Any]] = [
             "（vtprotobuf {{ns:vtprotobuf:ValueTypes_ProtobufEncode}}、gogo {{ns:gogo_protobuf:ValueTypes_ProtobufEncode}} ns/op），"
             "解码为 {{ns:baohulu:ValueTypes_ProtobufDecode}} ns/op"
             "（vtprotobuf {{ns:vtprotobuf:ValueTypes_ProtobufDecode}}、gogo {{ns:gogo_protobuf:ValueTypes_ProtobufDecode}} ns/op）。"
-            "ValueTypes JSON 解码走单遍读取器 `jsonscan`：{{ns:baohulu:ValueTypes_JSONDecode}} ns/op、"
-            "{{allocs:baohulu:ValueTypes_JSONDecode}} allocs/op；AllTypes JSON 解码仍先构建 `fastjson` AST 再遍历"
-            "（{{ns:baohulu:AllTypes_JSONDecode}} ns/op）。"
+            "JSON 解码走单遍读取器 `jsonscan`：ValueTypes {{ns:baohulu:ValueTypes_JSONDecode}} ns/op、"
+            "{{allocs:baohulu:ValueTypes_JSONDecode}} allocs/op；AllTypes {{ns:baohulu:AllTypes_JSONDecode}} ns/op、"
+            "{{allocs:baohulu:AllTypes_JSONDecode}} allocs/op。"
         ),
         "platform_overrides": {
             "linux/amd64": {
@@ -501,8 +500,8 @@ LIBRARIES: list[dict[str, Any]] = [
                     "ValueTypes 解码为 {{ns:baohulu:ValueTypes_ProtobufDecode}} ns/op"
                     "（vtprotobuf {{ns:vtprotobuf:ValueTypes_ProtobufDecode}}、gogo {{ns:gogo_protobuf:ValueTypes_ProtobufDecode}} ns/op），"
                     "AllTypes 解码为 {{ns:baohulu:AllTypes_ProtobufDecode}} ns/op。"
-                    "ValueTypes JSON 解码走单遍读取器 `jsonscan`（{{ns:baohulu:ValueTypes_JSONDecode}} ns/op），"
-                    "AllTypes JSON 解码仍先构建 `fastjson` AST 再遍历。"
+                    "JSON 解码走单遍读取器 `jsonscan`：ValueTypes {{ns:baohulu:ValueTypes_JSONDecode}} ns/op，"
+                    "AllTypes {{ns:baohulu:AllTypes_JSONDecode}} ns/op。"
                 ),
             },
         },
@@ -568,8 +567,7 @@ LIBRARIES: list[dict[str, Any]] = [
         "why_faster": {
             "AllTypes_JSONDecode": (
                 "bytedance/sonic v1.16.0 在 arm64 上启用了原生汇编/优化 decoder（Go 1.20+），"
-                "对字符串扫描、字段匹配和常见标量/集合类型直接写入目标结构体，不需要像 BaoHuLu 的 "
-                "`fastjson` 路径那样先构建完整 AST 再第二次访问字段。虽然 sonic 仍为 map/slice 分配较多"
+                "用汇编扫描字符串、匹配字段，常见标量/集合类型直接写入目标结构体。虽然 sonic 仍为 map/slice 分配较多"
                 "内存（约 {{allocs:sonic:AllTypes_JSONDecode}} allocs/op，而 BaoHuLu 约 {{allocs:baohulu:AllTypes_JSONDecode}} allocs/op），但解析阶段本身更快，因此 "
                 "AllTypes JSON decode 为 BaoHuLu 的 {{ratio:sonic:AllTypes_JSONDecode}}；BaoHuLu 在 JSON encode 和内存复用上仍明显占优。"
             ),
@@ -686,8 +684,7 @@ LIBRARIES: list[dict[str, Any]] = [
         "why_faster": {
             "AllTypes_JSONDecode": (
                 "jx 是流式低层解码器，`internal/jxcodec` 直接按字段扫描写入目标结构体，不构建 AST；"
-                "虽然每次解码都要重新分配 map/嵌套消息/字符串，但省掉了 BaoHuLu `ReadonlyAllTypes.FromJSON` "
-                "构建 `fastjson` AST 的开销。"
+                "每次解码都要重新分配 map/嵌套消息/字符串。"
             ),
             "ValueTypes_JSONDecode": (
                 "ValueTypes 只有 14 个标量字段；jx 的专用扫描器不需要 AST，直接读取字段并写入零值结构体，0 allocs/op。"

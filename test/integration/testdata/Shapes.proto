@@ -54,7 +54,7 @@ message Reading {
   int32 delta = 6;
 }
 
-// Value-type messages nested in another message keep the fastjson path.
+// Value-type messages nested in another message are decoded by their own decodeJSON.
 message Series {
   Reading last = 1;
   repeated Reading points = 2;

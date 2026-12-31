@@ -3,334 +3,10 @@
 package protobuf
 
 import (
-	"encoding/base64"
-	"math"
-	"unsafe"
-
-	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/fastfloat"
-	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/fastjson"
 	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/jsonscan"
 )
 
-// Keep field-dependent imports valid for every message shape.
-var (
-	_ = base64.StdEncoding
-	_ = math.Float32bits
-	_ = unsafe.Pointer(nil)
-	_ = fastfloat.Parse
-	_ = fastjson.NewArena
-)
-
-func (r *ReadonlyValueTypes) fromJSONValue(obj *fastjson.Object, parser *fastjson.Parser, arena *fastjson.Arena) error {
-	if r.strArena == nil && arena != nil {
-		r.strArena = arena
-	}
-	var visitErr error
-	obj.Visit(func(k []byte, v *fastjson.Value) (isContinue bool) {
-		k1 := unsafe.String(unsafe.SliceData(k), len(k))
-		switch k1 {
-		case NameOfValueTypesDoubleValue:
-			// a JSON null value means the field is absent; keep its zero value and skip.
-			// (Type() is side-effect-free here since the value is object/array/number/bool/null, never a raw string.)
-			if v.Type(parser) == fastjson.TypeNull {
-				isContinue = true
-				return
-			}
-			var _fv float64
-			if v.Type(parser) == fastjson.TypeString {
-				_sb, _e := v.StringBytes()
-				if _e != nil {
-					visitErr = _e
-					return
-				}
-				var _e2 error
-				_fv, _e2 = fastfloat.Parse(unsafe.String(unsafe.SliceData(_sb), len(_sb)))
-				if _e2 != nil {
-					visitErr = _e2
-					return
-				}
-			} else {
-				var _e error
-				_fv, _e = v.Float64()
-				if _e != nil {
-					visitErr = _e
-					return
-				}
-			}
-			r.DoubleValue = float64(_fv)
-		case NameOfValueTypesInt64Value:
-			// a JSON null value means the field is absent; keep its zero value and skip.
-			// (Type() is side-effect-free here since the value is object/array/number/bool/null, never a raw string.)
-			if v.Type(parser) == fastjson.TypeNull {
-				isContinue = true
-				return
-			}
-			var _iv int64
-			if v.Type(parser) == fastjson.TypeString {
-				_sb, _e := v.StringBytes()
-				if _e != nil {
-					visitErr = _e
-					return
-				}
-				var _e2 error
-				_iv, _e2 = fastfloat.ParseInt64(unsafe.String(unsafe.SliceData(_sb), len(_sb)))
-				if _e2 != nil {
-					visitErr = _e2
-					return
-				}
-			} else {
-				var _e error
-				_iv, _e = v.Int64()
-				if _e != nil {
-					visitErr = _e
-					return
-				}
-			}
-			r.Int64Value = int64(_iv)
-		case NameOfValueTypesUint64Value:
-			// a JSON null value means the field is absent; keep its zero value and skip.
-			// (Type() is side-effect-free here since the value is object/array/number/bool/null, never a raw string.)
-			if v.Type(parser) == fastjson.TypeNull {
-				isContinue = true
-				return
-			}
-			var _uv uint64
-			if v.Type(parser) == fastjson.TypeString {
-				_sb, _e := v.StringBytes()
-				if _e != nil {
-					visitErr = _e
-					return
-				}
-				var _e2 error
-				_uv, _e2 = fastfloat.ParseUint64(unsafe.String(unsafe.SliceData(_sb), len(_sb)))
-				if _e2 != nil {
-					visitErr = _e2
-					return
-				}
-			} else {
-				var _e error
-				_uv, _e = v.Uint64()
-				if _e != nil {
-					visitErr = _e
-					return
-				}
-			}
-			r.Uint64Value = uint64(_uv)
-		case NameOfValueTypesSint64Value:
-			// a JSON null value means the field is absent; keep its zero value and skip.
-			// (Type() is side-effect-free here since the value is object/array/number/bool/null, never a raw string.)
-			if v.Type(parser) == fastjson.TypeNull {
-				isContinue = true
-				return
-			}
-			var _iv int64
-			if v.Type(parser) == fastjson.TypeString {
-				_sb, _e := v.StringBytes()
-				if _e != nil {
-					visitErr = _e
-					return
-				}
-				var _e2 error
-				_iv, _e2 = fastfloat.ParseInt64(unsafe.String(unsafe.SliceData(_sb), len(_sb)))
-				if _e2 != nil {
-					visitErr = _e2
-					return
-				}
-			} else {
-				var _e error
-				_iv, _e = v.Int64()
-				if _e != nil {
-					visitErr = _e
-					return
-				}
-			}
-			r.Sint64Value = int64(_iv)
-		case NameOfValueTypesFixed64Value:
-			// a JSON null value means the field is absent; keep its zero value and skip.
-			// (Type() is side-effect-free here since the value is object/array/number/bool/null, never a raw string.)
-			if v.Type(parser) == fastjson.TypeNull {
-				isContinue = true
-				return
-			}
-			var _uv uint64
-			if v.Type(parser) == fastjson.TypeString {
-				_sb, _e := v.StringBytes()
-				if _e != nil {
-					visitErr = _e
-					return
-				}
-				var _e2 error
-				_uv, _e2 = fastfloat.ParseUint64(unsafe.String(unsafe.SliceData(_sb), len(_sb)))
-				if _e2 != nil {
-					visitErr = _e2
-					return
-				}
-			} else {
-				var _e error
-				_uv, _e = v.Uint64()
-				if _e != nil {
-					visitErr = _e
-					return
-				}
-			}
-			r.Fixed64Value = uint64(_uv)
-		case NameOfValueTypesSfixed64Value:
-			// a JSON null value means the field is absent; keep its zero value and skip.
-			// (Type() is side-effect-free here since the value is object/array/number/bool/null, never a raw string.)
-			if v.Type(parser) == fastjson.TypeNull {
-				isContinue = true
-				return
-			}
-			var _iv int64
-			if v.Type(parser) == fastjson.TypeString {
-				_sb, _e := v.StringBytes()
-				if _e != nil {
-					visitErr = _e
-					return
-				}
-				var _e2 error
-				_iv, _e2 = fastfloat.ParseInt64(unsafe.String(unsafe.SliceData(_sb), len(_sb)))
-				if _e2 != nil {
-					visitErr = _e2
-					return
-				}
-			} else {
-				var _e error
-				_iv, _e = v.Int64()
-				if _e != nil {
-					visitErr = _e
-					return
-				}
-			}
-			r.Sfixed64Value = int64(_iv)
-		case NameOfValueTypesFloatValue:
-			// a JSON null value means the field is absent; keep its zero value and skip.
-			// (Type() is side-effect-free here since the value is object/array/number/bool/null, never a raw string.)
-			if v.Type(parser) == fastjson.TypeNull {
-				isContinue = true
-				return
-			}
-			var _fv float64
-			if v.Type(parser) == fastjson.TypeString {
-				_sb, _e := v.StringBytes()
-				if _e != nil {
-					visitErr = _e
-					return
-				}
-				var _e2 error
-				_fv, _e2 = fastfloat.Parse(unsafe.String(unsafe.SliceData(_sb), len(_sb)))
-				if _e2 != nil {
-					visitErr = _e2
-					return
-				}
-			} else {
-				var _e error
-				_fv, _e = v.Float64()
-				if _e != nil {
-					visitErr = _e
-					return
-				}
-			}
-			r.FloatValue = float32(_fv)
-		case NameOfValueTypesInt32Value:
-			// a JSON null value means the field is absent; keep its zero value and skip.
-			// (Type() is side-effect-free here since the value is object/array/number/bool/null, never a raw string.)
-			if v.Type(parser) == fastjson.TypeNull {
-				isContinue = true
-				return
-			}
-			_iv, _e := v.Int64()
-			if _e != nil {
-				visitErr = _e
-				return
-			}
-			r.Int32Value = int32(_iv)
-		case NameOfValueTypesUint32Value:
-			// a JSON null value means the field is absent; keep its zero value and skip.
-			// (Type() is side-effect-free here since the value is object/array/number/bool/null, never a raw string.)
-			if v.Type(parser) == fastjson.TypeNull {
-				isContinue = true
-				return
-			}
-			_uv, _e := v.Uint64()
-			if _e != nil {
-				visitErr = _e
-				return
-			}
-			r.Uint32Value = uint32(_uv)
-		case NameOfValueTypesSint32Value:
-			// a JSON null value means the field is absent; keep its zero value and skip.
-			// (Type() is side-effect-free here since the value is object/array/number/bool/null, never a raw string.)
-			if v.Type(parser) == fastjson.TypeNull {
-				isContinue = true
-				return
-			}
-			_iv, _e := v.Int64()
-			if _e != nil {
-				visitErr = _e
-				return
-			}
-			r.Sint32Value = int32(_iv)
-		case NameOfValueTypesFixed32Value:
-			// a JSON null value means the field is absent; keep its zero value and skip.
-			// (Type() is side-effect-free here since the value is object/array/number/bool/null, never a raw string.)
-			if v.Type(parser) == fastjson.TypeNull {
-				isContinue = true
-				return
-			}
-			_uv, _e := v.Uint64()
-			if _e != nil {
-				visitErr = _e
-				return
-			}
-			r.Fixed32Value = uint32(_uv)
-		case NameOfValueTypesSfixed32Value:
-			// a JSON null value means the field is absent; keep its zero value and skip.
-			// (Type() is side-effect-free here since the value is object/array/number/bool/null, never a raw string.)
-			if v.Type(parser) == fastjson.TypeNull {
-				isContinue = true
-				return
-			}
-			_iv, _e := v.Int64()
-			if _e != nil {
-				visitErr = _e
-				return
-			}
-			r.Sfixed32Value = int32(_iv)
-		case NameOfValueTypesStatus:
-			// a JSON null value means the field is absent; keep its zero value and skip.
-			// (Type() is side-effect-free here since the value is object/array/number/bool/null, never a raw string.)
-			if v.Type(parser) == fastjson.TypeNull {
-				isContinue = true
-				return
-			}
-			_iv, _e := v.Int64()
-			if _e != nil {
-				visitErr = _e
-				return
-			}
-			r.Status = Status(_iv)
-		case NameOfValueTypesBoolValue:
-			// a JSON null value means the field is absent; keep its zero value and skip.
-			// (Type() is side-effect-free here since the value is object/array/number/bool/null, never a raw string.)
-			if v.Type(parser) == fastjson.TypeNull {
-				isContinue = true
-				return
-			}
-			_bv, _e := v.Bool()
-			if _e != nil {
-				visitErr = _e
-				return
-			}
-			r.BoolValue = _bv
-		}
-		isContinue = true
-		return
-	}, parser, true /*skip unescape keys, because all key must by proto field name*/)
-	return visitErr
-}
-
-// _ValueTypes_jsonKeys lists the JSON names in ToJSON order; a name's index is its case in FromJSON.
+// _ValueTypes_jsonKeys lists the JSON names in ToJSON order; a name's index is its case in decodeJSON.
 var _ValueTypes_jsonKeys = jsonscan.NewKeys(
 	NameOfValueTypesDoubleValue,
 	NameOfValueTypesInt64Value,
@@ -349,48 +25,57 @@ var _ValueTypes_jsonKeys = jsonscan.NewKeys(
 )
 
 // FromJSON decodes src in a single pass, without a parse tree: each value is written
-// straight into its field. Members in ToJSON order are matched without scanning their names.
-// (fromJSONValue above is the decoder used when this message is nested in another one.)
+// straight into its field, and strings and bytes are copied into the object's arena, so
+// the decoded object does not refer to src. Members in ToJSON order are matched without
+// scanning their names.
 func (r *ReadonlyValueTypes) FromJSON(src []byte) error {
 	r.rawBufferLen = len(src)
 	var d jsonscan.Decoder
-	var o jsonscan.Obj
 	d.Reset(src)
+	d.SetArena(r.strArena)
+	r.decodeJSON(&d)
+	return d.Done()
+}
+
+// decodeJSON decodes the value at the cursor into r. FromJSON calls it for the whole
+// document, and the decoders of other messages call it for a nested ValueTypes.
+func (r *ReadonlyValueTypes) decodeJSON(d *jsonscan.Decoder) {
+	var o jsonscan.Obj
 	if !d.ObjStart(&o, _ValueTypes_jsonKeys) {
-		return d.Err()
+		return
 	}
 	for {
 		switch d.Next(&o) {
 		case 0:
-			jsonscan.Float(&d, &r.DoubleValue)
+			jsonscan.Float(d, &r.DoubleValue)
 		case 1:
-			jsonscan.Int(&d, &r.Int64Value)
+			jsonscan.Int(d, &r.Int64Value)
 		case 2:
-			jsonscan.Uint(&d, &r.Uint64Value)
+			jsonscan.Uint(d, &r.Uint64Value)
 		case 3:
-			jsonscan.Int(&d, &r.Sint64Value)
+			jsonscan.Int(d, &r.Sint64Value)
 		case 4:
-			jsonscan.Uint(&d, &r.Fixed64Value)
+			jsonscan.Uint(d, &r.Fixed64Value)
 		case 5:
-			jsonscan.Int(&d, &r.Sfixed64Value)
+			jsonscan.Int(d, &r.Sfixed64Value)
 		case 6:
-			jsonscan.Float(&d, &r.FloatValue)
+			jsonscan.Float(d, &r.FloatValue)
 		case 7:
-			jsonscan.Int(&d, &r.Int32Value)
+			jsonscan.Int(d, &r.Int32Value)
 		case 8:
-			jsonscan.Uint(&d, &r.Uint32Value)
+			jsonscan.Uint(d, &r.Uint32Value)
 		case 9:
-			jsonscan.Int(&d, &r.Sint32Value)
+			jsonscan.Int(d, &r.Sint32Value)
 		case 10:
-			jsonscan.Uint(&d, &r.Fixed32Value)
+			jsonscan.Uint(d, &r.Fixed32Value)
 		case 11:
-			jsonscan.Int(&d, &r.Sfixed32Value)
+			jsonscan.Int(d, &r.Sfixed32Value)
 		case 12:
-			jsonscan.Int(&d, &r.Status)
+			jsonscan.Int(d, &r.Status)
 		case 13:
-			jsonscan.Bool(&d, &r.BoolValue)
+			jsonscan.Bool(d, &r.BoolValue)
 		case -1:
-			return d.Done()
+			return
 		}
 	}
 }

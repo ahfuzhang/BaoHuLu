@@ -3,7 +3,7 @@
 {{template "partials/header.go.tpl" .}}
 
 import (
-	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/fastjson"
+	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/jsonscan"
 {{- if hasDecimalFields .Msg.Fields}}
 	"github.com/govalues/decimal"
 {{- end}}

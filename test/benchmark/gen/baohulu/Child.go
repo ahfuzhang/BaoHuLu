@@ -3,7 +3,7 @@
 package protobuf
 
 import (
-	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/fastjson"
+	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/jsonscan"
 )
 
 // Child field tag IDs.
@@ -30,8 +30,7 @@ type Child struct {
 // Fields are sorted with the fieldalignment strategy for
 // minimal memory padding and minimal GC scan range.
 type ReadonlyChild struct {
-	parser       fastjson.Parser
-	strArena     *fastjson.Arena
+	strArena     *jsonscan.Arena
 	ChildName    string `json:"ChildName,omitempty"`
 	rawBufferLen int
 	ChildID      int32 `json:"childid,omitempty"`

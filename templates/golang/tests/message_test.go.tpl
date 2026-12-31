@@ -271,6 +271,38 @@ func Test{{$goName}}RoundtripEveryField(t *testing.T) {
 	}
 }
 
+// Test{{$goName}}DecodedDoesNotReferToInput decodes every round-trip case and then clears
+// the input buffer: the decoded object must not change. FromJSON and FromProtobuf copy
+// every string and byte slice into the object's arena, so the caller may reuse the buffer
+// as soon as decoding returns.
+func Test{{$goName}}DecodedDoesNotReferToInput(t *testing.T) {
+	formats := []struct {
+		name   string
+		encode func(*{{$goName}}) []byte
+		decode func(*{{$roName}}, []byte) error
+	}{
+		{"json", func(m *{{$goName}}) []byte { return m.ToJSON(nil) }, (*{{$roName}}).FromJSON},
+		{"protobuf", func(m *{{$goName}}) []byte { return m.ToProtobuf(nil) }, (*{{$roName}}).FromProtobuf},
+	}
+	for _, f := range formats {
+		var usedReader {{$roName}}
+		for _, tc := range roundtripCases{{$goName}}() {
+			for _, r := range []*{{$roName}}{ {}, &usedReader} {
+				data := f.encode(&tc.w)
+				r.Reset()
+				if err := f.decode(r, data); err != nil {
+					t.Errorf("%s, %s: decode error: %v\n  data: %q", f.name, tc.name, err, data)
+					continue
+				}
+				clear(data)
+				for _, d := range diff{{$goName}}("{{$goName}}", &tc.w, r.Clone(nil)) {
+					t.Errorf("%s, %s: after the input was cleared: %s", f.name, tc.name, d)
+				}
+			}
+		}
+	}
+}
+
 func Test{{$goName}}Empty(t *testing.T) {
 	m := &{{$goName}}{}
 	if got := m.ProtobufSize(); got != 0 {
@@ -843,8 +875,8 @@ func Test{{$goName}}FromJSONErrors(t *testing.T) {
 {{- if $sf}}
 
 // Test{{$goName}}FromJSONScalarTypeError verifies that a JSON object for a
-// scalar field causes FromJSON to return an error (exercises the per-field
-// error branch inside fromJSONValue).
+// scalar field causes FromJSON to return an error (the field's jsonscan helper
+// rejects a value of another JSON type).
 // Field under test: {{$sf.JsonName}} ({{$sf.Type}})
 func Test{{$goName}}FromJSONScalarTypeError(t *testing.T) {
 	var r {{$roName}}
@@ -868,8 +900,7 @@ func Test{{$goName}}FromJSONMsgTypeError(t *testing.T) {
 {{- if and $mapf (not .AsMap)}}
 
 // Test{{$goName}}FromJSONMapTypeError verifies that passing a number for a map
-// field causes FromJSON to return an error (exercises the outer v.Object()
-// error branch for map fields).
+// field causes FromJSON to return an error (the map helper requires an object).
 // Field under test: {{$mapf.JsonName}}
 func Test{{$goName}}FromJSONMapTypeError(t *testing.T) {
 	var r {{$roName}}
@@ -882,8 +913,8 @@ func Test{{$goName}}FromJSONMapTypeError(t *testing.T) {
 {{- if .AsArray}}
 
 // Test{{$goName}}FromJSONArrayTypeError verifies that a null element inside the
-// @AsArray JSON array causes FromJSON to return an error (exercises the
-// per-element parse error branch inside fromJSONArray).
+// @AsArray JSON array causes FromJSON to return an error (null is not an element
+// of a repeated field).
 func Test{{$goName}}FromJSONArrayTypeError(t *testing.T) {
 	var r {{$roName}}
 	if err := r.FromJSON([]byte(`[null]`)); err == nil {
@@ -893,8 +924,8 @@ func Test{{$goName}}FromJSONArrayTypeError(t *testing.T) {
 {{- else}}
 
 // Test{{$goName}}FromJSONArrayTypeError verifies that passing a number for a
-// repeated field causes FromJSON to return an error (exercises the v.Array()
-// error branch).
+// repeated field causes FromJSON to return an error (the repeated helper
+// requires an array).
 // Field under test: {{$repf.JsonName}}
 func Test{{$goName}}FromJSONArrayTypeError(t *testing.T) {
 	var r {{$roName}}

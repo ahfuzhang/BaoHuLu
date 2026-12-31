@@ -44,7 +44,7 @@ High-performance serialization/deserialization is achieved with the following te
     - Strings are appended directly to a buffer (which makes good performance easy to achieve)
   - JSON deserialization
     - A streaming JSON parser is used, avoiding DOM-style JSON parsing
-      - Go uses: https://github.com/valyala/fastjson
+      - Go uses its own single-pass reader `dependencies/golang/jsonscan` (no parse tree; strings are copied into one arena per object, so the decoded object does not refer to the input)
       - C# uses QiWa.Common's own streaming reader `QiWa.Common.Json.JsonReader` (no DOM, no exceptions)
       - Rust uses the streaming reader of the `baohulu` runtime crate (two pointers, the whole decoding loop stays in registers)
    - JSON keys are matched with switch-case; for many constant strings the compiler generates something faster than hash lookup (e.g. perfect hashing)

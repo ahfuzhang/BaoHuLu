@@ -16,8 +16,9 @@ import (
 //  1. Prediction: the name after the previous match is compared with the input (matchAt).
 //     Input written by ToJSON always stops here.
 //  2. Hash lookup (lookup), described below.
-//  3. Full scan: the key is checked as a JSON string (scanString); a key with escapes is
-//     unescaped and compared with every name (find).
+//  3. Full scan: the key is checked as a JSON string (scanString) and skipped with its value.
+//     A key written with escapes is never a field name: names never need escaping (hulu
+//     rejects a JSON name that an encoder could escape), so it is not decoded.
 //
 // The hash table is not a perfect hash. A perfect hash needs the whole name, and where a key
 // ends is only known after scanning it, which steps 1 and 2 exist to avoid. Hashing only the
@@ -167,16 +168,6 @@ func (ks *Keys) lookupSlow(b []byte, i int) int {
 	return -1
 }
 
-// find returns the index of the unescaped key name, or -1: for keys written with escapes.
-func (ks *Keys) find(name []byte) int {
-	for j := range ks.k {
-		if k := &ks.k[j]; k.quoted[:k.n-1] == b2s(name) {
-			return j
-		}
-	}
-	return -1
-}
-
 // Obj iterates the members of one object; it lives on the stack of the generated method.
 type Obj struct {
 	keys  *Keys
@@ -184,8 +175,9 @@ type Obj struct {
 	first bool
 }
 
-// ObjStart consumes the `{` that opens a top-level message. Anything else, null included,
-// is an error (the fastjson path rejects a top-level null too).
+// ObjStart consumes the `{` that opens a message (whitespace before it is skipped). Anything
+// else, null included, is ErrType: a nested message field set to null is handled by Msg
+// before the message's decoder runs, and a top-level null is an error.
 func (d *Decoder) ObjStart(o *Obj, keys *Keys) bool {
 	o.keys = keys
 	o.next = 0
@@ -265,13 +257,12 @@ func (d *Decoder) Next(o *Obj) int {
 		} else if idx = o.keys.lookup(b, i); idx >= 0 {
 			i += ks[idx].n
 		} else {
-			end, escaped, err := scanString(b, i)
+			// Not a field name: checked as a string and skipped. A name written with escapes
+			// is never a field name (see the package comment), so it is not decoded.
+			end, _, err := scanString(b, i)
 			if err != nil {
 				d.failAt(end, err)
 				return -1
-			}
-			if escaped { // "Int32\u0056alue" is the name Int32Value
-				idx = o.keys.find(unescape(b[i:end]))
 			}
 			i = end + 1
 		}
@@ -292,6 +283,10 @@ func (d *Decoder) Next(o *Obj) int {
 			d.skipWSSlow()
 		}
 		if idx >= 0 {
+			if d.depth >= MaxDepth { // the value is at depth d.depth+1
+				d.fail(ErrDepth)
+				return -1
+			}
 			o.next = idx + 1
 			return idx
 		}

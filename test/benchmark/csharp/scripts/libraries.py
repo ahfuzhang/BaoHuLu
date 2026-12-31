@@ -332,7 +332,7 @@ GLOBAL_TEXT = {
     ),
     "go_vs_csharp": (
         "C# 版在 8 个维度中的 5 个快于 Go 版、3 个慢于 Go 版。JSON 解码改用流式读取器后，C# 的 AllTypes / ValueTypes 解码分别是 Go 的 1.75× / 2.12×"
-        "（Go 版仍是 fastjson 先建 AST 再遍历）。Protobuf：AllTypes 编码 C# 是 Go 的 1.64×，ValueTypes 解码 1.28×；ValueTypes 编码 Go 的单遍 "
+        "（测量时 Go 版的 AllTypes 仍是 fastjson 先建 AST 再遍历）。Protobuf：AllTypes 编码 C# 是 Go 的 1.64×，ValueTypes 解码 1.28×；ValueTypes 编码 Go 的单遍 "
         "`ToProtobuf` 更快（C# 为 Go 的 0.75×），AllTypes 解码 C# 为 Go 的 0.92×。JSON 编码：AllTypes C# 为 Go 的 0.87×，ValueTypes 为 1.10×"
         "（C# 还多写了 64 位整数的引号，输出 242 vs 232 字节）。分配方面，C# AllTypes 解码每次 370–395 KB，Go 只有 134–182 KB（62 allocs/op）："
         "Go 版把字符串集中分配在 arena 中，C# 版每个字符串单独分配，`Reset()` 还会丢弃嵌套 wrapper。"

@@ -46,7 +46,7 @@
     - 往一个 buffer 中直接追加字符串 (容易做到较好的性能)
   - 对于 JSON 反序列化
     - 使用 JSON 的流式解析库，避免了 DOM 模式的 JSON 解析
-      - golang 中使用了：https://github.com/valyala/fastjson
+      - golang 中使用了自研的单遍读取器 `dependencies/golang/jsonscan`（不建语法树；字符串拷贝到每个对象一块的 arena 中，解码结果不引用输入缓冲区）
       - csharp 中使用了 QiWa.Common 自研的流式读取器 `QiWa.Common.Json.JsonReader`（无 DOM、无异常）
       - rust 中使用了运行库 `baohulu` 自带的流式读取器（读取器只有两个指针，整个解码循环保存在寄存器中）
    - json key 的判断使用 switch-case，编译器会为多个常量字符串生成比 hash 查找更快的方法(eg: perfect hash )

@@ -39,7 +39,6 @@ func (m *{{$goName}}) Reset() {
 
 func (r *Readonly{{$goName}}) Reset() {
 	r.rawBufferLen = 0
-	r.parser.Reset()
 {{- range .Fields}}
 {{- if .Map}}
 	clear(r.{{.Name}})

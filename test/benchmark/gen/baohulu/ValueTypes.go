@@ -3,7 +3,7 @@
 package protobuf
 
 import (
-	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/fastjson"
+	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/jsonscan"
 )
 
 // ValueTypes field tag IDs.
@@ -68,8 +68,7 @@ type ValueTypes struct {
 // Fields are sorted with the fieldalignment strategy for
 // minimal memory padding and minimal GC scan range.
 type ReadonlyValueTypes struct {
-	parser        fastjson.Parser
-	strArena      *fastjson.Arena
+	strArena      *jsonscan.Arena
 	rawBufferLen  int
 	DoubleValue   float64 `json:"DoubleValue,omitempty"`
 	Int64Value    int64   `json:"Int64Value,omitempty"`

@@ -48,7 +48,6 @@ pattern.
 
 ### Known gaps
 
-- The Go FromJSON path built on `dependencies/golang/fastjson` and `fastfloat` (every
-  message that is not a value-type message, and value-type messages nested inside them)
-  still has the fastjson leniencies listed above, plus int32/uint32/enum truncation and
-  inexact exponent parsing. Do not copy its behavior; fix it to the rules above.
+- None in Go JSON decoding: every message shape and field type goes through
+  `dependencies/golang/jsonscan` (the former fastjson path and its leniencies were removed).
+  The YAML and URL-encoded decoders have not been checked against these rules yet.

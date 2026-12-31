@@ -9,7 +9,7 @@ message: types/message.go.tpl
 enum: types/enum.go.tpl
 
 json:
-  # 包含 fromJSONValue、fromJSONArray 等 JSON 解码辅助方法，不再单独拆文件。
+  # 包含 FromJSON 和 decodeJSON（嵌套 message 由父 message 的解码器调用），不再单独拆文件。
   FromJSON: methods/FromJSON.go.tpl
   ToJSON: methods/ToJSON.go.tpl
 

@@ -165,6 +165,18 @@ type Analysis struct {
 	URLValues         map[string]bool
 }
 
+// JSONName is the field's member name in JSON: the last @jsonName annotation, or the field
+// name (the same rule as the templates' field model).
+func (field *Field) JSONName() string {
+	name := field.Name
+	for _, annotation := range field.Annotations {
+		if annotation.Name == "jsonname" {
+			name = annotation.Value
+		}
+	}
+	return name
+}
+
 func (message *Message) ActiveFields() []*Field {
 	fields := make([]*Field, 0, len(message.Fields))
 	for _, field := range message.Fields {

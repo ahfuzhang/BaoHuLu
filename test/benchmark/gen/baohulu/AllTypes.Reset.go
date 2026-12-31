@@ -52,7 +52,6 @@ func (m *AllTypes) Reset() {
 
 func (r *ReadonlyAllTypes) Reset() {
 	r.rawBufferLen = 0
-	r.parser.Reset()
 	clear(r.Scores)
 	clear(r.M1)
 	clear(r.M2)

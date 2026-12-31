@@ -3,7 +3,7 @@
 package protobuf
 
 import (
-	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/fastjson"
+	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/jsonscan"
 )
 
 // AllTypes field tag IDs.
@@ -134,8 +134,7 @@ type AllTypes struct {
 // Fields are sorted with the fieldalignment strategy for
 // minimal memory padding and minimal GC scan range.
 type ReadonlyAllTypes struct {
-	parser        fastjson.Parser
-	strArena      *fastjson.Arena
+	strArena      *jsonscan.Arena
 	Scores        map[string]int32               `json:"Scores,omitempty"`
 	M1            map[int32]int32                `json:"m1,omitempty"`
 	M2            map[int64]int32                `json:"m2,omitempty"`

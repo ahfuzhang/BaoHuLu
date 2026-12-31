@@ -23,7 +23,7 @@ import (
 	"io"
 	"math"
 
-	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/fastjson"
+	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/jsonscan"
 	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/utils"
 {{- if hasDecimalFields .Msg.Fields}}
 	"github.com/govalues/decimal"
@@ -36,7 +36,7 @@ var (
 	_ = fmt.Errorf
 	_ = io.ErrUnexpectedEOF
 	_ = math.Float32bits
-	_ = fastjson.NewArena
+	_ = jsonscan.NewArena
 	_ = utils.AppendVarint
 {{- if hasDecimalFields .Msg.Fields}}
 	_ = decimal.Decimal{}
@@ -53,13 +53,13 @@ func (r *Readonly{{$goName}}) FromProtobuf(in []byte) error {
 }
 
 // FromProtobufWithArena is FromProtobuf with a caller-provided arena for strings and bytes.
-func (r *Readonly{{$goName}}) FromProtobufWithArena(in []byte, arena *fastjson.Arena) error {
+func (r *Readonly{{$goName}}) FromProtobufWithArena(in []byte, arena *jsonscan.Arena) error {
 	r.strArena = arena
 	return r.fromProtobuf(in, 0)
 }
 
 // fromProtobufWithArena 用于解码嵌套 message：复用父对象的 arena，并把嵌套深度传下去。
-func (r *Readonly{{$goName}}) fromProtobufWithArena(in []byte, arena *fastjson.Arena, depth int) error {
+func (r *Readonly{{$goName}}) fromProtobufWithArena(in []byte, arena *jsonscan.Arena, depth int) error {
 	r.strArena = arena
 	return r.fromProtobuf(in, depth)
 }
@@ -78,7 +78,7 @@ func (r *Readonly{{$goName}}) fromProtobuf(in []byte, depth int) error {
 	r.rawBufferLen = len(in)
 {{- if hasStringOrBytesFields .Fields}}
 	if r.strArena == nil {
-		r.strArena = fastjson.NewArena(r.rawBufferLen)
+		r.strArena = jsonscan.NewArena(r.rawBufferLen)
 	}
 {{- end}}
 	var err error

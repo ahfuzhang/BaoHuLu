@@ -1,11 +1,16 @@
 // Package jsonscan is the single-pass JSON reader behind the FromJSON method that BaoHuLu
-// generates for value-type messages (messages whose fields are all numbers, bools or enums).
+// generates for Go: every message shape (objects, @AsMap, @AsArray) and every field type.
 //
 // There is no parse tree: the generated code walks the input once with a byte cursor and
-// writes each value straight into its field through a generic helper (one call per field).
+// writes each value straight into its field through a generic helper (one call per field;
+// nested messages are decoded by their own decodeJSON method, passed to the helper).
 //
 // Errors are sticky: the first failure is recorded and the cursor jumps to the end of the
-// input, so the member loop ends by itself and the caller checks the error once.
+// input, so every loop ends by itself and the caller checks the error once.
+//
+// Decoded strings and bytes are copied into an Arena (one buffer per decode, sized to the
+// input), so a document with n strings costs one allocation, not n, and the decoded object
+// never refers to the input: the caller may reuse or clear the input buffer right away.
 //
 // # Accepted input
 //
@@ -13,17 +18,24 @@
 // accepts and leaves everything else to the checked path, and every byte of the document is
 // checked, the members the message does not know included (they are skipped, not ignored).
 //
-//   - The document is one JSON object (RFC 8259), with optional whitespace (space, tab, LF,
-//     CR) around it. Nesting is limited to MaxDepth.
+//   - The document is one JSON value (RFC 8259) with optional whitespace (space, tab, LF,
+//     CR) around it: an object for a message, an array for an @AsArray message, an object
+//     for an @AsMap message; never null. Nesting is limited to MaxDepth (the top-level value
+//     has depth 1, and a scalar inside the deepest container counts as one more level).
 //   - Strings: no raw byte below 0x20, only the escapes \" \\ \/ \b \f \n \r \t and \uXXXX,
-//     and valid UTF-8. An escaped member name is unescaped before it is matched.
+//     and valid UTF-8.
 //   - Numbers: exactly -?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)? (no leading zero, no '+',
 //     no "1." or ".5").
 //   - One extension: the bare tokens NaN, +Inf and -Inf, which ToJSON writes for non-finite
 //     floats (strconv.AppendFloat), are numbers. No other spelling is accepted.
+//   - Member names of a message object are compared byte for byte with the field names. A
+//     field name never needs escaping (hulu rejects a JSON name that an encoder could
+//     escape), so a member name written with escapes is not a field name: it is checked and
+//     skipped like any other unknown member. Map keys are decoded like any string.
 //
 // Field values:
-//   - null keeps the field unchanged.
+//   - null keeps the field unchanged (a scalar, string, bytes, repeated, map or message
+//     field alike). Inside a repeated field or a map, null is not a value: ErrType.
 //   - Integer fields take an integer (no fraction or exponent) that fits the field type; a
 //     value out of range is an error, never truncated. 64-bit integer fields also take the
 //     integer as a JSON string (protobuf JSON mapping); 32-bit integers and enums do not.
@@ -31,6 +43,18 @@
 //     "-Infinity" (protobuf JSON mapping), and the extension tokens. The value is rounded
 //     correctly to the field type; a finite number too large for the type is an error.
 //   - Bool fields take true or false.
+//   - String fields take a string. Bytes fields take a base64 string, standard or URL-safe
+//     alphabet, with or without padding (protobuf JSON mapping); the unused bits of the last
+//     group must be zero, and line breaks are not base64.
+//   - A repeated field takes an array, which replaces its elements. A map field takes an
+//     object whose members are added to the map; a repeated key keeps the last value. Map
+//     keys are written as the protobuf JSON mapping writes them: any string for string
+//     keys, exactly "true"/"false" for bool keys, a canonical integer in range for integer
+//     keys.
+//   - A message field takes an object (an array for an @AsArray type), decoded into the
+//     field as it is.
+//   - A decimal field takes a number; it is scaled to its decimal places exactly from the
+//     digits and rounded half to even (Scaled).
 //
 // Duplicate member names are valid JSON (RFC 8259 only says they should be unique) and are
 // accepted: the last one wins.
@@ -52,7 +76,7 @@ var (
 )
 
 // MaxDepth is the maximum nesting depth of a JSON value (the top-level value has depth 1),
-// the same limit as fastjson.MaxDepth.
+// the same limit as the former fastjson parser.
 const MaxDepth = 300
 
 // Error is the error returned for invalid input: the cause and the byte offset where it was found.
@@ -70,17 +94,23 @@ func (e *Error) Unwrap() error { return e.Err }
 type Decoder struct {
 	buf   []byte
 	pos   int
-	depth int // nesting depth of the innermost open object
+	depth int // nesting depth of the innermost open object or array
 	err   error
+	arena *Arena // receives decoded strings and bytes; nil: the heap
 }
 
-// Reset prepares d to read b from the beginning.
+// Reset prepares d to read b from the beginning, without an arena.
 func (d *Decoder) Reset(b []byte) {
 	d.buf = b
 	d.pos = 0
 	d.depth = 0
 	d.err = nil
+	d.arena = nil
 }
+
+// SetArena sets the arena that receives the decoded strings and byte slices. Without one
+// (nil) each of them is a separate heap allocation.
+func (d *Decoder) SetArena(a *Arena) { d.arena = a }
 
 // Err returns the first error found so far.
 func (d *Decoder) Err() error { return d.err }

@@ -18,7 +18,6 @@ func (m *Child) Reset() {
 
 func (r *ReadonlyChild) Reset() {
 	r.rawBufferLen = 0
-	r.parser.Reset()
 	r.ChildName = ""
 	r.ChildID = 0
 	r.strArena = nil // Make the object no longer referenced, and let the GC manage its lifecycle.

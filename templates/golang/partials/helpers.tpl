@@ -5,9 +5,33 @@
 {{- /* Protobuf: a message whose fields are all fixed-size scalars (numbers, bool, enum, decimal; no string/bytes/repeated/map/message) has a maximum encoded size known at generation time. */ -}}
 {{define "fn/isFixedScalarMsg"}}{{- $ok := gt (len (index .Args 0)) 0 -}}{{- range $field := index .Args 0 -}}{{- if or $field.Map $field.Repeated $field.IsMsg $field.IsRawBuf (eq $field.Type "string" "bytes") -}}{{- $ok = false -}}{{- end -}}{{- end -}}{{return $ok}}{{end}}
 {{- /* JSON: a value-type message (object form, fields all numbers, bools or enums; no string/bytes/decimal/repeated/map/message) is decoded by the single-pass jsonscan reader. */ -}}
-{{define "fn/isJSONValueTypeMsg"}}{{- $msg := index .Args 0 -}}{{- $ok := and (not $msg.AsMap) (not $msg.AsArray) (gt (len $msg.Fields) 0) -}}{{- range $field := $msg.Fields -}}{{- if or $field.Map $field.Repeated $field.IsMsg $field.IsRawBuf $field.IsDecimal (eq $field.Type "string" "bytes") -}}{{- $ok = false -}}{{- end -}}{{- end -}}{{return $ok}}{{end}}
-{{- /* jsonscan helper for one field of a value-type message. */ -}}
-{{define "fn/jsonScanFunc"}}{{- $field := index .Args 0 -}}{{- $sc := jsonScalarClass $field.Type -}}{{- if $field.IsEnum -}}Int{{- else if eq $sc "float" -}}Float{{- else if eq $sc "bool" -}}Bool{{- else if eq $sc "unsigned" "unsigned64" -}}Uint{{- else -}}Int{{- end -}}{{end}}
+{{- /* The jsonscan statement that decodes one field, inside the generated decodeJSON (d is the *jsonscan.Decoder, r the message): one generic helper call per field. */ -}}
+{{define "fn/jsonDecodeCall"}}{{- $f := index .Args 0 -}}
+{{- $sc := jsonScalarClass $f.Type -}}{{- $scalar := "Int" -}}
+{{- if eq $sc "string" -}}{{- $scalar = "String" -}}{{- else if eq $sc "bytes" -}}{{- $scalar = "Bytes" -}}{{- else if eq $sc "bool" -}}{{- $scalar = "Bool" -}}{{- else if eq $sc "float" -}}{{- $scalar = "Float" -}}{{- else if eq $sc "unsigned" "unsigned64" -}}{{- $scalar = "Uint" -}}{{- end -}}
+{{- if $f.Map -}}
+{{- $kc := jsonMapKeyClass $f.MapKey -}}{{- $kt := mapKeyGoType $f.MapKey -}}{{- $key := "jsonscan.KeyString" -}}
+{{- if eq $kc "bool" -}}{{- $key = "jsonscan.KeyBool[bool]" -}}{{- else if eq $kc "signed32" "signed64" -}}{{- $key = printf "jsonscan.KeyInt[%s]" $kt -}}{{- else if eq $kc "unsigned32" "unsigned64" -}}{{- $key = printf "jsonscan.KeyUint[%s]" $kt -}}{{- end -}}
+{{- if $f.MapValIsMsg -}}jsonscan.MapMsg(d, &r.{{$f.Name}}, &r._{{$f.Name}}Arr, {{$key}}, (*{{readonlyTypeName $f.MapVal}}).decodeJSON)
+{{- else -}}
+{{- $vc := jsonScalarClass $f.MapVal -}}{{- $vt := mapValGoType $f.MapVal -}}{{- $val := printf "jsonscan.IntVal[%s]" $vt -}}
+{{- if eq $vc "string" -}}{{- $val = "jsonscan.StringVal" -}}{{- else if eq $vc "bytes" -}}{{- $val = "jsonscan.BytesVal" -}}{{- else if eq $vc "bool" -}}{{- $val = printf "jsonscan.BoolVal[%s]" $vt -}}{{- else if eq $vc "float" -}}{{- $val = printf "jsonscan.FloatVal[%s]" $vt -}}{{- else if eq $vc "unsigned" "unsigned64" -}}{{- $val = printf "jsonscan.UintVal[%s]" $vt -}}{{- end -}}
+jsonscan.MapOf(d, &r.{{$f.Name}}, {{$key}}, {{$val}})
+{{- end -}}
+{{- else if $f.Repeated -}}
+{{- if $f.IsMsg -}}jsonscan.RepeatedMsg(d, &r.{{$f.Name}}, (*{{elemType $f.ReaderType}}).decodeJSON)
+{{- else -}}jsonscan.Repeated{{$scalar}}(d, &r.{{$f.Name}})
+{{- end -}}
+{{- else if $f.IsMsg -}}
+{{- if $f.IsRecursive -}}jsonscan.MsgPtr(d, &r.{{$f.Name}}, &r._has{{$f.Name}}, (*{{$f.ReaderType}}).decodeJSON)
+{{- else -}}jsonscan.Msg(d, &r.{{$f.Name}}, (*{{$f.ReaderType}}).decodeJSON)
+{{- end -}}
+{{- else if $f.IsDecimal -}}if c, ok := jsonscan.Scaled(d, {{$f.DecimalRound}}); ok {
+				r.{{$f.Name}} = decimal.MustNew(c, {{$f.DecimalRound}})
+			}
+{{- else -}}jsonscan.{{$scalar}}(d, &r.{{$f.Name}})
+{{- end -}}
+{{end}}
 {{define "fn/pbScalarWire"}}{{- $field := index .Args 0 -}}{{- $wire := 0 -}}{{- if or $field.IsDecimal (eq $field.Type "double" "fixed64" "sfixed64") -}}{{- $wire = 1 -}}{{- else if eq $field.Type "float" "fixed32" "sfixed32" -}}{{- $wire = 5 -}}{{- end -}}{{return $wire}}{{end}}
 {{- /* Largest value size: fixed 8/4, bool 1, uint32/sint32 varint 5, other varints (int32 and enum are sign-extended to 64 bits) 10. */ -}}
 {{define "fn/pbScalarMaxValueSize"}}{{- $field := index .Args 0 -}}{{- $size := 10 -}}{{- if or $field.IsDecimal (eq $field.Type "double" "fixed64" "sfixed64") -}}{{- $size = 8 -}}{{- else if eq $field.Type "float" "fixed32" "sfixed32" -}}{{- $size = 4 -}}{{- else if eq $field.Type "bool" -}}{{- $size = 1 -}}{{- else if eq $field.Type "uint32" "sint32" -}}{{- $size = 5 -}}{{- end -}}{{return $size}}{{end}}
@@ -52,7 +76,7 @@
 {{- range $typeGroups -}}{{- $typeWidth := 0 -}}{{- range . -}}{{- if gt (len .TypeStr) $typeWidth -}}{{- $typeWidth = len .TypeStr -}}{{- end -}}{{- end -}}{{- range . -}}{{- set . "TypeW" $typeWidth -}}{{- end -}}{{- end -}}
 {{- end -}}{{return $lines}}{{end}}
 {{define "fn/writerAlignedFields"}}{{- $lines := list -}}{{- range index .Args 0 -}}{{- $line := alignedLine .Name (writerFieldType .) -}}{{- set $line "Comment" .Comment -}}{{- set $line "StructTag" .StructTag -}}{{- $lines = append $lines $line -}}{{- end -}}{{return (alignFields (append $lines (alignedLine "arena" "[]byte")))}}{{end}}
-{{define "fn/readerAlignedFields"}}{{- $lines := list (alignedLine "parser" "fastjson.Parser") (alignedLine "strArena" "*fastjson.Arena") -}}{{- range index .Args 0 -}}{{- if .IsRawBuf -}}{{- $lines = append $lines (alignedLine "rawBufferLen" "int") -}}{{- else -}}
+{{define "fn/readerAlignedFields"}}{{- $lines := list (alignedLine "strArena" "*jsonscan.Arena") -}}{{- range index .Args 0 -}}{{- if .IsRawBuf -}}{{- $lines = append $lines (alignedLine "rawBufferLen" "int") -}}{{- else -}}
 {{- $line := alignedLine .Name (readerFieldType .) -}}{{- set $line "Comment" .Comment -}}{{- set $line "StructTag" .StructTag -}}{{- $lines = append $lines $line -}}
 {{- if and .Map .MapValIsMsg -}}{{- $lines = append $lines (alignedLine (printf "_%sArr" .Name) (printf "[]Readonly%s" .MapVal)) -}}{{- end -}}
 {{- if and .IsMsg .IsRecursive -}}{{- $lines = append $lines (alignedLine (concat "_has" .Name) "bool") -}}{{- end -}}{{- end -}}{{- end -}}{{return (alignFields $lines)}}{{end}}

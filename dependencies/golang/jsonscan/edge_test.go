@@ -442,9 +442,11 @@ func TestStringBinaryData(t *testing.T) {
 	}
 }
 
-// TestEscapedKeys writes every known name with escapes (every byte, one byte at each
-// position, lower and upper case hex, and the whole document escaped): the escaped name is
-// the name. Names that only look like a known name after the escapes are unknown members.
+// TestEscapedKeys: a member name written with escapes is never a field name, even when it
+// decodes to one (field names never need escaping, and hulu rejects JSON names that an
+// encoder could escape). Every escaped form of every known name (every byte, one byte at
+// each position, lower and upper case hex) is an unknown member: skipped, its value still
+// checked, and the raw name in the same document still matches.
 func TestEscapedKeys(t *testing.T) {
 	vals := []string{"1.5", "2.5", "-3", "4", "5", "6", "true", "1"}
 	escByte := func(c byte, upper bool) string {
@@ -453,8 +455,6 @@ func TestEscapedKeys(t *testing.T) {
 		}
 		return fmt.Sprintf(`\u%04x`, c)
 	}
-	var all strings.Builder
-	all.WriteByte('{')
 	for idx, name := range recNames {
 		var plain rec
 		if err := plain.fromJSON([]byte(`{"` + name + `":` + vals[idx] + `}`)); err != nil {
@@ -471,43 +471,39 @@ func TestEscapedKeys(t *testing.T) {
 		for j := 0; j < len(name); j++ {
 			forms = append(forms, name[:j]+escByte(name[j], j%2 == 0)+name[j+1:])
 		}
+		forms = append(forms, name+`\u0000`, name+`\"`, `\u0020`+name)
 		for _, f := range forms {
-			src := `{"` + f + `":` + vals[idx] + `}`
+			for _, src := range []string{
+				`{"` + f + `":` + vals[idx] + `}`,
+				`{"` + f + `":"not a number","x":[1]}`, // any valid value: it is an unknown member
+			} {
+				var got rec
+				if err := got.fromJSON([]byte(src)); err != nil || !sameRec(&got, &rec{}) {
+					t.Fatalf("%s: got %+v, %v; want an unknown member", src, got, err)
+				}
+				check(t, []byte(src))
+			}
+			// The raw name after the escaped one still matches.
+			src := `{"` + f + `":0,"` + name + `":` + vals[idx] + `}`
 			var got rec
 			if err := got.fromJSON([]byte(src)); err != nil || !sameRec(&got, &plain) {
 				t.Fatalf("%s: got %+v, %v; want %+v", src, got, err, plain)
 			}
 			check(t, []byte(src))
-		}
-		if idx > 0 {
-			all.WriteByte(',')
-		}
-		all.WriteString(`"` + forms[idx%len(forms)] + `":` + vals[idx])
-
-		// Not the name: an extra escaped byte, a different escaped byte, a cut name.
-		for _, f := range []string{
-			name + `\u0000`, `\u0000` + name, name + `\"`, name + `\/`, name[:len(name)-1] + escByte(name[len(name)-1]^1, false),
-			name[:len(name)-1] + `\u0000`, name + `\u0022`, `\u0020` + name, name + ` `, strings.ToUpper(name) + `\u0000`,
-		} {
-			src := `{"` + f + `":` + vals[idx] + `}`
-			var got rec
-			if err := got.fromJSON([]byte(src)); err != nil || !sameRec(&got, &rec{}) {
-				t.Fatalf("%s: got %+v, %v; want an unknown member", src, got, err)
+			// Skipped, but still checked.
+			for _, bad := range []string{`01`, `"\q"`, `[1,]`, `tru`} {
+				src := `{"` + f + `":` + bad + `}`
+				if err := new(rec).fromJSON([]byte(src)); err == nil {
+					t.Fatalf("%s: no error", src)
+				}
+				check(t, []byte(src))
 			}
-			check(t, []byte(src))
 		}
 	}
-	all.WriteByte('}')
-	var got rec
-	want := rec{1.5, 2.5, -3, 4, 5, 6, true, 1}
-	if err := got.fromJSON([]byte(all.String())); err != nil || !sameRec(&got, &want) {
-		t.Fatalf("%s: got %+v, %v", all.String(), got, err)
-	}
-	// Raw and escaped forms of one name are the same member: the last one wins.
 	for src, want := range map[string]int32{
-		`{"Int32Val":1,"Int32\u0056al":2}`:                     2,
+		`{"Int32Val":1,"Int32\u0056al":2}`:                     1,
 		`{"Int32\u0056al":1,"Int32Val":2}`:                     2,
-		`{"Int32\u0056al":1,"Int32Val":2,"\u0049nt32Val":3}`:   3,
+		`{"Int32\u0056al":1,"Int32Val":2,"\u0049nt32Val":3}`:   2,
 		`{"Int32Val":1,"d":0,"Int32Val":2,"x":0,"Int32Val":3}`: 3,
 	} {
 		var got rec
@@ -1508,19 +1504,21 @@ func refInt64(raw json.RawMessage) (int64, bool) {
 }
 
 // refTable decodes src as decodeTable must, with encoding/json: the members of the top-level
-// object in order (json.Decoder tokens, keys unescaped by encoding/json), every known member
-// an int64 (bare or quoted) or null, which keeps the value. ok is false when the document is
-// not valid JSON, not an object, deeper than MaxDepth, or a known member is not an int64.
+// object in order (json.Decoder tokens), every known member an int64 (bare or quoted) or
+// null, which keeps the value. A member name written with escapes is not a field name
+// (escapedNames tells which ones were, in order). ok is false when the document is not valid
+// JSON, not an object, deeper than MaxDepth, or a known member is not an int64.
 func refTable(index map[string]int, src []byte) (vals []int64, ok bool) {
 	if !stdValid(src) || !refValid(src, false, MaxDepth) {
 		return nil, false
 	}
+	escaped := escapedNames(src)
 	vals = make([]int64, len(index))
 	dec := json.NewDecoder(bytes.NewReader(src))
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
 		return nil, false
 	}
-	for dec.More() {
+	for member := 0; dec.More(); member++ {
 		tok, err := dec.Token()
 		if err != nil {
 			return nil, false
@@ -1530,7 +1528,7 @@ func refTable(index map[string]int, src []byte) (vals []int64, ok bool) {
 			return nil, false
 		}
 		j, known := index[tok.(string)]
-		if !known || string(raw) == "null" {
+		if !known || escaped[member] || string(raw) == "null" {
 			continue
 		}
 		v, ok := refInt64(raw)
@@ -1540,6 +1538,38 @@ func refTable(index map[string]int, src []byte) (vals []int64, ok bool) {
 		vals[j] = v
 	}
 	return vals, true
+}
+
+// escapedNames lists, for each member of the top-level object of a valid document, whether
+// its name was written with an escape (read with the reference parser).
+func escapedNames(src []byte) []bool {
+	var out []bool
+	p := &refParser{b: src, maxDepth: 1 << 20}
+	p.ws()
+	if !p.lit("{") {
+		return nil
+	}
+	p.ws()
+	if p.lit("}") {
+		return nil
+	}
+	for {
+		p.ws()
+		if _, err := p.str(); err != nil {
+			return out
+		}
+		out = append(out, p.escaped)
+		p.ws()
+		p.lit(":")
+		p.ws()
+		if _, err := p.value(2); err != nil {
+			return out
+		}
+		p.ws()
+		if !p.lit(",") {
+			return out
+		}
+	}
 }
 
 // checkTableDoc decodes src with the table and compares with refTable. Beyond encoding/json,
@@ -1661,18 +1691,22 @@ func TestKeyTables(t *testing.T) {
 			checkTableDoc(t, ks, index, b)
 		}
 	}
-	// Every name alone, raw and fully escaped, as the last member (a key near the end of the
+	// Every name alone, raw and fully escaped (an unknown member), as the last member (a key near the end of the
 	// input takes the slow compares) and followed by more members.
 	for j, name := range names {
 		for _, key := range []string{name, escapeName(rng, name, 100)} {
+			want := int64(j + 1)
+			if key != name {
+				want = 0 // written with escapes: not a field name
+			}
 			for _, src := range []string{
 				`{"` + key + `":` + strconv.Itoa(j+1) + `}`,
 				`{"` + key + `":` + strconv.Itoa(j+1) + `,"zz":[1,2,3,4,5,6,7,8,9,10]}`,
 				`{"zz":0,"` + key + `":` + strconv.Itoa(j+1) + "}",
 			} {
 				vals, err := decodeTable(ks, len(names), []byte(src))
-				if err != nil || vals[j] != int64(j+1) {
-					t.Fatalf("%s: got %v", src, err)
+				if err != nil || vals[j] != want {
+					t.Fatalf("%s: got %v, %v; want %d", src, vals[j], err, want)
 				}
 				checkTableDoc(t, ks, index, []byte(src))
 			}

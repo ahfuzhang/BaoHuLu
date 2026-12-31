@@ -30,7 +30,6 @@ func (m *ValueTypes) Reset() {
 
 func (r *ReadonlyValueTypes) Reset() {
 	r.rawBufferLen = 0
-	r.parser.Reset()
 	r.DoubleValue = 0
 	r.Int64Value = 0
 	r.Uint64Value = 0

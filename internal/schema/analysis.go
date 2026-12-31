@@ -71,6 +71,11 @@ func (document *Schema) Resolve() error {
 		}
 	}
 	for _, message := range document.Messages {
+		if err := checkJSONNames(message); err != nil {
+			return err
+		}
+	}
+	for _, message := range document.Messages {
 		for _, field := range message.ActiveFields() {
 			if !message.Deprecated && field.Type.Message != nil && !field.Type.Message.Generate() {
 				return fmt.Errorf("%s: field references empty message %s, which does not generate code", field.Location, field.Type.RawName)
@@ -196,4 +201,38 @@ func (document *Schema) analyze() {
 		visit(message)
 	}
 	document.Analysis = analysis
+}
+
+// checkJSONNames rejects JSON member names that the generated decoders cannot match. The
+// decoders compare member names byte for byte and never decode escapes in them (a message
+// object's member names are known to need none), so a name must be written the same way by
+// every JSON encoder: ASCII letters, digits, '_', '-' and '.'. Encoders escape some of the
+// other characters: always '"', '\\' and control bytes; Go also '<', '>' and '&'; PHP '/';
+// .NET '+', '\” and '`'; many encoders every non-ASCII character. Two fields with the same
+// JSON name are rejected too: a member could not tell them apart.
+func checkJSONNames(message *Message) error {
+	if message.Deprecated {
+		return nil
+	}
+	seen := map[string]*Field{}
+	for _, field := range message.ActiveFields() {
+		name := field.JSONName()
+		if name == "" {
+			return fmt.Errorf("%s: field %s: the JSON name is empty", field.Location, field.Name)
+		}
+		for _, c := range []byte(name) {
+			if !jsonNameByte(c) {
+				return fmt.Errorf("%s: field %s: JSON name %q contains %q, which a JSON encoder may escape; use only ASCII letters, digits, '_', '-' and '.'", field.Location, field.Name, name, c)
+			}
+		}
+		if other := seen[name]; other != nil {
+			return fmt.Errorf("%s: field %s: JSON name %q is already used by field %s", field.Location, field.Name, name, other.Name)
+		}
+		seen[name] = field
+	}
+	return nil
+}
+
+func jsonNameByte(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == '.'
 }

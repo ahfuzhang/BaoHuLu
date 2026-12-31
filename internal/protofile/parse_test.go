@@ -164,3 +164,44 @@ message Empty {}
 		t.Fatal("empty message must not generate code")
 	}
 }
+
+// TestJSONNames: a JSON name made of ASCII letters, digits, '_', '-' and '.' is accepted,
+// and the default name is the field name.
+func TestJSONNames(t *testing.T) {
+	body := "syntax = \"proto3\";\nmessage A {\n// @jsonName=item-id.v2_X\nint32 id = 1;\nint32 Count_2 = 2;\n}"
+	document, err := Parse(strings.NewReader(body), "names.proto")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, field := range document.MessagesByName["A"].Fields {
+		names = append(names, field.JSONName())
+	}
+	if strings.Join(names, ",") != "item-id.v2_X,Count_2" {
+		t.Fatalf("JSON names: %v", names)
+	}
+}
+
+// TestJSONNameRejected: hulu rejects a JSON name that an encoder may escape, an empty one,
+// and one that two fields share.
+func TestJSONNameRejected(t *testing.T) {
+	for _, body := range []string{
+		"message A {\n// @jsonName=a\\\"b\nint32 id = 1;\n}",
+		"message A {\n// @jsonName=a/b\nint32 id = 1;\n}",
+		"message A {\n// @jsonName=a<b\nint32 id = 1;\n}",
+		"message A {\n// @jsonName=a&b\nint32 id = 1;\n}",
+		"message A {\n// @jsonName=a+b\nint32 id = 1;\n}",
+		"message A {\n// @jsonName=a'b\nint32 id = 1;\n}",
+		"message A {\n// @jsonName=a b\nint32 id = 1;\n}",
+		"message A {\n// @jsonName=caf\u00e9\nint32 id = 1;\n}",
+		"message A {\n// @jsonName=a\\\\b\nint32 id = 1;\n}",
+		"message A {\n// @jsonName=\nint32 id = 1;\n}",
+		"message A { int32 id = 1;\n// @jsonName=id\nint32 other = 2; }",
+		"message A {\n// @jsonName=x\nint32 a = 1;\n// @jsonName=x\nint32 b = 2; }",
+	} {
+		_, err := Parse(strings.NewReader("syntax = \"proto3\";\n"+body), "names.proto")
+		if err == nil || !strings.Contains(err.Error(), "JSON name") {
+			t.Errorf("%s: got %v, want a JSON name error", body, err)
+		}
+	}
+}

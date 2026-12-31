@@ -94,10 +94,15 @@ func hex4(s []byte) rune {
 	return rune(hexVal(s[0])<<12 | hexVal(s[1])<<8 | hexVal(s[2])<<4 | hexVal(s[3]))
 }
 
-// unescape decodes a string body that scanString accepted. A surrogate pair becomes one
-// code point; a lone surrogate becomes U+FFFD, as in encoding/json.
+// unescape decodes a string body that scanString accepted, into a new buffer.
 func unescape(s []byte) []byte {
-	out := make([]byte, 0, len(s))
+	return unescapeTo(make([]byte, 0, len(s)), s)
+}
+
+// unescapeTo appends the decoded value of a string body that scanString accepted to out.
+// A surrogate pair becomes one code point; a lone surrogate becomes U+FFFD, as in
+// encoding/json. The value is never longer than the body.
+func unescapeTo(out, s []byte) []byte {
 	for i := 0; i < len(s); {
 		c := s[i]
 		if c != '\\' {

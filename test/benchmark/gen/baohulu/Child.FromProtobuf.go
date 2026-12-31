@@ -8,7 +8,7 @@ import (
 	"io"
 	"math"
 
-	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/fastjson"
+	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/jsonscan"
 	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/utils"
 )
 
@@ -18,7 +18,7 @@ var (
 	_ = fmt.Errorf
 	_ = io.ErrUnexpectedEOF
 	_ = math.Float32bits
-	_ = fastjson.NewArena
+	_ = jsonscan.NewArena
 	_ = utils.AppendVarint
 )
 
@@ -29,13 +29,13 @@ func (r *ReadonlyChild) FromProtobuf(in []byte) error {
 }
 
 // FromProtobufWithArena is FromProtobuf with a caller-provided arena for strings and bytes.
-func (r *ReadonlyChild) FromProtobufWithArena(in []byte, arena *fastjson.Arena) error {
+func (r *ReadonlyChild) FromProtobufWithArena(in []byte, arena *jsonscan.Arena) error {
 	r.strArena = arena
 	return r.fromProtobuf(in, 0)
 }
 
 // fromProtobufWithArena 用于解码嵌套 message：复用父对象的 arena，并把嵌套深度传下去。
-func (r *ReadonlyChild) fromProtobufWithArena(in []byte, arena *fastjson.Arena, depth int) error {
+func (r *ReadonlyChild) fromProtobufWithArena(in []byte, arena *jsonscan.Arena, depth int) error {
 	r.strArena = arena
 	return r.fromProtobuf(in, depth)
 }
@@ -44,7 +44,7 @@ func (r *ReadonlyChild) fromProtobuf(in []byte, depth int) error {
 	_ = depth // 本 message 不含嵌套 message，不会继续递归；深度由上层检查。
 	r.rawBufferLen = len(in)
 	if r.strArena == nil {
-		r.strArena = fastjson.NewArena(r.rawBufferLen)
+		r.strArena = jsonscan.NewArena(r.rawBufferLen)
 	}
 	var err error
 	for len(in) > 0 {

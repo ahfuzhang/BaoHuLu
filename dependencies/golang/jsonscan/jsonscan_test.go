@@ -86,6 +86,7 @@ type refParser struct {
 	i        int
 	ext      bool // NaN, +Inf and -Inf are numbers
 	maxDepth int
+	escaped  bool // the last string read by str had an escape
 }
 
 // refVal is one parsed value. kind: 'o' object, 'a' array, 's' string, 'n' number,
@@ -197,6 +198,7 @@ func (p *refParser) hex4() (rune, bool) {
 
 // str parses a string and returns its decoded value.
 func (p *refParser) str() (string, error) {
+	p.escaped = false
 	if !p.lit(`"`) {
 		return "", errRef
 	}
@@ -213,6 +215,7 @@ func (p *refParser) str() (string, error) {
 		case c < 0x20:
 			return "", errRef
 		case c == '\\':
+			p.escaped = true
 			if p.i+1 >= len(p.b) {
 				return "", errRef
 			}
@@ -384,6 +387,9 @@ func refDecode(src []byte) (rec, error) {
 			if err != nil {
 				return r, err
 			}
+			if p.escaped {
+				k = "\x00escaped" // written with escapes: never a field name (an unknown member)
+			}
 			p.ws()
 			if !p.lit(":") {
 				return r, errRef
@@ -464,7 +470,7 @@ func TestValues(t *testing.T) {
 		{`{"d":null,"BoolValue":null,"Int32Val":null}`, rec{}},
 		{` { "BoolValue" : false , "unknown" : {"a":[1,2,{"b":"x\"y\u00e9\ud83d\ude00"}],"c":-1.5e-3} , "Int32Val":3 } `, rec{I32: 3}},
 		{`{"Int64Value":"\u0031\u0032"}`, rec{I64: 12}},
-		{`{"Int32\u0056al":5}`, rec{I32: 5}},         // the escaped name is Int32Val
+		{`{"Int32\u0056al":5}`, rec{}},               // a name written with escapes is not a field name
 		{`{"Int32Val":1,"Int32Val":2}`, rec{I32: 2}}, // duplicate names: the last wins
 		{`{"x":"\u00e9","y":"é😀"}`, rec{}},           // valid UTF-8 and escapes in skipped strings
 		{"{\"d\"\t:\r\n1}", rec{F64: 1}},

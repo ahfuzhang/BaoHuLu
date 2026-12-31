@@ -161,12 +161,11 @@ func (d *Decoder) member(first *bool, closing byte) (int, bool) {
 			d.fail(ErrEOF)
 			return 0, false
 		}
-	}
-	*first = false
-	if d.depth >= MaxDepth { // the member is at depth d.depth+1
+	} else if d.depth >= MaxDepth { // the members are at depth d.depth+1: checked at the first
 		d.fail(ErrDepth)
 		return 0, false
 	}
+	*first = false
 	return i, true
 }
 

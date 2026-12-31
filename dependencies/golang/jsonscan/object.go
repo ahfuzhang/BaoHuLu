@@ -242,6 +242,10 @@ func (d *Decoder) Next(o *Obj) int {
 				return -1
 			}
 			c = b[i]
+		} else if d.depth >= MaxDepth {
+			// The members are at depth d.depth+1, all of them: checked once, at the first.
+			d.failAt(i, ErrDepth)
+			return -1
 		}
 		o.first = false
 		if c != '"' {
@@ -283,10 +287,6 @@ func (d *Decoder) Next(o *Obj) int {
 			d.skipWSSlow()
 		}
 		if idx >= 0 {
-			if d.depth >= MaxDepth { // the value is at depth d.depth+1
-				d.fail(ErrDepth)
-				return -1
-			}
 			o.next = idx + 1
 			return idx
 		}

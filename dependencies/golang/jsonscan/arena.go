@@ -2,7 +2,6 @@ package jsonscan
 
 import (
 	"encoding/base64"
-	"strings"
 	"unsafe"
 )
 
@@ -28,18 +27,18 @@ func NewArena(bytes int) *Arena {
 	return &Arena{b: make([]byte, 0, bytes)}
 }
 
+// grow starts a new buffer with room for at least n bytes; the old one stays with the
+// values that point into it. It is kept out of the callers so that PutString, PutBytes and
+// Reserve stay small enough to inline (FromProtobuf calls them for every string).
+func (a *Arena) grow(n int) {
+	a.b = make([]byte, 0, max(2*cap(a.b), n, 256))
+}
+
 // room returns the free tail of the arena, with space for at least n bytes; take then
 // hands out its first m bytes (m <= n).
 func (a *Arena) room(n int) []byte {
 	if cap(a.b)-len(a.b) < n {
-		c := 2 * cap(a.b)
-		if c < n {
-			c = n
-		}
-		if c < 256 {
-			c = 256
-		}
-		a.b = make([]byte, 0, c)
+		a.grow(n)
 	}
 	return a.b[len(a.b):cap(a.b)]
 }
@@ -56,11 +55,16 @@ func (a *Arena) PutString(s string) string {
 		return ""
 	}
 	if a == nil {
-		return strings.Clone(s)
+		a = &Arena{} // a heap copy, through the same path (a call here would not inline)
 	}
-	copy(a.room(len(s)), s)
-	b := a.take(len(s))
-	return unsafe.String(unsafe.SliceData(b), len(b))
+	if cap(a.b)-len(a.b) < len(s) {
+		a.grow(len(s))
+	}
+	// Only the length of a.b changes (no pointer store, so no write barrier), as in take.
+	start := len(a.b)
+	a.b = a.b[:start+len(s)]
+	copy(a.b[start:], s)
+	return unsafe.String(unsafe.SliceData(a.b[start:]), len(s))
 }
 
 // PutBytes copies b into the arena.
@@ -71,8 +75,13 @@ func (a *Arena) PutBytes(b []byte) []byte {
 	if a == nil {
 		return append([]byte(nil), b...)
 	}
-	copy(a.room(len(b)), b)
-	return a.take(len(b))
+	if cap(a.b)-len(a.b) < len(b) {
+		a.grow(len(b))
+	}
+	start := len(a.b)
+	a.b = a.b[:start+len(b)]
+	copy(a.b[start:], b)
+	return a.b[start:len(a.b):len(a.b)]
 }
 
 // Reserve hands out n bytes of the arena (len n, cap n).
@@ -80,7 +89,9 @@ func (a *Arena) Reserve(n int) []byte {
 	if a == nil {
 		return make([]byte, n)
 	}
-	a.room(n)
+	if cap(a.b)-len(a.b) < n {
+		a.grow(n)
+	}
 	return a.take(n)
 }
 

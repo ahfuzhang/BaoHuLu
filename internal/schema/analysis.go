@@ -207,9 +207,9 @@ func (document *Schema) analyze() {
 // decoders compare member names byte for byte and never decode escapes in them (a message
 // object's member names are known to need none), so a name must be written the same way by
 // every JSON encoder: ASCII letters, digits, '_', '-' and '.'. Encoders escape some of the
-// other characters: always '"', '\\' and control bytes; Go also '<', '>' and '&'; PHP '/';
-// .NET '+', '\” and '`'; many encoders every non-ASCII character. Two fields with the same
-// JSON name are rejected too: a member could not tell them apart.
+// other characters: always '"', the backslash and control bytes; Go also '<', '>' and '&'; PHP '/';
+// .NET '+', the single quote and the backquote; many encoders every non-ASCII character. Two
+// fields with the same JSON name are rejected too: a member could not tell them apart.
 func checkJSONNames(message *Message) error {
 	if message.Deprecated {
 		return nil

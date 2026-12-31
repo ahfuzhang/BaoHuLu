@@ -1059,6 +1059,9 @@ func TestArenaGrowth(t *testing.T) {
 	if s := NewArena(8).PutString(big); s != big {
 		t.Fatal("a value larger than twice the capacity")
 	}
+	if r := NewArena(0).Reserve(10); len(r) != 10 || cap(r) != 10 {
+		t.Fatalf("Reserve on an empty arena: len %d cap %d", len(r), cap(r))
+	}
 	strs = append(strs, a.PutString(big), a.PutString("after"))
 	want = append(want, big, "after")
 	for _, b := range slices {

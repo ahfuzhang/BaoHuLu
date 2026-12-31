@@ -1,3 +1,28 @@
+* 2026-12-31（未发布，分支 `feat/go-json-jsonscan`）：Go 的 JSON 解码全部改用单遍读取器 `jsonscan`，删除 `dependencies/golang/fastjson`。
+  - 原因：fastjson 路径要先建语法树再遍历，并且带着 AGENTS.md 里列为已知缺口的宽松语法、32 位整数截断和不精确的指数解析；之前只有值类型 message 走 `jsonscan`。
+  - golang（`dependencies/golang/jsonscan`，模板 `templates/golang`）：
+    - 每个 message 生成 `decodeJSON(d *jsonscan.Decoder)`；`FromJSON` 只负责建 arena、调用 `decodeJSON`、检查结尾。每个字段一行泛型 helper 调用：`String`/`Bytes`、`Repeated{Int,Uint,Float,Bool,String,Bytes,Msg}`、`MapOf`/`MapMsg`（key 用 `KeyString`/`KeyBool`/`KeyInt`/`KeyUint`，值用 `IntVal` 等）、`Msg`/`MsgPtr`（嵌套、递归 message，传入子类型的 `decodeJSON`）、`Scaled`（decimal）。`@AsArray`/`@AsMap` message 的 `decodeJSON` 是"顶层不能为 null + 一个 repeated/map helper"。benchmark 的三个 message 生成的 FromJSON 文件共 1480 行降到 279 行（AllTypes 1005 → 150）。
+    - 字符串和 bytes 全部拷贝进每个对象一块的 `Arena`（从 fastjson 移入 `jsonscan`，大小等于输入长度，一次解码不会再分配第二块）：n 个字符串只有一次分配，解码结果不引用输入缓冲区。`Arena` 满了另开新块、不搬移已交出的内存；交出的切片 cap 等于 len，调用方 append 不会写进 arena。
+    - 普通 bytes 字段改为解码进 arena。之前解码进字段自己的切片并复用容量，`Reset()` 之后再解码会覆盖调用方仍持有的旧数据，与 `Reset()` 注释"string/bytes 引用是安全的"不符。
+    - message 对象的成员名按字节与字段名比较，不再对 key 反转义：带转义的名字不是字段名，作为未知成员跳过（仍完整校验）。12-31 的值类型版本会把 `"Int32\u0056alue"` 当作 Int32Value，现在不再这样（旧 fastjson 路径也不反转义）。map 的 key 仍按普通字符串解码。
+    - hulu 检查 JSON 名（`@jsonName` 或字段名）：只允许 ASCII 字母、数字和 `_ - .`（其他字符总有 JSON 编码器会转义：`" \` 和控制字符；Go 的 `< > &`；PHP 的 `/`；.NET 的 `+`、`'` 和反引号；以及非 ASCII），同一 message 里 JSON 名不能重复。不合规的 proto 报错退出，不写任何文件。
+    - bytes 字段按 protobuf JSON 映射接受标准或 URL-safe 字母表、带或不带填充；严格模式（最后一组的空余位必须为 0），换行不是 base64。修复：base64 里的 `\/` 之类转义会让旧路径解码失败（`StringBytes` 返回的是未反转义的原文）。
+    - decimal 字段按数字原文精确缩放到小数位数，四舍六入五成双（与 ToJSON 写出前用的 `decimal.Round` 一致）；系数超出 int64 报 `ErrRange`。旧路径先转 float64 再乘 10^n，超出范围时得到错误的值。
+    - map key 严格：整数 key 必须是范围内的规范整数（无前导零、无 `+`、无空格），bool key 只认 `"true"`/`"false"`。旧路径的 bool key 除 `"true"` 外一律当作 false，整数 key 宽松解析且 32 位截断。
+    - 字段为 null 保持原值；repeated 元素和 map 值为 null 报 `ErrType`。容器（对象、数组）和其中的标量都按 `MaxDepth` 计深度，与跳过的未知成员一致。
+    - 流式解析拿不到元素个数：字段还没有容量时（nil map、cap 为 0 的切片），先快速数一遍顶层逗号（不校验，只作容量提示，不超过扫描的字节数）再一次分配。message 类型的 map/数组也数：在 AllTypes 上比边插入边扩容慢约 3%，但少 14/76 次分配、13% 字节，分配不多于旧路径。
+    - readonly 结构去掉 `parser fastjson.Parser` 字段，`strArena` 改为 `*jsonscan.Arena`；`FromProtobufWithArena` 的参数类型随之变为 `*jsonscan.Arena`（公开 API 变更，生成代码需重新生成）。`fastfloat` 不再被模板使用（包保留）。
+  - 测试：
+    - `jsonscan` 新增 `fields_test.go`：一个包含所有字段种类（string、bytes、各类 repeated、嵌套/递归 message、各类 key 的 map、message map、`@AsArray`/`@AsMap`、decimal）的测试 message，与按规范重写的参照解码器对拍（参照解析器生成语法树，字段规则用 `encoding/base64`、`strconv`、`math/big` 独立实现）；每次解码后把输入改写为 0xA5，再比较结果。非法输入表（每种新值类型、每个 key 类型、null 元素、顶层 null）、共享非法值放进每个字段和每种嵌套位置、decimal 对 `math/big` 的精确比较、arena 的增长/切片 cap/分配次数（有 arena 时 n 个字符串 0 次额外分配，没有时每个字符串一次）。语句覆盖率 100%。
+    - 变异测试：对新代码注入 26 个 bug（字符串引用输入、不反转义、base64 宽松、null 元素、分隔符、深度差一、key 宽松、五入、系数溢出等），25 个被发现，剩下 1 个是等价变异（repeated message 的 null 元素本来就会被元素的 `ObjStart` 拒绝）。
+    - 生成的测试新增 `Test<Msg>DecodedDoesNotReferToInput`：每个 round-trip 用例 JSON/Protobuf 解码后把输入缓冲区清零，结果必须不变。`TestGoRoundtripFixtures`（AllTypes/Shapes/Symmetry）全部通过。
+    - hulu：`TestJSONNames`、`TestJSONNameRejected`。
+    - fuzz 各 2 分钟：`FuzzFields` 3289 万次、`FuzzDifferential` 3280 万次、`FuzzKeyTable` 1860 万次，均无差异；`jsonscan` 语句覆盖率 100%，`-race` 通过。
+  - perf（Apple M5；同一 benchmark 包分别链接旧/新的生成代码和运行库，交替运行 10 轮，benchstat）：
+    - AllTypes JSON 解码 200.0 → 168.9 µs（−15.6%，吞吐 +18.4%），分配 62 → 62 次，177.7 → 173.2 KiB。ValueTypes JSON 解码 88.0 → 88.6 ns，无显著差异（它之前已经走 `jsonscan`）。Protobuf 解码无显著差异（AllTypes 130.5 → 126.8 KiB：readonly 结构不再含 parser）。
+    - 调优中实测到的两点：arena 的 `PutString`/`PutBytes`/`Reserve` 要保持可内联、只改切片长度（改用 `append` 会重写切片头、多一次写屏障检查，AllTypes Protobuf 解码因此慢 3%）；深度检查放在每个对象/数组的第一个成员（每个成员都查会让 ValueTypes 慢约 2%）。
+    - key 匹配：热路径本来就是按字节比较（预测下一个名字 + 首 8 字节哈希），去掉带转义 key 的反转义匹配只是简化了未命中后的分支，在 benchmark 上没有可测的差别。
+
 * 2026-12-31（未发布）：Go 运行库 `jsonscan` 改为严格校验（RFC 8259 + 明确列出的字段规则），不再以"与 fastjson 路径行为一致"为正确性标准。
   - 原因：12-27 版本照搬了 fastjson 的宽松语法，构造的 38 个非法 JSON 中有 36 个能被正常解析（例如 `1.`、`.5`、`01`、`+inf`、`nan`；未知成员里的 `1-2`、`E5`、`1.2.3`；非法转义 `\q`、`\u12`；字符串里的原始控制字符和非法 UTF-8）；`{"Int32":4294967297}` 被静默截断成 1；`8.41e21` 解析出的值不是最近的 double；float32 先转 double 再转 float32 有二次舍入错误；用转义写的字段名（如 `"Int32\u0056alue"`）被当成未知成员丢掉。
   - golang (`dependencies/golang/jsonscan`)：

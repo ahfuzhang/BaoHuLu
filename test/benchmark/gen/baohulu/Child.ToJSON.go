@@ -19,14 +19,9 @@ var (
 )
 
 func (m *Child) ToJSON(dst []byte) []byte {
-	dst = append(dst, '{')
-	_jsonFirstField := true
+	_jsonStart := len(dst) // every field starts with ','; the first one becomes '{' at the end
 	if len(m.ChildName) > 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfChildChildName...)
 		dst = append(dst, '"', ':')
 		dst = append(dst, '"')
@@ -34,15 +29,14 @@ func (m *Child) ToJSON(dst []byte) []byte {
 		dst = append(dst, '"')
 	}
 	if m.ChildID != 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfChildChildID...)
 		dst = append(dst, '"', ':')
 		dst = strconv.AppendInt(dst, int64(m.ChildID), 10)
 	}
-	dst = append(dst, '}')
-	return dst
+	if len(dst) == _jsonStart {
+		return append(dst, '{', '}')
+	}
+	dst[_jsonStart] = '{'
+	return append(dst, '}')
 }

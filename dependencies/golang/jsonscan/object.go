@@ -1,13 +1,42 @@
 package jsonscan
 
 import (
+	"fmt"
 	"math/bits"
+	"unicode/utf8"
 	"unsafe"
 )
 
 // Keys is the field-name table of one message type: data built once per type, not code.
 // The generated FromJSON lists the names in ToJSON order, so the i-th name is `case i` of
 // its switch, and input written by ToJSON always matches the next name in the table.
+//
+// Next finds the name of a member in three steps, cheapest first:
+//
+//  1. Prediction: the name after the previous match is compared with the input (matchAt).
+//     Input written by ToJSON always stops here.
+//  2. Hash lookup (lookup), described below.
+//  3. Full scan: the key is checked as a JSON string (scanString); a key with escapes is
+//     unescaped and compared with every name (find).
+//
+// The hash table is not a perfect hash. A perfect hash needs the whole name, and where a key
+// ends is only known after scanning it, which steps 1 and 2 exist to avoid. Hashing only the
+// first 8 bytes lets the lookup start before the end of the key is known; the price is
+// collisions, resolved by open addressing with linear probing:
+//
+//   - The hashed word is the first 8 bytes of the name, zero-padded when the name is shorter
+//     (firstWord). For the input, lookup loads the 8 bytes after the opening quote and clears
+//     every byte from the first '"' on. For a key that is exactly a name this gives the same
+//     word: a name has no '"', so the first '"' is the closing one.
+//   - The slot is the top log2(size) bits of word * 0x9E3779B97F4A7C15 (keyHash, Fibonacci
+//     hashing). size is the smallest power of two >= 2*len(names), and at least 8, so at most
+//     half of the slots are used and every probe sequence reaches an empty slot.
+//   - Insertion takes the first free slot from the hashed one on (in table order). A lookup
+//     walks the slots from the hashed one and stops at the first empty slot (-1): the name is
+//     not in the table. Names with the same first 8 bytes ("Int32Value", "Int32Values") have
+//     the same hash and always share one probe chain.
+//   - A slot only gives a candidate: matchAt compares the whole name and its closing quote, so
+//     a collision is never taken for a match.
 type Keys struct {
 	k     []keyInfo
 	slots []int32 // open addressing over the first word of each name, for prediction misses
@@ -23,8 +52,27 @@ type keyInfo struct {
 }
 
 // NewKeys builds the table for the given JSON field names.
+//
+// The word compares match the raw bytes of a key, which is exact only for a name that needs
+// no escape in JSON: NewKeys panics on a name with a quote, a backslash, a byte below 0x20
+// or invalid UTF-8, and on a duplicate name (proto field names never have any of these).
 func NewKeys(names ...string) *Keys {
 	ks := &Keys{k: make([]keyInfo, len(names))}
+	seen := make(map[string]bool, len(names))
+	for _, name := range names {
+		if seen[name] {
+			panic(fmt.Sprintf("jsonscan: duplicate field name %q", name))
+		}
+		seen[name] = true
+		if !utf8.ValidString(name) {
+			panic(fmt.Sprintf("jsonscan: field name %q is not valid UTF-8", name))
+		}
+		for j := 0; j < len(name); j++ {
+			if c := name[j]; c == '"' || c == '\\' || c < 0x20 {
+				panic(fmt.Sprintf("jsonscan: field name %q needs escaping in JSON", name))
+			}
+		}
+	}
 	for i, name := range names {
 		q := name + `"`
 		ki := keyInfo{n: len(q), quoted: q, mask: ^uint64(0)}
@@ -39,18 +87,20 @@ func NewKeys(names ...string) *Keys {
 		ki.w1 = load64(pad, ki.o1) & ki.mask
 		ks.k[i] = ki
 	}
+	// The hash table (see Keys): a power of two with at most half of the slots used, so that
+	// linear probing always ends at an empty slot.
 	size := 8
 	for size < 2*len(names) {
 		size *= 2
 	}
-	ks.shift = uint(64 - bits.TrailingZeros(uint(size)))
+	ks.shift = uint(64 - bits.TrailingZeros(uint(size))) // keyHash(w) >> shift: the top log2(size) bits
 	ks.slots = make([]int32, size)
 	for i := range ks.slots {
 		ks.slots[i] = -1
 	}
 	for i, name := range names {
 		s := keyHash(firstWord(name)) >> ks.shift
-		for ks.slots[s] >= 0 {
+		for ks.slots[s] >= 0 { // linear probing: the next free slot
 			s = (s + 1) & uint64(size-1)
 		}
 		ks.slots[s] = int32(i)
@@ -65,6 +115,9 @@ func firstWord(name string) uint64 {
 	return load64(pad[:], 0)
 }
 
+// keyHash is Fibonacci hashing: the multiplier is 2^64 divided by the golden ratio (rounded
+// to odd). Callers keep the top bits of the product, which depend on every bit of w, so
+// words that differ in any byte spread over the table.
 func keyHash(w uint64) uint64 { return w * 0x9E3779B97F4A7C15 }
 
 // matchAt reports whether the key whose body starts at b[i] is k (name and closing quote).
@@ -81,8 +134,10 @@ func (k *keyInfo) matchSlow(b []byte, i int) bool {
 }
 
 // lookup finds the name whose key body starts at b[i] by hashing the first word of the key
-// (cut at the closing quote when shorter than 8 bytes); the candidate is confirmed with
-// matchAt. The key bytes are not scanned.
+// (cut at the closing quote when shorter than 8 bytes), then walks the probe chain: each
+// candidate is confirmed with matchAt, and an empty slot ends the walk (not in the table).
+// The key bytes are not scanned. With fewer than 8 bytes of input left there is no word to
+// load, and lookupSlow compares every name instead.
 func (ks *Keys) lookup(b []byte, i int) int {
 	if i+8 > len(b) {
 		return ks.lookupSlow(b, i)
@@ -106,6 +161,16 @@ func (ks *Keys) lookup(b []byte, i int) int {
 func (ks *Keys) lookupSlow(b []byte, i int) int {
 	for j := range ks.k {
 		if ks.k[j].matchSlow(b, i) {
+			return j
+		}
+	}
+	return -1
+}
+
+// find returns the index of the unescaped key name, or -1: for keys written with escapes.
+func (ks *Keys) find(name []byte) int {
+	for j := range ks.k {
+		if k := &ks.k[j]; k.quoted[:k.n-1] == b2s(name) {
 			return j
 		}
 	}
@@ -146,7 +211,11 @@ func (d *Decoder) ObjStart(o *Obj, keys *Keys) bool {
 // Next moves the cursor to the value of the next member whose name is in the table and
 // returns its index, or -1 after the closing `}` and on error. Members with other names are
 // skipped (and checked). The name after the previous match is tried first with two word
-// compares, so input in ToJSON order never scans key bytes.
+// compares, so input in ToJSON order never scans key bytes; a match covers the whole name
+// and its closing quote, so it accepts exactly the bytes a full scan would.
+//
+// The tests b[i] <= ' ' before skipWSSlow are filters, as in skipWS: skipWSSlow skips only
+// the four JSON whitespace bytes, and any other byte at the cursor is checked right after.
 func (d *Decoder) Next(o *Obj) int {
 	for {
 		b := d.buf
@@ -196,10 +265,13 @@ func (d *Decoder) Next(o *Obj) int {
 		} else if idx = o.keys.lookup(b, i); idx >= 0 {
 			i += ks[idx].n
 		} else {
-			end, _, ok := scanString(b, i)
-			if !ok {
-				d.failAt(end, ErrEOF)
+			end, escaped, err := scanString(b, i)
+			if err != nil {
+				d.failAt(end, err)
 				return -1
+			}
+			if escaped { // "Int32\u0056alue" is the name Int32Value
+				idx = o.keys.find(unescape(b[i:end]))
 			}
 			i = end + 1
 		}

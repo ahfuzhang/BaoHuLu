@@ -317,13 +317,13 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 			in = utils.AppendVarint(in, 0)
 		}
 		{{- else if eq .MapKey "fixed32"}}
-		in = utils.AppendFixed32(in, k)
+		in = binary.LittleEndian.AppendUint32(in, k)
 		{{- else if eq .MapKey "sfixed32"}}
-		in = utils.AppendFixed32(in, uint32(k))
+		in = binary.LittleEndian.AppendUint32(in, uint32(k))
 		{{- else if eq .MapKey "fixed64"}}
-		in = utils.AppendFixed64(in, k)
+		in = binary.LittleEndian.AppendUint64(in, k)
 		{{- else if eq .MapKey "sfixed64"}}
-		in = utils.AppendFixed64(in, uint64(k))
+		in = binary.LittleEndian.AppendUint64(in, uint64(k))
 		{{- else if eq .MapKey "sint32"}}
 		in = utils.AppendSint32(in, k)
 		{{- else if eq .MapKey "sint64"}}
@@ -347,17 +347,17 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 			in = v.ToProtobuf(in)
 		}
 		{{- else if eq .MapVal "double"}}
-		in = utils.AppendFixed64(in, math.Float64bits(v))
+		in = binary.LittleEndian.AppendUint64(in, math.Float64bits(v))
 		{{- else if eq .MapVal "float"}}
-		in = utils.AppendFixed32(in, math.Float32bits(v))
+		in = binary.LittleEndian.AppendUint32(in, math.Float32bits(v))
 		{{- else if eq .MapVal "fixed32"}}
-		in = utils.AppendFixed32(in, uint32(v))
+		in = binary.LittleEndian.AppendUint32(in, uint32(v))
 		{{- else if eq .MapVal "fixed64"}}
-		in = utils.AppendFixed64(in, uint64(v))
+		in = binary.LittleEndian.AppendUint64(in, uint64(v))
 		{{- else if eq .MapVal "sfixed32"}}
-		in = utils.AppendFixed32(in, uint32(v))
+		in = binary.LittleEndian.AppendUint32(in, uint32(v))
 		{{- else if eq .MapVal "sfixed64"}}
-		in = utils.AppendFixed64(in, uint64(v))
+		in = binary.LittleEndian.AppendUint64(in, uint64(v))
 		{{- else if eq .MapVal "sint32"}}
 		in = utils.AppendSint32(in, v)
 		{{- else if eq .MapVal "sint64"}}
@@ -414,17 +414,17 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 			{{- else if eq .Type "sint64"}}
 			in = utils.AppendSint64(in, v)
 			{{- else if eq .Type "fixed32"}}
-			in = utils.AppendFixed32(in, uint32(v))
+			in = binary.LittleEndian.AppendUint32(in, uint32(v))
 			{{- else if eq .Type "fixed64"}}
-			in = utils.AppendFixed64(in, uint64(v))
+			in = binary.LittleEndian.AppendUint64(in, uint64(v))
 			{{- else if eq .Type "sfixed32"}}
-			in = utils.AppendFixed32(in, uint32(v))
+			in = binary.LittleEndian.AppendUint32(in, uint32(v))
 			{{- else if eq .Type "sfixed64"}}
-			in = utils.AppendFixed64(in, uint64(v))
+			in = binary.LittleEndian.AppendUint64(in, uint64(v))
 			{{- else if eq .Type "float"}}
-			in = utils.AppendFixed32(in, math.Float32bits(v))
+			in = binary.LittleEndian.AppendUint32(in, math.Float32bits(v))
 			{{- else if eq .Type "double"}}
-			in = utils.AppendFixed64(in, math.Float64bits(v))
+			in = binary.LittleEndian.AppendUint64(in, math.Float64bits(v))
 			{{- else if eq .Type "bool"}}
 			if v {
 				in = append(in, 1)
@@ -476,37 +476,37 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 	if !m.{{.Name}}.IsZero() {
 		_df{{.Name}}, _ := m.{{.Name}}.Round({{.DecimalRound}}).Float64()
 		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireType64bit)
-		in = utils.AppendFixed64(in, math.Float64bits(_df{{.Name}}))
+		in = binary.LittleEndian.AppendUint64(in, math.Float64bits(_df{{.Name}}))
 	}
 {{- else if eq .Type "double"}}
 	if m.{{.Name}} != 0 {
 		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireType64bit)
-		in = utils.AppendFixed64(in, math.Float64bits(m.{{.Name}}))
+		in = binary.LittleEndian.AppendUint64(in, math.Float64bits(m.{{.Name}}))
 	}
 {{- else if eq .Type "float"}}
 	if m.{{.Name}} != 0 {
 		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireType32bit)
-		in = utils.AppendFixed32(in, math.Float32bits(m.{{.Name}}))
+		in = binary.LittleEndian.AppendUint32(in, math.Float32bits(m.{{.Name}}))
 	}
 {{- else if eq .Type "fixed32"}}
 	if m.{{.Name}} != 0 {
 		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireType32bit)
-		in = utils.AppendFixed32(in, m.{{.Name}})
+		in = binary.LittleEndian.AppendUint32(in, m.{{.Name}})
 	}
 {{- else if eq .Type "fixed64"}}
 	if m.{{.Name}} != 0 {
 		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireType64bit)
-		in = utils.AppendFixed64(in, m.{{.Name}})
+		in = binary.LittleEndian.AppendUint64(in, m.{{.Name}})
 	}
 {{- else if eq .Type "sfixed32"}}
 	if m.{{.Name}} != 0 {
 		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireType32bit)
-		in = utils.AppendFixed32(in, uint32(m.{{.Name}}))
+		in = binary.LittleEndian.AppendUint32(in, uint32(m.{{.Name}}))
 	}
 {{- else if eq .Type "sfixed64"}}
 	if m.{{.Name}} != 0 {
 		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireType64bit)
-		in = utils.AppendFixed64(in, uint64(m.{{.Name}}))
+		in = binary.LittleEndian.AppendUint64(in, uint64(m.{{.Name}}))
 	}
 {{- else if eq .Type "sint32"}}
 	if m.{{.Name}} != 0 {

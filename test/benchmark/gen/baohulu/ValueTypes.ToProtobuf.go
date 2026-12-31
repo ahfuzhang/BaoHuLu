@@ -78,11 +78,11 @@ func (m *ValueTypes) ToProtobufByAppend(in []byte) []byte {
 	}
 	if m.Sfixed32Value != 0 {
 		in = utils.AppendTag(in, ValueTypesSfixed32ValueTag, utils.WireType32bit)
-		in = utils.AppendFixed32(in, uint32(m.Sfixed32Value))
+		in = binary.LittleEndian.AppendUint32(in, uint32(m.Sfixed32Value))
 	}
 	if m.Fixed32Value != 0 {
 		in = utils.AppendTag(in, ValueTypesFixed32ValueTag, utils.WireType32bit)
-		in = utils.AppendFixed32(in, m.Fixed32Value)
+		in = binary.LittleEndian.AppendUint32(in, m.Fixed32Value)
 	}
 	if m.Sint32Value != 0 {
 		in = utils.AppendTag(in, ValueTypesSint32ValueTag, utils.WireTypeVarint)
@@ -98,15 +98,15 @@ func (m *ValueTypes) ToProtobufByAppend(in []byte) []byte {
 	}
 	if m.FloatValue != 0 {
 		in = utils.AppendTag(in, ValueTypesFloatValueTag, utils.WireType32bit)
-		in = utils.AppendFixed32(in, math.Float32bits(m.FloatValue))
+		in = binary.LittleEndian.AppendUint32(in, math.Float32bits(m.FloatValue))
 	}
 	if m.Sfixed64Value != 0 {
 		in = utils.AppendTag(in, ValueTypesSfixed64ValueTag, utils.WireType64bit)
-		in = utils.AppendFixed64(in, uint64(m.Sfixed64Value))
+		in = binary.LittleEndian.AppendUint64(in, uint64(m.Sfixed64Value))
 	}
 	if m.Fixed64Value != 0 {
 		in = utils.AppendTag(in, ValueTypesFixed64ValueTag, utils.WireType64bit)
-		in = utils.AppendFixed64(in, m.Fixed64Value)
+		in = binary.LittleEndian.AppendUint64(in, m.Fixed64Value)
 	}
 	if m.Sint64Value != 0 {
 		in = utils.AppendTag(in, ValueTypesSint64ValueTag, utils.WireTypeVarint)
@@ -122,7 +122,7 @@ func (m *ValueTypes) ToProtobufByAppend(in []byte) []byte {
 	}
 	if m.DoubleValue != 0 {
 		in = utils.AppendTag(in, ValueTypesDoubleValueTag, utils.WireType64bit)
-		in = utils.AppendFixed64(in, math.Float64bits(m.DoubleValue))
+		in = binary.LittleEndian.AppendUint64(in, math.Float64bits(m.DoubleValue))
 	}
 	return in
 }

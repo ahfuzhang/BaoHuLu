@@ -1,21 +1,19 @@
 package jsonscan
 
 import (
+	"encoding/binary"
+	"math"
+	"strconv"
 	"unsafe"
-
-	"github.com/ahfuzhang/BaoHuLu/dependencies/golang/fastfloat"
 )
 
 // The helpers below decode the value at the cursor into one field; the generated code calls
-// one of them per member. They follow the fastjson based decoder exactly:
-//   - null keeps the field unchanged;
-//   - a number is the fastjson number token parsed by fastfloat, then converted to the field
-//     type (a 32-bit field keeps the low bits, as the fastjson path does);
-//   - a quoted number is accepted for 64-bit integers and for floats, not for 32-bit integers
-//     and enums;
-//   - anything else is an error.
-// The fast paths handle the forms ToJSON writes, giving bit-identical results; everything
-// else goes through the same fastfloat functions as the fastjson path.
+// one of them per member. The accepted values are listed in the package comment.
+//
+// Each helper starts with a fast path for the forms ToJSON writes. A fast path takes a value
+// only when it is certainly valid and its result is exact (no leading zero, the number ends
+// there, the value fits the field); anything else, valid or not, goes to the slow path, which
+// checks the full grammar and parses with strconv (correct rounding, range errors).
 
 type signed interface {
 	~int8 | ~int16 | ~int32 | ~int64 | ~int
@@ -29,11 +27,16 @@ type float interface {
 	~float32 | ~float64
 }
 
+// numChar marks the bytes that can continue a number token; a fast path that stops on one
+// of them leaves the number to the slow path.
+var numChar = [256]bool{'0': true, '1': true, '2': true, '3': true, '4': true, '5': true, '6': true, '7': true,
+	'8': true, '9': true, '.': true, '-': true, '+': true, 'e': true, 'E': true}
+
 // Int decodes a signed integer field (int32/int64/sint*/sfixed*, enums).
 func Int[T signed](d *Decoder, p *T) {
 	b := d.buf
-	i := d.pos
-	if i < len(b) {
+	pos := d.pos
+	if i := pos; i < len(b) {
 		neg := b[i] == '-'
 		if neg {
 			i++
@@ -48,10 +51,15 @@ func Int[T signed](d *Decoder, p *T) {
 			v = v*10 + uint64(c)
 			i++
 		}
-		if n := i - start; n > 0 && n <= 18 && (i >= len(b) || !numChar[b[i]]) {
+		// 1..18 digits cannot overflow int64; a leading zero is left to the slow path.
+		if n := i - start; n > 0 && n <= 18 && (b[start] != '0' || n == 1) && (i >= len(b) || !numChar[b[i]]) {
 			x := int64(v)
 			if neg {
 				x = -x
+			}
+			if int64(T(x)) != x {
+				d.failAt(pos, ErrRange)
+				return
 			}
 			*p = T(x)
 			d.pos = i
@@ -59,6 +67,10 @@ func Int[T signed](d *Decoder, p *T) {
 		}
 	}
 	if x, ok := d.intSlow(unsafe.Sizeof(*p) == 8); ok {
+		if int64(T(x)) != x {
+			d.failAt(pos, ErrRange)
+			return
+		}
 		*p = T(x)
 	}
 }
@@ -66,8 +78,8 @@ func Int[T signed](d *Decoder, p *T) {
 // Uint decodes an unsigned integer field (uint32/uint64/fixed*).
 func Uint[T unsigned](d *Decoder, p *T) {
 	b := d.buf
-	i := d.pos
-	start := i
+	pos := d.pos
+	i := pos
 	var v uint64
 	for i < len(b) {
 		c := b[i] - '0'
@@ -77,12 +89,21 @@ func Uint[T unsigned](d *Decoder, p *T) {
 		v = v*10 + uint64(c)
 		i++
 	}
-	if n := i - start; n > 0 && n <= 19 && (i >= len(b) || !numChar[b[i]]) {
+	// 1..19 digits cannot overflow uint64; a leading zero is left to the slow path.
+	if n := i - pos; n > 0 && n <= 19 && (b[pos] != '0' || n == 1) && (i >= len(b) || !numChar[b[i]]) {
+		if uint64(T(v)) != v {
+			d.failAt(pos, ErrRange)
+			return
+		}
 		*p = T(v)
 		d.pos = i
 		return
 	}
 	if x, ok := d.uintSlow(unsafe.Sizeof(*p) == 8); ok {
+		if uint64(T(x)) != x {
+			d.failAt(pos, ErrRange)
+			return
+		}
 		*p = T(x)
 	}
 }
@@ -90,8 +111,14 @@ func Uint[T unsigned](d *Decoder, p *T) {
 var pow10 = [...]float64{1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11,
 	1e12, 1e13, 1e14, 1e15}
 
-// Float decodes a float/double field. Fast path: at most 15 digits and no exponent, where
-// mantissa/10^frac is exact and equal to what fastfloat.Parse computes.
+var pow10f32 = [...]float32{1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10}
+
+// Float decodes a float/double field.
+//
+// Fast path: a plain decimal (no exponent, no leading zero) whose digits form a mantissa m
+// and a fraction length k such that m and 10^k are both exact in the field type: m < 2^53
+// and k <= 15 for float64 (at most 15 digits), m < 2^24 and k <= 10 for float32. Then m/10^k
+// is a single correctly rounded IEEE division, the same value strconv.ParseFloat returns.
 func Float[T float](d *Decoder, p *T) {
 	b := d.buf
 	i := d.pos
@@ -111,6 +138,9 @@ func Float[T float](d *Decoder, p *T) {
 			i++
 		}
 		digits := i - start
+		if digits > 1 && b[start] == '0' {
+			digits = 0 // a leading zero: the slow path reports it
+		}
 		frac := 0
 		if i < len(b) && b[i] == '.' {
 			i++
@@ -125,152 +155,159 @@ func Float[T float](d *Decoder, p *T) {
 			}
 			frac = i - fs
 			if frac == 0 {
-				digits = 0 // "1." goes to the slow path
+				digits = 0 // "1.": the slow path reports it
 			}
 		}
 		if digits > 0 && digits+frac <= 15 && (i >= len(b) || !numChar[b[i]]) {
-			f := float64(m)
-			if frac > 0 {
-				f /= pow10[frac]
+			if unsafe.Sizeof(*p) == 4 {
+				if m < 1<<24 && frac <= 10 {
+					f := float32(m)
+					if frac > 0 {
+						f /= pow10f32[frac]
+					}
+					if neg {
+						f = -f
+					}
+					*p = T(f)
+					d.pos = i
+					return
+				}
+			} else {
+				f := float64(m)
+				if frac > 0 {
+					f /= pow10[frac]
+				}
+				if neg {
+					f = -f
+				}
+				*p = T(f)
+				d.pos = i
+				return
 			}
-			if neg {
-				f = -f
-			}
-			*p = T(f)
-			d.pos = i
-			return
 		}
 	}
-	if f, ok := d.floatSlow(); ok {
-		*p = T(f)
+	bitSize := 64
+	if unsafe.Sizeof(*p) == 4 {
+		bitSize = 32
+	}
+	if f, ok := d.floatSlow(bitSize); ok {
+		*p = T(f) // exact: f was rounded to bitSize bits
 	}
 }
 
+// The first four bytes of each literal, read as a little-endian uint32.
+const (
+	wordTrue = uint32('t') | uint32('r')<<8 | uint32('u')<<16 | uint32('e')<<24 // "true"
+	wordFals = uint32('f') | uint32('a')<<8 | uint32('l')<<16 | uint32('s')<<24 // "fals", then 'e'
+	wordNull = uint32('n') | uint32('u')<<8 | uint32('l')<<16 | uint32('l')<<24 // "null"
+)
+
 // Bool decodes a bool field.
+//
+// One 4-byte load is compared with the three literals (false needs one more byte). This is
+// faster than three string compares (rest[:4] == "true" ...), which load the bytes again for
+// each literal. binary.LittleEndian fixes the byte order, so the words mean the same bytes on
+// every platform; on little-endian machines it is a single load.
 func Bool[T ~bool](d *Decoder, p *T) {
-	b := d.buf
-	i := d.pos
-	if i+4 <= len(b) {
-		w := *(*uint32)(unsafe.Pointer(&b[i]))
-		if w == 't'|'r'<<8|'u'<<16|'e'<<24 {
+	rest := d.buf[d.pos:]
+	if len(rest) >= 4 {
+		switch binary.LittleEndian.Uint32(rest) {
+		case wordTrue:
 			*p = true
-			d.pos = i + 4
+			d.pos += 4
 			return
-		}
-		if w == 'f'|'a'<<8|'l'<<16|'s'<<24 && i+5 <= len(b) && b[i+4] == 'e' {
-			*p = false
-			d.pos = i + 5
-			return
-		}
-		if w == 'n'|'u'<<8|'l'<<16|'l'<<24 {
-			d.pos = i + 4
+		case wordFals:
+			if len(rest) >= 5 && rest[4] == 'e' {
+				*p = false
+				d.pos += 5
+				return
+			}
+		case wordNull:
+			d.pos += 4 // null keeps the field unchanged
 			return
 		}
 	}
-	if i >= len(b) {
+	if len(rest) == 0 {
 		d.fail(ErrEOF)
 		return
 	}
 	d.fail(ErrType)
 }
 
-// numberText returns the number at the cursor and moves past it: the fastjson number token,
-// or the (unescaped) body of a string when quoted is true. ok is false for null (no error)
-// and on error.
-func (d *Decoder) numberText(quoted bool) (string, bool) {
+// textKind is what numberText found at the cursor.
+type textKind uint8
+
+const (
+	textNone   textKind = iota // null (the field keeps its value), or an error already recorded
+	textNumber                 // an RFC 8259 number
+	textExt                    // NaN, +Inf or -Inf
+	textString                 // the unescaped body of a JSON string, not yet checked as a number
+)
+
+// numberText returns the text of the number at the cursor and moves past it. A JSON string
+// is taken only when quoted is true; its body is returned unescaped and unchecked.
+func (d *Decoder) numberText(quoted bool) (string, textKind) {
 	b := d.buf
 	i := d.pos
 	if i >= len(b) {
 		d.fail(ErrEOF)
-		return "", false
+		return "", textNone
 	}
 	switch b[i] {
 	case 'n':
 		if d.hasPrefix("null") {
 			d.pos += 4
-			return "", false
-		}
-		if d.hasPrefixFold("nan") {
-			d.pos += 3
-			return unsafe.String(&b[i], 3), true
+			return "", textNone
 		}
 		d.fail(ErrSyntax)
-		return "", false
+		return "", textNone
 	case '"':
 		if !quoted {
 			d.fail(ErrType)
-			return "", false
+			return "", textNone
 		}
-		end, escaped, ok := scanString(b, i+1)
-		if !ok {
-			d.failAt(end, ErrEOF)
-			return "", false
+		end, escaped, err := scanString(b, i+1)
+		if err != nil {
+			d.failAt(end, err)
+			return "", textNone
 		}
 		d.pos = end + 1
+		body := b[i+1 : end]
 		if escaped {
-			return unescapeASCII(b[i+1 : end])
+			body = unescape(body)
 		}
-		return unsafe.String(unsafe.SliceData(b[i+1:]), end-i-1), true
+		return b2s(body), textString
 	case '{', '[', 't', 'f':
 		d.fail(ErrType)
-		return "", false
+		return "", textNone
 	}
-	end, ok := numberEnd(b, i)
+	if n := extLen(b, i); n > 0 {
+		d.pos = i + n
+		return b2s(b[i : i+n]), textExt
+	}
+	end, ok := scanNumber(b, i)
 	if !ok {
-		d.failAt(end, ErrSyntax)
-		return "", false
+		d.failNumber(end)
+		return "", textNone
 	}
 	d.pos = end
-	return unsafe.String(&b[i], end-i), true
-}
-
-// unescapeASCII decodes the \uXXXX escapes of a quoted number (fastjson unescapes the string
-// before parsing it). Any other escape, or one that is not ASCII, cannot leave a valid
-// number on the fastjson path either: the text is then returned as is and the parse fails.
-//
-//go:noinline
-func unescapeASCII(s []byte) (string, bool) {
-	out := make([]byte, 0, len(s))
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c != '\\' {
-			out = append(out, c)
-			continue
-		}
-		// The scanner never ends a string body on a backslash, so s[i+1] exists.
-		if s[i+1] != 'u' || i+6 > len(s) {
-			return string(s), true
-		}
-		v := 0
-		for _, h := range s[i+2 : i+6] {
-			switch {
-			case h >= '0' && h <= '9':
-				v = v<<4 | int(h-'0')
-			case h|0x20 >= 'a' && h|0x20 <= 'f':
-				v = v<<4 | int(h|0x20-'a'+10)
-			default:
-				return string(s), true
-			}
-		}
-		if v >= 0x80 {
-			return string(s), true
-		}
-		out = append(out, byte(v))
-		i += 5
-	}
-	return string(out), true
+	return b2s(b[i:end]), textNumber
 }
 
 //go:noinline
 func (d *Decoder) intSlow(quoted bool) (int64, bool) {
 	start := d.pos
-	s, ok := d.numberText(quoted)
-	if !ok {
+	s, kind := d.numberText(quoted)
+	if kind == textNone {
 		return 0, false
 	}
-	x, err := fastfloat.ParseInt64(s)
+	if kind == textExt || !isInteger(s, true) {
+		d.failAt(start, ErrType)
+		return 0, false
+	}
+	x, err := strconv.ParseInt(s, 10, 64) // the syntax is checked: an error is a range error
 	if err != nil {
-		d.failAt(start, err)
+		d.failAt(start, ErrRange)
 		return 0, false
 	}
 	return x, true
@@ -279,28 +316,59 @@ func (d *Decoder) intSlow(quoted bool) (int64, bool) {
 //go:noinline
 func (d *Decoder) uintSlow(quoted bool) (uint64, bool) {
 	start := d.pos
-	s, ok := d.numberText(quoted)
-	if !ok {
+	s, kind := d.numberText(quoted)
+	if kind == textNone {
 		return 0, false
 	}
-	x, err := fastfloat.ParseUint64(s)
+	if kind == textExt || !isInteger(s, false) {
+		if kind != textExt && isInteger(s, true) {
+			d.failAt(start, ErrRange) // negative
+		} else {
+			d.failAt(start, ErrType)
+		}
+		return 0, false
+	}
+	x, err := strconv.ParseUint(s, 10, 64)
 	if err != nil {
-		d.failAt(start, err)
+		d.failAt(start, ErrRange)
 		return 0, false
 	}
 	return x, true
 }
 
 //go:noinline
-func (d *Decoder) floatSlow() (float64, bool) {
+func (d *Decoder) floatSlow(bitSize int) (float64, bool) {
 	start := d.pos
-	s, ok := d.numberText(true)
-	if !ok {
+	s, kind := d.numberText(true)
+	switch kind {
+	case textNone:
 		return 0, false
+	case textExt:
+		switch s {
+		case "NaN":
+			return math.NaN(), true
+		case "+Inf":
+			return math.Inf(1), true
+		}
+		return math.Inf(-1), true
+	case textString:
+		switch s {
+		case "NaN":
+			return math.NaN(), true
+		case "Infinity":
+			return math.Inf(1), true
+		case "-Infinity":
+			return math.Inf(-1), true
+		}
+		if !isNumber(s) {
+			d.failAt(start, ErrType)
+			return 0, false
+		}
 	}
-	f, err := fastfloat.Parse(s)
+	// The syntax is checked: an error means the number overflows the type.
+	f, err := strconv.ParseFloat(s, bitSize)
 	if err != nil {
-		d.failAt(start, err)
+		d.failAt(start, ErrRange)
 		return 0, false
 	}
 	return f, true

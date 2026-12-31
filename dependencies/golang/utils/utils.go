@@ -260,13 +260,12 @@ func AppendSint64(b []byte, v int64) []byte {
 
 // AppendFixed32 appends v as 4 little-endian bytes.
 func AppendFixed32(b []byte, v uint32) []byte {
-	return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24))
+	return binary.LittleEndian.AppendUint32(b, v)
 }
 
 // AppendFixed64 appends v as 8 little-endian bytes.
 func AppendFixed64(b []byte, v uint64) []byte {
-	return append(b, byte(v), byte(v>>8), byte(v>>16), byte(v>>24),
-		byte(v>>32), byte(v>>40), byte(v>>48), byte(v>>56))
+	return binary.LittleEndian.AppendUint64(b, v)
 }
 
 // AppendLenDelim appends a length-prefixed byte slice to b.

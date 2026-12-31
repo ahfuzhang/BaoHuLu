@@ -1,11 +1,8 @@
 package jsonscan
 
-import "unsafe"
-
-// Skipping follows the grammar of the fastjson parser, so a document is accepted by the
-// generated FromJSON exactly when the fastjson based decoder would accept it: objects and
-// arrays are checked for structure, strings are scanned up to the closing quote (escapes
-// are not validated), numbers are a run of number characters or inf/nan.
+// A member the message does not know is skipped with the full grammar: its strings, numbers,
+// literals and the structure of its objects and arrays are checked exactly as if it were
+// decoded, so an invalid document is rejected wherever the error is.
 
 // skipValue skips the value at the cursor (no leading whitespace); depth is its nesting
 // depth (the top-level value has depth 1).
@@ -26,9 +23,9 @@ func (d *Decoder) skipValue(depth int) {
 	case '[':
 		d.skipArray(depth)
 	case '"':
-		end, _, ok := scanString(b, i+1)
-		if !ok {
-			d.failAt(end, ErrEOF)
+		end, _, err := scanString(b, i+1)
+		if err != nil {
+			d.failAt(end, err)
 			return
 		}
 		d.pos = end + 1
@@ -37,15 +34,15 @@ func (d *Decoder) skipValue(depth int) {
 	case 'f':
 		d.literal("false")
 	case 'n':
-		if !d.hasPrefix("null") && d.hasPrefixFold("nan") {
-			d.pos += 3
-			return
-		}
 		d.literal("null")
 	default:
-		end, ok := numberEnd(b, i)
+		if n := extLen(b, i); n > 0 {
+			d.pos = i + n
+			return
+		}
+		end, ok := scanNumber(b, i)
 		if !ok {
-			d.fail(ErrSyntax)
+			d.failNumber(end)
 			return
 		}
 		d.pos = end
@@ -71,9 +68,9 @@ func (d *Decoder) skipObject(depth int) {
 			d.fail(ErrSyntax)
 			return
 		}
-		end, _, ok := scanString(b, d.pos+1)
-		if !ok {
-			d.failAt(end, ErrEOF)
+		end, _, err := scanString(b, d.pos+1)
+		if err != nil {
+			d.failAt(end, err)
 			return
 		}
 		d.pos = end + 1
@@ -143,40 +140,92 @@ func (d *Decoder) literal(s string) {
 }
 
 func (d *Decoder) hasPrefix(s string) bool {
-	return d.pos+len(s) <= len(d.buf) && unsafe.String(unsafe.SliceData(d.buf[d.pos:]), len(s)) == s
+	return hasPrefixAt(d.buf, d.pos, s)
 }
 
-// hasPrefixFold is hasPrefix ignoring ASCII case; s is lower case letters.
-func (d *Decoder) hasPrefixFold(s string) bool {
-	if d.pos+len(s) > len(d.buf) {
+func hasPrefixAt(b []byte, i int, s string) bool {
+	return i+len(s) <= len(b) && b2s(b[i:i+len(s)]) == s
+}
+
+func isDigit(c byte) bool { return c-'0' <= 9 }
+
+// scanNumber returns the end of the RFC 8259 number that starts at b[i]:
+// -?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?. When the grammar needs a byte that is not
+// there, ok is false and end is the offset of the bad byte (len(b) when the input ends).
+// Bytes after a complete number are left to the caller, which requires a separator.
+func scanNumber(b []byte, i int) (end int, ok bool) {
+	if i < len(b) && b[i] == '-' {
+		i++
+	}
+	if i >= len(b) {
+		return i, false
+	}
+	switch c := b[i]; {
+	case c == '0':
+		i++
+	case c >= '1' && c <= '9':
+		i++
+		for i < len(b) && isDigit(b[i]) {
+			i++
+		}
+	default:
+		return i, false
+	}
+	if i < len(b) && b[i] == '.' {
+		i++
+		if i >= len(b) || !isDigit(b[i]) {
+			return i, false
+		}
+		for i < len(b) && isDigit(b[i]) {
+			i++
+		}
+	}
+	if i < len(b) && b[i]|0x20 == 'e' {
+		i++
+		if i < len(b) && (b[i] == '+' || b[i] == '-') {
+			i++
+		}
+		if i >= len(b) || !isDigit(b[i]) {
+			return i, false
+		}
+		for i < len(b) && isDigit(b[i]) {
+			i++
+		}
+	}
+	return i, true
+}
+
+// isNumber reports whether s is exactly one RFC 8259 number.
+func isNumber(s string) bool {
+	end, ok := scanNumber(s2b(s), 0)
+	return ok && end == len(s)
+}
+
+// isInteger reports whether s is exactly -?(0|[1-9][0-9]*), without the sign when signed
+// is false.
+func isInteger(s string, signed bool) bool {
+	if signed && len(s) > 0 && s[0] == '-' {
+		s = s[1:]
+	}
+	if len(s) == 0 || s[0] == '0' && len(s) > 1 {
 		return false
 	}
-	for j := 0; j < len(s); j++ {
-		if d.buf[d.pos+j]|0x20 != s[j] {
+	for i := 0; i < len(s); i++ {
+		if !isDigit(s[i]) {
 			return false
 		}
 	}
 	return true
 }
 
-var numChar = [256]bool{'0': true, '1': true, '2': true, '3': true, '4': true, '5': true, '6': true, '7': true,
-	'8': true, '9': true, '.': true, '-': true, '+': true, 'e': true, 'E': true}
-
-// numberEnd returns the end of the number token at b[i], the token fastjson takes: a run of
-// number characters, or "inf"/"nan" (any case) alone or after one sign.
-func numberEnd(b []byte, i int) (int, bool) {
-	j := i
-	for j < len(b) && numChar[b[j]] {
-		j++
+// extLen returns the length of the extension token at b[i] (NaN, +Inf or -Inf, the spellings
+// strconv.AppendFloat writes), or 0.
+func extLen(b []byte, i int) int {
+	switch {
+	case hasPrefixAt(b, i, "NaN"):
+		return 3
+	case hasPrefixAt(b, i, "+Inf"), hasPrefixAt(b, i, "-Inf"):
+		return 4
 	}
-	if j < len(b) && (j == i || j == i+1 && (b[i] == '-' || b[i] == '+')) {
-		if j+3 <= len(b) {
-			c0, c1, c2 := b[j]|0x20, b[j+1]|0x20, b[j+2]|0x20
-			if c0 == 'i' && c1 == 'n' && c2 == 'f' || c0 == 'n' && c1 == 'a' && c2 == 'n' {
-				return j + 3, true
-			}
-		}
-		return j, false
-	}
-	return j, true
+	return 0
 }

@@ -19,14 +19,9 @@ var (
 )
 
 func (m *ValueTypes) ToJSON(dst []byte) []byte {
-	dst = append(dst, '{')
-	_jsonFirstField := true
+	_jsonStart := len(dst) // every field starts with ','; the first one becomes '{' at the end
 	if m.DoubleValue != 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfValueTypesDoubleValue...)
 		dst = append(dst, '"', ':')
 		{
@@ -40,11 +35,7 @@ func (m *ValueTypes) ToJSON(dst []byte) []byte {
 		}
 	}
 	if m.Int64Value != 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfValueTypesInt64Value...)
 		dst = append(dst, '"', ':')
 		if int64(m.Int64Value) > 9007199254740991 || int64(m.Int64Value) < -9007199254740991 {
@@ -56,11 +47,7 @@ func (m *ValueTypes) ToJSON(dst []byte) []byte {
 		}
 	}
 	if m.Uint64Value != 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfValueTypesUint64Value...)
 		dst = append(dst, '"', ':')
 		if uint64(m.Uint64Value) > 9007199254740991 {
@@ -72,11 +59,7 @@ func (m *ValueTypes) ToJSON(dst []byte) []byte {
 		}
 	}
 	if m.Sint64Value != 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfValueTypesSint64Value...)
 		dst = append(dst, '"', ':')
 		if int64(m.Sint64Value) > 9007199254740991 || int64(m.Sint64Value) < -9007199254740991 {
@@ -88,11 +71,7 @@ func (m *ValueTypes) ToJSON(dst []byte) []byte {
 		}
 	}
 	if m.Fixed64Value != 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfValueTypesFixed64Value...)
 		dst = append(dst, '"', ':')
 		if uint64(m.Fixed64Value) > 9007199254740991 {
@@ -104,11 +83,7 @@ func (m *ValueTypes) ToJSON(dst []byte) []byte {
 		}
 	}
 	if m.Sfixed64Value != 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfValueTypesSfixed64Value...)
 		dst = append(dst, '"', ':')
 		if int64(m.Sfixed64Value) > 9007199254740991 || int64(m.Sfixed64Value) < -9007199254740991 {
@@ -120,11 +95,7 @@ func (m *ValueTypes) ToJSON(dst []byte) []byte {
 		}
 	}
 	if m.FloatValue != 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfValueTypesFloatValue...)
 		dst = append(dst, '"', ':')
 		{
@@ -138,75 +109,50 @@ func (m *ValueTypes) ToJSON(dst []byte) []byte {
 		}
 	}
 	if m.Int32Value != 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfValueTypesInt32Value...)
 		dst = append(dst, '"', ':')
 		dst = strconv.AppendInt(dst, int64(m.Int32Value), 10)
 	}
 	if m.Uint32Value != 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfValueTypesUint32Value...)
 		dst = append(dst, '"', ':')
 		dst = strconv.AppendUint(dst, uint64(m.Uint32Value), 10)
 	}
 	if m.Sint32Value != 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfValueTypesSint32Value...)
 		dst = append(dst, '"', ':')
 		dst = strconv.AppendInt(dst, int64(m.Sint32Value), 10)
 	}
 	if m.Fixed32Value != 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfValueTypesFixed32Value...)
 		dst = append(dst, '"', ':')
 		dst = strconv.AppendUint(dst, uint64(m.Fixed32Value), 10)
 	}
 	if m.Sfixed32Value != 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfValueTypesSfixed32Value...)
 		dst = append(dst, '"', ':')
 		dst = strconv.AppendInt(dst, int64(m.Sfixed32Value), 10)
 	}
 	if m.Status != 0 {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfValueTypesStatus...)
 		dst = append(dst, '"', ':')
 		dst = strconv.AppendInt(dst, int64(m.Status), 10)
 	}
 	if m.BoolValue {
-		if !_jsonFirstField {
-			dst = append(dst, ',')
-		}
-		_jsonFirstField = false
-		dst = append(dst, '"')
+		dst = append(dst, ',', '"')
 		dst = append(dst, NameOfValueTypesBoolValue...)
 		dst = append(dst, '"', ':')
 		dst = append(dst, "true"...)
 	}
-	dst = append(dst, '}')
-	return dst
+	if len(dst) == _jsonStart {
+		return append(dst, '{', '}')
+	}
+	dst[_jsonStart] = '{'
+	return append(dst, '}')
 }

@@ -7,10 +7,33 @@
 // Errors are sticky: the first failure is recorded and the cursor jumps to the end of the
 // input, so the member loop ends by itself and the caller checks the error once.
 //
-// The accepted input is the same as the fastjson based decoder used by the other generated
-// messages: the same number grammar (including bare NaN/Inf, which ToJSON emits), the same
-// rules for quoted numbers, null keeps the field unchanged, unknown members are skipped but
-// still checked, and nesting is limited to MaxDepth.
+// # Accepted input
+//
+// Validation is never traded for speed: a fast path only takes input that the full grammar
+// accepts and leaves everything else to the checked path, and every byte of the document is
+// checked, the members the message does not know included (they are skipped, not ignored).
+//
+//   - The document is one JSON object (RFC 8259), with optional whitespace (space, tab, LF,
+//     CR) around it. Nesting is limited to MaxDepth.
+//   - Strings: no raw byte below 0x20, only the escapes \" \\ \/ \b \f \n \r \t and \uXXXX,
+//     and valid UTF-8. An escaped member name is unescaped before it is matched.
+//   - Numbers: exactly -?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)? (no leading zero, no '+',
+//     no "1." or ".5").
+//   - One extension: the bare tokens NaN, +Inf and -Inf, which ToJSON writes for non-finite
+//     floats (strconv.AppendFloat), are numbers. No other spelling is accepted.
+//
+// Field values:
+//   - null keeps the field unchanged.
+//   - Integer fields take an integer (no fraction or exponent) that fits the field type; a
+//     value out of range is an error, never truncated. 64-bit integer fields also take the
+//     integer as a JSON string (protobuf JSON mapping); 32-bit integers and enums do not.
+//   - Float fields take a number, or a JSON string that holds a number, "NaN", "Infinity" or
+//     "-Infinity" (protobuf JSON mapping), and the extension tokens. The value is rounded
+//     correctly to the field type; a finite number too large for the type is an error.
+//   - Bool fields take true or false.
+//
+// Duplicate member names are valid JSON (RFC 8259 only says they should be unique) and are
+// accepted: the last one wins.
 package jsonscan
 
 import (
@@ -23,7 +46,8 @@ import (
 var (
 	ErrSyntax = errors.New("jsonscan: syntax error")
 	ErrEOF    = errors.New("jsonscan: unexpected end of JSON input")
-	ErrType   = errors.New("jsonscan: unexpected value type")
+	ErrType   = errors.New("jsonscan: value does not match the field type")
+	ErrRange  = errors.New("jsonscan: number out of range for the field type")
 	ErrDepth  = errors.New("jsonscan: nesting too deep")
 )
 
@@ -89,9 +113,24 @@ func (d *Decoder) failAt(i int, err error) {
 	d.fail(err)
 }
 
+// failNumber reports a number that scanNumber rejected at end: the input ended inside the
+// number, or the byte at end breaks the number grammar.
+func (d *Decoder) failNumber(end int) {
+	if end >= len(d.buf) {
+		d.failAt(end, ErrEOF)
+		return
+	}
+	d.failAt(end, ErrSyntax)
+}
+
 func isWS(c byte) bool { return c == ' ' || c == '\n' || c == '\r' || c == '\t' }
 
-// skipWS: the fast path is a single compare (compact JSON has no whitespace).
+// skipWS skips JSON whitespace (space, LF, CR, tab) at the cursor.
+//
+// The test b > ' ' is only a filter: no byte above ' ' is whitespace, so compact JSON is
+// decided with one compare. A byte <= ' ' goes to skipWSSlow, which skips the four whitespace
+// bytes and nothing else, so any other control byte stays at the cursor and the caller
+// rejects it.
 func (d *Decoder) skipWS() {
 	if d.pos < len(d.buf) && d.buf[d.pos] > ' ' {
 		return
@@ -125,31 +164,6 @@ func zeroBytes(v uint64) uint64 { return (v - lo8) &^ v & hi8 }
 // tz8 is the index of the lowest byte flagged in m.
 func tz8(m uint64) int { return bits.TrailingZeros64(m) >> 3 }
 
-// scanString returns the index of the closing quote of the string whose body starts at i,
-// and whether the body contains a backslash. ok is false when the input ends first.
-// SWAR: 8 bytes per step.
-func scanString(b []byte, i int) (end int, escaped bool, ok bool) {
-	for {
-		for i+8 <= len(b) {
-			v := load64(b, i)
-			m := zeroBytes(v^(lo8*'"')) | zeroBytes(v^(lo8*'\\'))
-			if m == 0 {
-				i += 8
-				continue
-			}
-			i += tz8(m)
-			break
-		}
-		for i < len(b) && b[i] != '"' && b[i] != '\\' {
-			i++
-		}
-		if i >= len(b) {
-			return i, escaped, false
-		}
-		if b[i] == '"' {
-			return i, escaped, true
-		}
-		escaped = true
-		i += 2 // the backslash and the escaped byte
-	}
-}
+func b2s(b []byte) string { return unsafe.String(unsafe.SliceData(b), len(b)) }
+
+func s2b(s string) []byte { return unsafe.Slice(unsafe.StringData(s), len(s)) }

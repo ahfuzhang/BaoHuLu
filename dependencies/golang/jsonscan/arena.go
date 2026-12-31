@@ -95,15 +95,15 @@ func (a *Arena) Reserve(n int) []byte {
 	return a.take(n)
 }
 
-// putUnescaped writes the decoded value of a string body that scanString accepted.
-// Decoding never makes a body longer (an escape of 2 or 6 bytes decodes to at most 3
-// bytes, a pair of 12 bytes to 4), so it is written in place in the free tail.
+// putUnescaped writes the decoded value of a string body that scanString accepted: the
+// body is copied to the free tail and decoded there in place (see unescapeInto). Decoding
+// never makes a body longer, so room for the body is enough.
 func (a *Arena) putUnescaped(body []byte) string {
 	if a == nil {
-		return b2s(unescapeTo(make([]byte, 0, len(body)), body))
+		return b2s(unescape(body))
 	}
-	out := unescapeTo(a.room(len(body))[:0], body)
-	b := a.take(len(out))
+	n := unescapeInto(a.room(len(body)), body)
+	b := a.take(n)
 	return unsafe.String(unsafe.SliceData(b), len(b))
 }
 

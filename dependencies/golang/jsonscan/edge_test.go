@@ -99,7 +99,9 @@ func checkString(t testing.TB, src []byte) {
 		t.Fatalf("%q: escaped=%v", src, escaped)
 	}
 	if escaped {
-		body = unescape(body)
+		raw := body
+		body = unescape(raw)
+		checkPutUnescaped(t, raw, body)
 	}
 	var s string
 	if err := json.Unmarshal(src, &s); err != nil {
@@ -107,6 +109,45 @@ func checkString(t testing.TB, src []byte) {
 	}
 	if string(body) != s {
 		t.Fatalf("%q: decoded to %q, encoding/json %q", src, body, s)
+	}
+}
+
+// checkPutUnescaped decodes raw, an escaped string body, through the arena: in place in a
+// free tail of exactly len(raw) bytes (so writing past the body panics), filled with stale
+// bytes, after a value that must stay intact. It must give want and take len(want) bytes.
+func checkPutUnescaped(t testing.TB, raw, want []byte) {
+	t.Helper()
+	a := NewArena(len("prefix") + len(raw))
+	pre := a.PutString("prefix")
+	tail := a.b[len(a.b):cap(a.b)]
+	for i := range tail {
+		tail[i] = '\\'
+	}
+	got := a.putUnescaped(raw)
+	if got != string(want) || pre != "prefix" || len(a.b) != len("prefix")+len(want) {
+		t.Fatalf("%q: putUnescaped = %q (prefix %q, arena len %d), want %q", raw, got, pre, len(a.b), want)
+	}
+	if got := (*Arena)(nil).putUnescaped(raw); got != string(want) {
+		t.Fatalf("%q: nil arena putUnescaped = %q, want %q", raw, got, want)
+	}
+}
+
+// TestUnescapeSegments puts two to four escapes of every kind at every offset and with
+// every gap from 0 to 19 bytes, so that each escape, and each run shifted forward between
+// two escapes, starts and ends at every position of the 8-byte word loop.
+func TestUnescapeSegments(t *testing.T) {
+	escapes := []string{`\n`, `\"`, `\\`, `\/`, `A`, `é`, `€`, `😀`, `\ud800`, `\udc00`}
+	for k := 0; k < 9; k++ {
+		for gap := 0; gap < 20; gap++ {
+			for _, e1 := range escapes {
+				for _, e2 := range escapes {
+					mid := strings.Repeat("m", gap)
+					body := strings.Repeat("a", k) + e1 + mid + e2 + "zz"
+					checkString(t, []byte(`"`+body+`"`))
+					checkString(t, []byte(`"`+body+mid+e1+"é"+e2+mid+`"`))
+				}
+			}
+		}
 	}
 }
 

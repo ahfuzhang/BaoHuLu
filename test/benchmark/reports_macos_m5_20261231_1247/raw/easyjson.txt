@@ -1,0 +1,26 @@
+# command: GOMAXPROCS=4 taskpolicy -t 0 -l 0 go test ./easyjson -run ^$ -bench . -benchmem -benchtime 1s -count 3
+# cpu_binding: taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=4
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/easyjson
+cpu: Apple M5
+BenchmarkAllTypes_JSONEncode-4          	    9693	    124418 ns/op	1030.86 MB/s	    1184 B/op	      13 allocs/op
+BenchmarkAllTypes_JSONEncode-4          	    9490	    120602 ns/op	1063.48 MB/s	    1197 B/op	      13 allocs/op
+BenchmarkAllTypes_JSONEncode-4          	   10000	    118838 ns/op	1079.27 MB/s	    1190 B/op	      13 allocs/op
+BenchmarkValueTypes_JSONEncode-4        	 5423289	       196.0 ns/op	1183.63 MB/s	     576 B/op	       3 allocs/op
+BenchmarkValueTypes_JSONEncode-4        	 6118614	       206.8 ns/op	1121.85 MB/s	     576 B/op	       3 allocs/op
+BenchmarkValueTypes_JSONEncode-4        	 6073801	       198.9 ns/op	1166.69 MB/s	     576 B/op	       3 allocs/op
+BenchmarkAllTypes_JSONDecode-4          	    3386	    360841 ns/op	 355.38 MB/s	  271249 B/op	    2506 allocs/op
+BenchmarkAllTypes_JSONDecode-4          	    3195	    377834 ns/op	 339.39 MB/s	  271249 B/op	    2506 allocs/op
+BenchmarkAllTypes_JSONDecode-4          	    3290	    366569 ns/op	 349.82 MB/s	  271250 B/op	    2506 allocs/op
+BenchmarkValueTypes_JSONDecode-4        	 3470962	       344.4 ns/op	 673.65 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-4        	 3566422	       337.3 ns/op	 687.77 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecode-4        	 3604350	       336.0 ns/op	 690.56 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONEncodeAlloc-4     	    9517	    126182 ns/op	1016.46 MB/s	  133488 B/op	      14 allocs/op
+BenchmarkAllTypes_JSONEncodeAlloc-4     	    9619	    127974 ns/op	1002.22 MB/s	  133832 B/op	      14 allocs/op
+BenchmarkAllTypes_JSONEncodeAlloc-4     	    9332	    125377 ns/op	1022.98 MB/s	  133788 B/op	      14 allocs/op
+BenchmarkValueTypes_JSONEncodeAlloc-4   	 4985134	       244.6 ns/op	 948.54 MB/s	     816 B/op	       4 allocs/op
+BenchmarkValueTypes_JSONEncodeAlloc-4   	 5081007	       241.3 ns/op	 961.45 MB/s	     816 B/op	       4 allocs/op
+BenchmarkValueTypes_JSONEncodeAlloc-4   	 4705375	       237.7 ns/op	 976.22 MB/s	     816 B/op	       4 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/easyjson	25.833s

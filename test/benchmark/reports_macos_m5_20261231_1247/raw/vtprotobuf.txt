@@ -1,0 +1,26 @@
+# command: GOMAXPROCS=4 taskpolicy -t 0 -l 0 go test ./vtprotobuf -run ^$ -bench . -benchmem -benchtime 1s -count 3
+# cpu_binding: taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=4
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/vtprotobuf
+cpu: Apple M5
+BenchmarkAllTypes_ProtobufEncode-4          	   13528	     84248 ns/op	 959.54 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncode-4          	   14796	     82765 ns/op	 976.73 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncode-4          	   14612	     88114 ns/op	 917.44 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-4        	96247039	        12.67 ns/op	4655.55 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-4        	87528948	        12.48 ns/op	4728.46 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-4        	96361036	        12.64 ns/op	4669.46 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufDecode-4          	    8235	    144225 ns/op	 560.51 MB/s	  288701 B/op	    2506 allocs/op
+BenchmarkAllTypes_ProtobufDecode-4          	    8617	    143739 ns/op	 562.40 MB/s	  288700 B/op	    2506 allocs/op
+BenchmarkAllTypes_ProtobufDecode-4          	    8428	    140965 ns/op	 573.47 MB/s	  288699 B/op	    2506 allocs/op
+BenchmarkValueTypes_ProtobufDecode-4        	62435775	        19.34 ns/op	3050.62 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufDecode-4        	62200738	        19.64 ns/op	3004.42 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufDecode-4        	58090396	        19.77 ns/op	2984.44 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-4     	   14270	     85664 ns/op	 943.67 MB/s	   81920 B/op	       1 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-4     	   14182	     86840 ns/op	 930.90 MB/s	   81920 B/op	       1 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-4     	   14311	     84825 ns/op	 953.00 MB/s	   81920 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-4   	61245712	        19.46 ns/op	3031.89 MB/s	      64 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-4   	60571008	        19.53 ns/op	3021.13 MB/s	      64 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-4   	62143161	        19.48 ns/op	3028.18 MB/s	      64 B/op	       1 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/vtprotobuf	26.846s

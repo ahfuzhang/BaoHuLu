@@ -148,10 +148,10 @@ BOTH_CAPS = {"json_encode": True, "json_decode": True, "protobuf_encode": True, 
 # -cpuprofile` for BaoHuLu, macOS `sample` for the Rust binary) and are labelled so.
 RUST_CONCLUSION = (
     "- **Rust 库对比**：JSON 方面，sonic-rs 的 AllTypes 编码为 BaoHuLu 的 {{ratio:sonic_rs:AllTypes_JSONEncode}}、"
-    "ValueTypes 编码为 {{ratio:sonic_rs:ValueTypes_JSONEncode}}；两个 Rust JSON 库的 AllTypes 解码都快于 BaoHuLu"
-    "（simd-json {{ratio:simd_json:AllTypes_JSONDecode}}、sonic-rs {{ratio:sonic_rs:AllTypes_JSONDecode}}），"
+    "ValueTypes 编码为 {{ratio:sonic_rs:ValueTypes_JSONEncode}}；AllTypes 解码 simd-json 为 BaoHuLu 的 "
+    "{{ratio:simd_json:AllTypes_JSONDecode}}、sonic-rs 为 {{ratio:sonic_rs:AllTypes_JSONDecode}}，"
     "ValueTypes 解码 sonic-rs 为 {{ratio:sonic_rs:ValueTypes_JSONDecode}}、simd-json 为 {{ratio:simd_json:ValueTypes_JSONDecode}}"
-    "（BaoHuLu 对值类型 message 用单遍读取器 `jsonscan`），"
+    "（BaoHuLu 的 JSON 解码用单遍读取器 `jsonscan`），"
     "但 AllTypes 解码要 {{allocs:simd_json:AllTypes_JSONDecode}}～{{allocs:sonic_rs:AllTypes_JSONDecode}} allocs/op"
     "（BaoHuLu {{allocs:baohulu:AllTypes_JSONDecode}}）。Protobuf 方面，quick-protobuf 的 AllTypes 编码为 BaoHuLu 的 "
     "{{ratio:quick_protobuf:AllTypes_ProtobufEncode}}、prost 为 {{ratio:prost:AllTypes_ProtobufEncode}}；其余 3 个 Protobuf 维度 "
@@ -159,8 +159,8 @@ RUST_CONCLUSION = (
     "quick-protobuf {{ns:quick_protobuf:ValueTypes_ProtobufEncode}}），AllTypes 解码 {{ns:baohulu:AllTypes_ProtobufDecode}} ns/op"
     "（quick-protobuf {{ns:quick_protobuf:AllTypes_ProtobufDecode}}、prost {{ns:prost:AllTypes_ProtobufDecode}}；"
     "即使是零拷贝 `Cow` 版本 {{ns:quick_protobuf:AllTypes_ProtobufDecodeBorrowed}}、hashbrown 版本 "
-    "{{ns:quick_protobuf:AllTypes_ProtobufDecodeHashbrown}} ns/op 也仍落后）。这与 BaoHuLu `Readonly*` + `Reset()` 复用 map/slice 容量和 "
-    "parser cache 的设计一致（{{allocs:baohulu:AllTypes_ProtobufDecode}} allocs/op），而 Rust 库在“每次新建对象”的口径下要逐条分配。"
+    "{{ns:quick_protobuf:AllTypes_ProtobufDecodeHashbrown}} ns/op 也仍落后）。这与 BaoHuLu `Readonly*` + `Reset()` 复用 map/slice 容量的 "
+    "设计一致（{{allocs:baohulu:AllTypes_ProtobufDecode}} allocs/op），而 Rust 库在“每次新建对象”的口径下要逐条分配。"
     "Rust 编码领先的主因是 map 迭代：2026-12-26 Apple M5 拆解实验中，遍历一个 map entry Go 需要 4.24 ns（每个元素一次非内联的 "
     "`runtime.mapIterNext`），Rust 只要 0.51 ns；BaoHuLu 的 AllTypes Protobuf 编码约一半时间（≈30 µs / 60 µs）花在 map 迭代上，"
     "扣除后与 quick-protobuf 写字节的成本（≈30 µs）几乎相同，而 quick-protobuf 遍历 map 的次数反而多 1.8 倍。"
@@ -471,11 +471,11 @@ LIBRARIES: list[dict[str, Any]] = [
             "Protobuf 编码根据消息形状选择路径：所有字段均为定长标量的消息在 `ToProtobuf` 中预留最大编码上界后"
             "单遍前向写入（`PutVarintNoCheck` / `PutFixed*NoCheck`），含 map/嵌套 message 的消息使用 "
             "`ToProtobufByAppend`；`ToProtobufVT` 作为 backward-fill 对照保留在附录。"
-            "Protobuf 解码同样使用 `Readonly*` 复用 parser cache 和 map/slice 容量，并在 `Reset()` 中清空 map。"
+            "Protobuf 解码同样使用 `Readonly*` 复用 map/slice 容量，并在 `Reset()` 中清空 map。"
         ),
         "performance_notes": (
             "AllTypes Protobuf 解码利用 "
-            "`Readonly*` + `Reset()` 复用 map/slice 容量和 parser cache，把分配控制在 "
+            "`Readonly*` + `Reset()` 复用 map/slice 容量，把分配控制在 "
             "{{allocs:baohulu:AllTypes_ProtobufDecode}} allocs/op"
             "（B/op 中约 60%–70% 来自每次 `Reset()` 后重建的字符串 arena），远低于通用生成器的数千次分配。"
             "ValueTypes Protobuf 采用单遍预留上界写入：编码为 {{ns:baohulu:ValueTypes_ProtobufEncode}} ns/op"
@@ -490,7 +490,7 @@ LIBRARIES: list[dict[str, Any]] = [
             "linux/amd64": {
                 "performance_notes": (
                     "BaoHuLu 在 JSON 编码和全部 4 个 Protobuf 维度上表现突出。AllTypes Protobuf 解码利用 "
-                    "`Readonly*` + `Reset()` 复用 map/slice 容量和 parser cache，把分配控制在 "
+                    "`Readonly*` + `Reset()` 复用 map/slice 容量，把分配控制在 "
                     "{{allocs:baohulu:AllTypes_ProtobufDecode}} allocs/op，远低于通用生成器的数千次分配。"
                     "Protobuf 编码对 fixed32/fixed64/float/double 使用 `binary.LittleEndian.PutUint32/PutUint64`，"
                     "ValueTypes 编码为 {{ns:baohulu:ValueTypes_ProtobufEncode}} ns/op"
@@ -2682,7 +2682,7 @@ def render_global_report(results: dict[str, Any], payloads: dict[str, int]) -> s
                  "Protobuf encode 主指标使用各库的安全复用 buffer API，并把必需的 size 计算计入计时：`vtprotobuf.MarshalToVT`、"
                  "`gogo.MarshalTo`、`fastpb.Size+FastWrite`、`google MarshalAppend`、`BaoHuLu ToProtobuf`。")
     lines.append("- Decode 每个迭代都会重置目标对象：BaoHuLu 复用 `Readonly*` 并在每次解码后调用 `Reset()`"
-                 "（保留 map/slice 容量与 parser cache；字符串 arena 在 `Reset()` 时释放、下次解码重建），其它库使用零值结构体"
+                 "（保留 map/slice 容量；字符串 arena 在 `Reset()` 时释放、下次解码重建），其它库使用零值结构体"
                  "（BaoHuLu 的复用是其 API 设计的一部分，因此 AllTypes decode 分配显著更低；这不是遗漏 reset）。")
     if env.get("cpu_binding_enabled"):
         lines.append(
@@ -2887,7 +2887,7 @@ def render_global_report(results: dict[str, Any], payloads: dict[str, int]) -> s
         lines.append(
             f"- **AllTypes Protobuf decode 的分配优势**：{BASELINE_NAME} 为 {fmt_int(baseline_pb.get('allocs_per_op', 0))} allocs/op"
             + (f"，对比 {alloc_text}" if alloc_text else "")
-            + "；这来自 `Readonly*` + `Reset()` 对 map/slice 容量和 parser cache 的复用（字符串 arena 在 `Reset()` 后重建）。"
+            + "；这来自 `Readonly*` + `Reset()` 对 map/slice 容量的复用（字符串 arena 在 `Reset()` 后重建）。"
         )
     lines.append(
         "- **通用性 vs 专用性**：BaoHuLu 同时覆盖 JSON 与 Protobuf，并通过生成代码和可复用状态减少分配；"

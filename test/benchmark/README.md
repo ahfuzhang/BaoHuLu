@@ -44,6 +44,9 @@ macOS Apple M5（4 P 核 + 6 E 核）上加入 Rust 库后的完整报告：
 - [`reports_macos_m5_20261227_1646/`](reports_macos_m5_20261227_1646/global.md)：Go 模板的值类型 message 改用单遍读取器
   `jsonscan` 解码后（`d0ed4a4`）：BaoHuLu (golang) ValueTypes JSON 解码 261.5 ns → 82.7 ns，第 10/15 → 第 2/15
   （仅次于 BaoHuLu (rust) 的 76.3 ns）；其余维度不变
+- [`reports_macos_m5_20261231_1247/`](reports_macos_m5_20261231_1247/global.md)：Go 模板的 JSON 解码全部改用 `jsonscan`、
+  删除 fastjson 后（分支 `feat/go-json-jsonscan`）：BaoHuLu (golang) AllTypes JSON 解码 588.3 → 738.2 MB/s，第 5/15，
+  Go 库中第一（sonic 578.1 MB/s）；ValueTypes JSON 解码 2,682.4 MB/s（第 2/15，比 12-27 低 4%，来自 12-31 的严格校验）
 
 C# 版本（BaoHuLu C# 生成代码 vs System.Text.Json / Newtonsoft.Json / SpanJson / Utf8Json /
 Google.Protobuf / protobuf-net / LightProto）位于 [`csharp/`](csharp/)，使用同一份 canonical 输入和

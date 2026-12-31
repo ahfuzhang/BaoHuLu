@@ -1,0 +1,21 @@
+# command: GOMAXPROCS=12 taskpolicy -t 0 -l 0 go test ./json_iterator -run ^$ -bench . -benchmem -benchtime 1s -count 3
+# cpu_binding: taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=12
+go: downloading github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/json_iterator
+cpu: Apple M5 Ultra
+BenchmarkAllTypes_JSONEncode-12      	    4068	    293444 ns/op	 437.00 MB/s	  151417 B/op	     269 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    4046	    294945 ns/op	 434.77 MB/s	  151164 B/op	     269 allocs/op
+BenchmarkAllTypes_JSONEncode-12      	    4066	    290055 ns/op	 442.10 MB/s	  151165 B/op	     269 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 1830884	       650.1 ns/op	 356.88 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 1879802	       659.5 ns/op	 351.77 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncode-12    	 1832638	       645.7 ns/op	 359.32 MB/s	     240 B/op	       1 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    2498	    459900 ns/op	 278.83 MB/s	  477472 B/op	   16335 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    2653	    455793 ns/op	 281.34 MB/s	  477470 B/op	   16335 allocs/op
+BenchmarkAllTypes_JSONDecode-12      	    2652	    457106 ns/op	 280.53 MB/s	  477471 B/op	   16335 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 2235067	       533.9 ns/op	 434.57 MB/s	     208 B/op	      14 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 2253014	       536.7 ns/op	 432.24 MB/s	     208 B/op	      14 allocs/op
+BenchmarkValueTypes_JSONDecode-12    	 2243653	       537.6 ns/op	 431.58 MB/s	     208 B/op	      14 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/json_iterator	19.332s

@@ -47,6 +47,11 @@ macOS Apple M5（4 P 核 + 6 E 核）上加入 Rust 库后的完整报告：
 - [`reports_macos_m5_20261231_1247/`](reports_macos_m5_20261231_1247/global.md)：Go 模板的 JSON 解码全部改用 `jsonscan`、
   删除 fastjson 后（分支 `feat/go-json-jsonscan`）：BaoHuLu (golang) AllTypes JSON 解码 588.3 → 738.2 MB/s，第 5/15，
   Go 库中第一（sonic 578.1 MB/s）；ValueTypes JSON 解码 2,682.4 MB/s（第 2/15，比 12-27 低 4%，来自 12-31 的严格校验）
+- [`reports_macos_m5_ultra_20261231_2151/`](reports_macos_m5_ultra_20261231_2151/global.md)：Apple M5 Ultra（12 P 核）上，
+  `jsonscan` 原地反转义后（`6e99c28`，Go 1.27.5）：与 [`reports_macos_m5_ultra_20261226_2227/`](reports_macos_m5_ultra_20261226_2227/global.md)
+  相比，BaoHuLu (golang) AllTypes JSON 解码 585.9 → 840.1 MB/s（第 6/14 → 第 4/15，Go 库中第一），ValueTypes JSON 解码
+  896.5 → 2,853.3 MB/s（第 9/14 → 第 2/15，仅次于 BaoHuLu (rust) 的 2,988.7 MB/s）；JSON 编码 +11%/+13%，
+  Protobuf 四个维度 +2%～+9%
 
 C# 版本（BaoHuLu C# 生成代码 vs System.Text.Json / Newtonsoft.Json / SpanJson / Utf8Json /
 Google.Protobuf / protobuf-net / LightProto）位于 [`csharp/`](csharp/)，使用同一份 canonical 输入和

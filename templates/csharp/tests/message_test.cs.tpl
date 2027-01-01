@@ -126,6 +126,91 @@ public class {{$goName}}Tests
         jBuf2.Dispose();
     }
 
+    // ── Decoded object does not refer to the input ──────────────────────────
+
+    // Returns the populated sample used by the *_ClearInputAfterDecode tests.
+{{- $escf := firstCsStringField .Fields}}
+{{- if $escf}}
+    // {{$escf.Name}} holds escapes and non-ASCII text, so JSON decoding goes through the
+    // unescape path and protobuf decoding through multi-byte UTF-8.
+{{- end}}
+    private static {{$goName}} MakeClearInputSample{{$goName}}()
+    {
+        var w = MakeSample{{$goName}}();
+{{- if $escf}}
+        w.{{$escf.Name}} = "esc \"q\" \\ /\n\t\a\b\f\r é 中文 😀";
+{{- end}}
+        return w;
+    }
+
+    // Clears input, which r was decoded from, then reads every field of r (Clone) and compares it
+    // with the value decoded from an untouched copy of the same bytes. The reference is decoded
+    // rather than the sample itself, so the check is about the input buffer only, not about what
+    // each format preserves: the round-trip tests compare the decoded value with the sample.
+    private static void AssertClearingInputKeepsEveryField(Span<byte> input, {{$roName}} r, Func<byte[], {{$roName}}> decodeCopy)
+    {
+        var intact = decodeCopy(input.ToArray());
+        input.Clear();
+        var got = new {{$goName}}();
+        r.Clone(ref got);
+        var want = new {{$goName}}();
+        intact.Clone(ref want);
+        {{$baseFileName}}TestValidate.Compare{{$goName}}(want, got);
+    }
+
+    // Decodes a populated {{$goName}} from protobuf and clears the input buffer: the
+    // Readonly{{$goName}} must keep every field, because once FromProtobuf returns it may not
+    // depend on the input any more and the caller may reuse the buffer. Runs on a new object,
+    // then on the same object after Reset().
+    [Fact]
+    public void FromProtobuf_ClearInputAfterDecode_ReadonlyKeepsEveryField()
+    {
+        var w = MakeClearInputSample{{$goName}}();
+        var r = new {{$roName}}();
+        for (int round = 0; round < 2; round++)
+        {
+            if (round > 0)
+                r.Reset();
+            var buf = new RentedBuffer(w.ProtobufSize() + 4);
+            Assert.False(w.ToProtobuf(ref buf).Err());
+            var err = r.FromProtobuf(buf.AsSpan());
+            Assert.False(err.Err(), err.Message);
+            AssertClearingInputKeepsEveryField(buf.AsSpan(), r, data =>
+            {
+                var intact = new {{$roName}}();
+                var e = intact.FromProtobuf(data);
+                Assert.False(e.Err(), e.Message);
+                return intact;
+            });
+            buf.Dispose();
+        }
+    }
+
+    // The FromJSON counterpart of FromProtobuf_ClearInputAfterDecode_ReadonlyKeepsEveryField.
+    [Fact]
+    public void FromJSON_ClearInputAfterDecode_ReadonlyKeepsEveryField()
+    {
+        var w = MakeClearInputSample{{$goName}}();
+        var r = new {{$roName}}();
+        for (int round = 0; round < 2; round++)
+        {
+            if (round > 0)
+                r.Reset();
+            var buf = new RentedBuffer(256);
+            w.ToJSON(ref buf);
+            var err = r.FromJSON(buf.AsSpan());
+            Assert.False(err.Err(), err.Message);
+            AssertClearingInputKeepsEveryField(buf.AsSpan(), r, data =>
+            {
+                var intact = new {{$roName}}();
+                var e = intact.FromJSON(data);
+                Assert.False(e.Err(), e.Message);
+                return intact;
+            });
+            buf.Dispose();
+        }
+    }
+
 {{- if .Yaml}}
     // Verifies that ToYAML → FromYAML preserves every field value without loss.
     [Fact]

@@ -44,7 +44,7 @@ High-performance serialization/deserialization is achieved with the following te
     - Strings are appended directly to a buffer (which makes good performance easy to achieve)
   - JSON deserialization
     - A streaming JSON parser is used, avoiding DOM-style JSON parsing
-      - Go uses its own single-pass reader `dependencies/golang/jsonscan` (no parse tree; strings are copied into one arena per object, so the decoded object does not refer to the input)
+      - Go uses `dependencies/golang/jsonscan`, a single-pass JSON reader modeled on [valyala/fastjson](https://github.com/valyala/fastjson) (no parse tree; strings are copied into one arena per object, so the decoded object does not refer to the input; unlike fastjson, it validates strictly against RFC 8259)
       - C# uses QiWa.Common's own streaming reader `QiWa.Common.Json.JsonReader` (no DOM, no exceptions)
       - Rust uses the streaming reader of the `baohulu` runtime crate (two pointers, the whole decoding loop stays in registers)
    - JSON keys are matched with switch-case; for many constant strings the compiler generates something faster than hash lookup (e.g. perfect hashing)
@@ -85,10 +85,10 @@ High-performance serialization/deserialization is achieved with the following te
     * Reset(): clears the members so the object can be put into a pool for later reuse
 * Language support:
   * golang
-    - During deserialization, references to the original buffer are kept, so parsing `string` and `bytes` fields causes no memory allocation.
-      - If the input buffer may be overwritten, use `FromProtobufWithCopy()` and `FromJSONWithCopy()` instead. These methods copy the input buffer into the object.
+    - During deserialization, `string` and `bytes` values are copied into an arena owned by the read object (one buffer sized to the input, instead of one allocation per string), so the decoded object never refers to the input buffer: the caller may reuse or overwrite the input as soon as `FromProtobuf()` / `FromJSON()` returns.
+      - `FromProtobufWithArena()` lets the caller provide the arena.
     - If you want to modify a read object and re-serialize it, use `Clone()` to copy the read object's members into a write object. The write object uses an arena allocation technique to avoid allocating many small objects.
-    - When objects are reused, `FromProtobuf()`, `FromJSON()`, `ToProtobuf()`, `ToJSON()` and similar methods perform zero allocations at runtime
+    - When objects are reused, `ToProtobuf()` and `ToJSON()` perform zero allocations at runtime. `FromProtobuf()` and `FromJSON()` perform zero allocations for messages with only scalar and enum fields; messages with `string`/`bytes` fields allocate a new arena on every decode, because `Reset()` releases it (in the benchmark, AllTypes decoding takes 62 allocs/op and ValueTypes decoding takes 0)
     - Can generate test and benchmark code for every type
   * csharp
     - Minimizes UTF-8 to UTF-16 conversions
@@ -281,7 +281,7 @@ The generator never deletes old artifacts: after removing a message or turning o
   - Optimize with Plan 9 assembly + AVX2
   - Deserialization: for map types with fewer keys than a threshold, store keys in a contiguous array and use linear search instead of hash lookup.
   - Deserialization: for map types with more keys than the threshold, use a fixed-size SwissTable + AVX2 for hash lookup
-  - JSON deserialization: optimize the library https://github.com/valyala/fastjson  ✅
+  - JSON deserialization: implement the single-pass `jsonscan` library, modeled on https://github.com/valyala/fastjson  ✅
 * Support more programming languages
 * Support more extended syntax
 

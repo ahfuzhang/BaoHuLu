@@ -46,7 +46,7 @@
     - 往一个 buffer 中直接追加字符串 (容易做到较好的性能)
   - 对于 JSON 反序列化
     - 使用 JSON 的流式解析库，避免了 DOM 模式的 JSON 解析
-      - golang 中使用了自研的单遍读取器 `dependencies/golang/jsonscan`（不建语法树；字符串拷贝到每个对象一块的 arena 中，解码结果不引用输入缓冲区）
+      - golang 中模仿 [valyala/fastjson](https://github.com/valyala/fastjson) 实现了一遍扫描的 JSON 读取库 `dependencies/golang/jsonscan`（不建语法树；字符串拷贝到每个对象一块的 arena 中，解码结果不引用输入缓冲区；与 fastjson 不同，严格按 RFC 8259 校验）
       - csharp 中使用了 QiWa.Common 自研的流式读取器 `QiWa.Common.Json.JsonReader`（无 DOM、无异常）
       - rust 中使用了运行库 `baohulu` 自带的流式读取器（读取器只有两个指针，整个解码循环保存在寄存器中）
    - json key 的判断使用 switch-case，编译器会为多个常量字符串生成比 hash 查找更快的方法(eg: perfect hash )
@@ -87,10 +87,10 @@
     * Reset(): 清空成员，便于这个类型放到内存池中供下次重用
 * 开发语言支持：
   * golang
-    - 反序列化阶段，保持了对原始缓冲区的引用。因此解析 string 和 bytes 类型不会导致内存分配。
-      - 如果输入 buffer 可能被覆盖，则可以使用 `FromProtobufWithCopy()` 和 `FromJSONWithCopy()` 代替。这两个方法会把输入缓冲区复制到类型内部。
+    - 反序列化阶段，string 和 bytes 的值会拷贝到读对象自带的 arena 中（一块按输入大小分配的缓冲区，而不是每个字符串分配一次），因此解码结果不引用输入缓冲区：`FromProtobuf()` / `FromJSON()` 返回后，调用方即可复用或覆盖输入 buffer。
+      - 可以用 `FromProtobufWithArena()` 由调用方提供 arena。
     - 如果想根据读对象来修改并重新序列化，提供了 `Clone()` 方法来把读对象的各个成员复制到写对象。写对象中使用了 arena 内存分配技巧，避免了分配大量的小对象。
-    - 重用对象的情况下：`FromProtobuf()`, `FromJSON()`, `ToProtobuf()`, `ToJSON()` 等方法在运行期间零内存分配  
+    - 重用对象的情况下：`ToProtobuf()`, `ToJSON()` 在运行期间零内存分配。`FromProtobuf()`, `FromJSON()` 对只含标量和枚举字段的 message 零内存分配；含 string/bytes 字段的 message 每次解码都会重新分配 arena，因为 `Reset()` 会释放它（benchmark 中 AllTypes 解码为 62 allocs/op，ValueTypes 解码为 0）
     - 支持生成每个类型对应的 test 和 benchmark 代码
   * csharp
     - 尽可能减少 utf-8 到 utf-16 的转换
@@ -283,7 +283,7 @@ syntax = "proto3";
   - 使用 plan9 汇编 + AVX2 来优化
   - 反序列化场景：对于 map 类型，key 的个数小于一定数量时，使用连续数组来存储 key，顺序查找代替 hash 查找。
   - 反序列化场景：对于 map 类型，key 超过一定数量后，使用定长的 SwissTable + AVX2 来做 hash 查找
-  - JSON 反序列化场景：优化库 https://github.com/valyala/fastjson  ✅
+  - JSON 反序列化场景：模仿 https://github.com/valyala/fastjson 实现一遍扫描的 `jsonscan` 库  ✅
 * 支持更多编程语言
 * 支持更多扩展语法
 

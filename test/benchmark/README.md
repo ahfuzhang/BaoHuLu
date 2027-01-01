@@ -1,11 +1,11 @@
 # BaoHuLu 序列化/反序列化性能对比
 
 本目录是 `doc/compare.md` 要求的独立 benchmark 套件，用于对比 BaoHuLu 与 JSON / protobuf
-生态中的常用库（Go 库、C++ simdjson，以及 Rust 生态中 JSON 和 Protobuf 各两个最快的库：
-sonic-rs、simd-json、prost、quick-protobuf）。BaoHuLu 的三个实现——Go 模板（`baohulu`，基线）、
+生态中的常用库（Go 库、C++ simdjson，Rust 生态中 JSON 和 Protobuf 各两个最快的库：
+sonic-rs、simd-json、prost、quick-protobuf，以及 C# 的系统库和常用库：System.Text.Json（反射 / source generator）、
+Newtonsoft.Json、SpanJson、Utf8Json、Google.Protobuf、protobuf-net、LightProto）。BaoHuLu 的三个实现——Go 模板（`baohulu`，基线）、
 Rust 模板（`baohulu_rust`，与 4 个 Rust 库在同一个进程中同口径运行）和 C# 模板（`baohulu_csharp`，
-由 `csharp/` 下的 BenchmarkDotNet 项目运行，同一个项目中的 8 个 C# 库——System.Text.Json（反射 / source gen）、
-Newtonsoft.Json、SpanJson、Utf8Json、Google.Protobuf、protobuf-net、LightProto——也一起运行）——放在同一份报告里对比。所有库都在同一份 canonical 输入上测试
+与 8 个 C# 库一起由 `csharp/` 下的 BenchmarkDotNet 项目运行）——放在同一份报告里对比。所有库都在同一份 canonical 输入上测试
 `AllTypes` 与 `ValueTypes` 两种消息，覆盖 2 种格式 × 2 种操作 = 8 个核心维度。
 
 报告中**每个库名后面的括号是实现语言**：`(golang)`、`(rust)`、`(csharp)`、`(c++)`；全局报告另有
@@ -48,6 +48,10 @@ macOS Apple M5（4 P 核 + 6 E 核）上加入 Rust 库后的完整报告：
 - [`reports_macos_m5_20261231_1247/`](reports_macos_m5_20261231_1247/global.md)：Go 模板的 JSON 解码全部改用 `jsonscan`、
   删除 fastjson 后（分支 `feat/go-json-jsonscan`）：BaoHuLu (golang) AllTypes JSON 解码 588.3 → 738.2 MB/s，第 5/15，
   Go 库中第一（sonic 578.1 MB/s）；ValueTypes JSON 解码 2,682.4 MB/s（第 2/15，比 12-27 低 4%，来自 12-31 的严格校验）
+- [`reports_macos_m5_20261231_1336/`](reports_macos_m5_20261231_1336/global.md)：同上，新增 8 个 C# 库：System.Text.Json（反射 / source-gen）、
+  Newtonsoft.Json、SpanJson、Utf8Json、Google.Protobuf（含官方 `JsonFormatter`/`JsonParser`）、protobuf-net、LightProto，共 29 个库。
+  只看 C# 库时 BaoHuLu (csharp) 8 个维度均为第一（领先第二名 1.10×～2.93×）；没有 C# 第三方库在任何维度超过 BaoHuLu (golang)
+  （最接近的是 SpanJson 的 AllTypes JSON 解码 0.93×、System.Text.Json 的 AllTypes JSON 编码 0.77×）
 - [`reports_macos_m5_ultra_20261231_2151/`](reports_macos_m5_ultra_20261231_2151/global.md)：Apple M5 Ultra（12 P 核）上，
   `jsonscan` 原地反转义后（`6e99c28`，Go 1.27.5）：与 [`reports_macos_m5_ultra_20261226_2227/`](reports_macos_m5_ultra_20261226_2227/global.md)
   相比，BaoHuLu (golang) AllTypes JSON 解码 585.9 → 840.1 MB/s（第 6/14 → 第 4/15，Go 库中第一），ValueTypes JSON 解码
@@ -58,9 +62,10 @@ macOS Apple M5（4 P 核 + 6 E 核）上加入 Rust 库后的完整报告：
   BaoHuLu (csharp) 在 8 个维度上都是 C# 库中第一；AllTypes JSON 编码 1,378.6 MB/s（第 4/20），之后是 STJ source-gen 1,307.9 MB/s、
   System.Text.Json 1,276.8 MB/s；AllTypes JSON 解码 1,014.1 MB/s（第 3/21），C# 第二名 SpanJson 755.0 MB/s
 
-C# 版本（BaoHuLu C# 生成代码 vs System.Text.Json / Newtonsoft.Json / SpanJson / Utf8Json /
-Google.Protobuf / protobuf-net / LightProto）位于 [`csharp/`](csharp/)，使用同一份 canonical 输入和
-同样的 8 个维度，报告见 [`csharp/reports/global.md`](csharp/reports/global.md)。
+C# 库（BaoHuLu C# 生成代码、System.Text.Json / Newtonsoft.Json / SpanJson / Utf8Json /
+Google.Protobuf / protobuf-net / LightProto）的 benchmark 代码位于 [`csharp/`](csharp/)，使用同一份 canonical 输入和
+同样的 8 个维度。`scripts/bench_report.py` 把它们全部放进多语言总报告（以 BaoHuLu (golang) 为基线）；
+`csharp/scripts/bench_report.py` 另外生成以 BaoHuLu C# 为基线的 C# 生态报告，见 [`csharp/reports/global.md`](csharp/reports/global.md)。
 
 ## 目录结构
 
@@ -106,7 +111,7 @@ test/benchmark/
 │   ├── src/main.rs              # 计时 harness + 计数分配器 + 正确性校验
 │   └── run.sh                   # cargo build --release 并运行，输出 JSONL
 ├── cmd/gendata/                 # 重新生成 canonical 数据并做一致性校验
-├── scripts/bench_report.py      # 运行 benchmark（Go、C++ simdjson、Rust、BaoHuLu C#）、解析结果、生成 Markdown/SVG
+├── scripts/bench_report.py      # 运行 benchmark（Go、C++ simdjson、Rust、C#）、解析结果、生成 Markdown/SVG
 ├── scripts/rust_report.py       # Rust 生态报告：BaoHuLu (Rust) 为基线，对比 4 个 Rust 库
 ├── reports/
 └── csharp/                      # C# 版 benchmark 套件（BenchmarkDotNet），见 csharp/README.md
@@ -136,18 +141,15 @@ test/benchmark/
 | simd-json (rust) | 0.19.0 | JSON（serde） |
 | prost (rust) | 0.14.6（prost-build 0.14.6） | Protobuf |
 | quick-protobuf (rust) | 0.8.1（pb-rs 0.10.0） | Protobuf |
-| BaoHuLu (csharp) | 当前工作区（`templates/csharp` + QiWa.Common 本地源码） | JSON + Protobuf（8 个维度），BenchmarkDotNet |
-| System.Text.Json (csharp) | .NET 10 内置（反射模式） | JSON |
-| System.Text.Json (source gen) (csharp) | .NET 10 内置（source generator） | JSON |
-| Newtonsoft.Json (csharp) | 13.0.4 | JSON |
+| BaoHuLu (csharp) | 当前工作区（`templates/csharp`）+ QiWa.Common 0.3.0（NuGet） | JSON + Protobuf（8 个维度），BenchmarkDotNet |
+| System.Text.Json (csharp) | .NET 10 内置（反射元数据） | JSON |
+| System.Text.Json source-gen (csharp) | .NET 10 内置（source generator） | JSON |
+| Newtonsoft.Json (csharp) | 13.0.4 | JSON（UTF-16 API，经 UTF-8 `StreamWriter`/`StreamReader`，转码计入） |
 | SpanJson (csharp) | 4.2.1 | JSON |
-| Utf8Json (csharp) | 1.3.7 | JSON |
-| Google.Protobuf (csharp) | 3.37.1 | Protobuf + JSON（proto3 JSON 映射） |
-| protobuf-net (csharp) | 3.4.68 | Protobuf |
-| LightProto (csharp) | 1.4.1 | Protobuf |
-
-C# 库的名称、版本、API 与实现说明来自 `csharp/scripts/libraries.py`（`scripts/bench_report.py` 直接加载，id 为 `cs_<C# 报告中的 id>`，
-例如 `cs_spanjson`、`cs_google_protobuf`）。
+| Utf8Json (csharp) | 1.3.7（2018 年后停止维护） | JSON |
+| Google.Protobuf (csharp) | 3.37.1（Grpc.Tools 2.86.0 生成） | Protobuf + JSON（官方 `JsonFormatter`/`JsonParser`，proto3 JSON 映射） |
+| protobuf-net (csharp) | 3.4.68（protobuf-net.BuildTools 3.3.8 生成） | Protobuf |
+| LightProto (csharp) | 1.4.1（lightproto-gen 0.3.0 生成） | Protobuf |
 
 Rust 库的选择：JSON 选 SIMD 加速、serde 兼容的两个最快实现 sonic-rs（CloudWeGo）和 simd-json
 （simdjson 的 Rust 移植）；Protobuf 选 Rust 生态事实标准 prost（tonic 默认）和以速度为目标、
@@ -190,7 +192,7 @@ Canonical 输入由 `cmd/gendata` 生成并嵌入 `internal/benchdata/data/`：
 - 运行 native simdjson 时需要 `clang++`、`curl`、`unzip`，以及首次下载 single-header 的网络
 - 运行 Rust 库时需要 Rust 工具链（`cargo`/`rustc`，本次使用 1.92.0）和 `protoc`（prost-build 需要）；
   首次构建需要从 crates.io 下载依赖
-- 运行 BaoHuLu (csharp) 时需要 .NET 10 SDK；运行库 QiWa.Common 0.3.0 从 NuGet 获取
+- 运行 C# 库时需要 .NET 10 SDK；运行库 QiWa.Common 0.3.0 从 NuGet 获取
   （如需改用本地源码，构建时传 `-p:QiWaCommonProject=<QiWa.Common.csproj 路径>`）
 
 在仓库根目录执行：
@@ -254,10 +256,20 @@ python3 scripts/bench_report.py --skip-rust
 python3 scripts/bench_report.py --skip-csharp
 ```
 
-C# 库的运行方式：先 `dotnet build -c Release`（一次），然后对每个库：`verify <Library>` 校验正确性，再用 BenchmarkDotNet 运行
-该库的 `<Library>Benchmarks` 类（`--launchCount` 取 `--count`，`warmupCount=5`、`iterationCount=10`、`iterationTime=250ms`，
-与 C# 套件默认值相同）。BenchmarkDotNet 的完整 JSON 和日志保存在 `raw/<id>.*`（如 `raw/baohulu_csharp.json`、`raw/cs_spanjson.log`）。
+C# 库的运行方式：先 `dotnet build -c Release`（一次），然后对每个库依次执行 `verify <库>` 校验正确性（同时用 `--sizes-out`
+记录该库的实际输出字节数），再用 BenchmarkDotNet 运行该库的 `*Benchmarks` 类（`--launchCount` 取 `--count`，`warmupCount=5`、
+`iterationCount=10`、`iterationTime=250ms`，与 C# 套件默认值相同）。9 个 C# 库的 id：`baohulu_csharp`、`system_text_json`、
+`system_text_json_sourcegen`、`newtonsoft_json`、`spanjson`、`utf8json`、`google_protobuf_csharp`、`protobuf_net`、`lightproto`
+（都可以用于 `--only`）。BenchmarkDotNet 的完整 JSON、日志、verify 输出和输出字节数保存在 `raw/<id>.*`。
 .NET 不提供分配次数，报告中 C# 库的 allocs/op 为 N/A，B/op 是 `MemoryDiagnoser` 统计的托管堆分配。
+各库的 API 选择（复用/池化 API 做主指标、分配版放附录）与输出格式差异见 [`csharp/README.md`](csharp/README.md#公平性与注意事项)。
+
+只运行 C# 库并合并进已有报告目录：
+
+```bash
+python3 scripts/bench_report.py --only baohulu_csharp --only system_text_json --only spanjson \
+  --only google_protobuf_csharp --output-dir <已有报告目录>
+```
 
 只运行 Rust 库（4 个 Rust 库由同一个进程运行）：
 

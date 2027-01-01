@@ -1,0 +1,26 @@
+# command: GOMAXPROCS=4 taskpolicy -t 0 -l 0 go test ./gogo_protobuf -run ^$ -bench . -benchmem -benchtime 1s -count 3
+# cpu_binding: taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=4
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/gogo_protobuf
+cpu: Apple M5
+BenchmarkAllTypes_ProtobufEncode-4          	   13630	     81426 ns/op	 992.79 MB/s	    3072 B/op	       3 allocs/op
+BenchmarkAllTypes_ProtobufEncode-4          	   14413	     81168 ns/op	 995.95 MB/s	    3072 B/op	       3 allocs/op
+BenchmarkAllTypes_ProtobufEncode-4          	   14758	     82508 ns/op	 979.77 MB/s	    3072 B/op	       3 allocs/op
+BenchmarkValueTypes_ProtobufEncode-4        	97227666	        12.69 ns/op	4648.74 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-4        	96424266	        12.41 ns/op	4754.01 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufEncode-4        	97359464	        12.52 ns/op	4712.51 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufDecode-4          	    8115	    143262 ns/op	 564.27 MB/s	  283849 B/op	    2506 allocs/op
+BenchmarkAllTypes_ProtobufDecode-4          	    8556	    142142 ns/op	 568.72 MB/s	  283849 B/op	    2506 allocs/op
+BenchmarkAllTypes_ProtobufDecode-4          	    8562	    142027 ns/op	 569.18 MB/s	  283849 B/op	    2506 allocs/op
+BenchmarkValueTypes_ProtobufDecode-4        	62490912	        19.28 ns/op	3060.88 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufDecode-4        	62408444	        19.60 ns/op	3009.70 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_ProtobufDecode-4        	62131497	        19.19 ns/op	3073.76 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-4     	   14060	     84476 ns/op	 956.95 MB/s	   84992 B/op	       4 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-4     	   14103	     84479 ns/op	 956.92 MB/s	   84992 B/op	       4 allocs/op
+BenchmarkAllTypes_ProtobufEncodeAlloc-4     	   14018	     84514 ns/op	 956.52 MB/s	   84992 B/op	       4 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-4   	61799922	        19.44 ns/op	3034.68 MB/s	      64 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-4   	56909235	        20.07 ns/op	2940.06 MB/s	      64 B/op	       1 allocs/op
+BenchmarkValueTypes_ProtobufEncodeAlloc-4   	62707116	        19.27 ns/op	3061.84 MB/s	      64 B/op	       1 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/gogo_protobuf	26.791s

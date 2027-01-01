@@ -8,6 +8,9 @@ C# 生成代码与 .NET 生态中常用的 JSON / protobuf 库。方法与 Go �
 - 同样的 MB/s 口径：`payload_bytes × 10^9 ÷ ns_per_op ÷ 10^6`，`payload_bytes` 取 canonical 文件大小；
 - 同样的报告形式：全局报告 + 每库报告 + 8 张柱图 + `results.json`。
 
+同一批 `*Benchmarks` 类也由 `../scripts/bench_report.py` 运行，与 Go / Rust / C++ 库一起放进多语言总报告
+（以 BaoHuLu (golang) 为基线，库名带 `(csharp)` 后缀），见 [上级 README](../README.md)。
+
 最终结果在 [`reports/`](reports/) 下：
 
 - [`reports/global.md`](reports/global.md)：全局报告（环境、口径、排行榜、柱图、超过 BaoHuLu 的原因、Go 与 C# 的 BaoHuLu 对比、结论）

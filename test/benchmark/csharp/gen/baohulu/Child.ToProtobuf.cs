@@ -23,9 +23,10 @@ public partial struct Child
     public readonly int ProtobufSize()
     {
         int _size = 0;
-        if (!string.IsNullOrEmpty(ChildName))
+        var _svChildName = ChildName;
+        if (!string.IsNullOrEmpty(_svChildName))
         {
-            int _lenChildName = Encoding.UTF8.GetByteCount(ChildName);
+            int _lenChildName = Encoding.UTF8.GetByteCount(_svChildName);
             _size += 1 /* TagSize(ChildTags.TagChildName, LenDelim=2) */ + ((64 - BitOperations.LeadingZeroCount((ulong)(_lenChildName) | 1UL) + 6) / 7 + (_lenChildName));
         }
         if (ChildID != 0)
@@ -37,36 +38,41 @@ public partial struct Child
 
     public readonly Error ToProtobuf(ref RentedBuffer buf)
     {
-        // Capacity is reserved before writing, and the writes skip the per-write capacity checks.
+        // Capacity is reserved before writing (growing the buffer if needed, never failing), and the writes skip the
+        // per-write capacity checks.
         // _scalarMax bounds what all fixed-size scalar fields can write (tag + at most 10/8/4/1 value bytes each).
-        // Every variable-length field reserves its exact bound plus _scalarMax, so the room kept for the scalar
-        // fields is never used up by it. Nested messages reserve their own room as well.
+        // Every run of scalar fields starts with _PbRoom(ref buf, _scalarMax); every variable-length field reserves
+        // its exact bound plus _scalarMax, so the scalar fields after it usually need no growing. Nested messages
+        // reserve their own room as well.
         const int _scalarMax = 11;
-        buf.Extend(_scalarMax);
-        // Writes go through a local cursor (Span<byte> _s over the reserved room + int _p) and buf.Length is updated
+        // Writes go through a local cursor (Span<byte> _s over the reserved room + int _p; in a run of scalar fields
+        // ref byte _d + nint _p over room made sure of once by _PbRoom) and buf.Length is updated
         // once per group of writes: the JIT keeps _p in a register instead of loading and storing buf.Length for
         // every byte. buf.Length is always brought up to date before a nested ToProtobuf(ref buf) call.
-        if (!string.IsNullOrEmpty(ChildName))
+        var _svChildName = ChildName;
+        if (!string.IsNullOrEmpty(_svChildName))
         {
-            int _lenChildName = Encoding.UTF8.GetByteCount(ChildName);
-            buf.Extend(_scalarMax + 1 + 5 + _lenChildName);
+            int _lenChildName = Encoding.UTF8.GetByteCount(_svChildName);
+            _PbReserve(ref buf, _scalarMax + 1 + 5 + _lenChildName);
             Span<byte> _s = buf.Data.AsSpan(buf.Length);
             int _p = 0;
             _s[_p++] = 0x12; // ChildTags.TagChildName, LEN
             _p = _PbPutVarint(_s, _p, (ulong)_lenChildName);
-            _p += Encoding.UTF8.GetBytes(ChildName, _s.Slice(_p));
+            _p += Encoding.UTF8.GetBytes(_svChildName, _s.Slice(_p));
             buf.Length += _p;
         }
         {
-            // consecutive fixed-size scalar fields, covered by _scalarMax
-            Span<byte> _s = buf.Data.AsSpan(buf.Length);
-            int _p = 0;
-            if (ChildID != 0)
+            // consecutive fixed-size scalar fields, covered by _scalarMax: _PbRoom makes sure of the room once, the writes
+            // below go through ref byte _d + nint _p without per-write bounds checks.
+            ref byte _d = ref _PbRoom(ref buf, _scalarMax);
+            nint _p = 0;
+            var _vChildID = ChildID;
+            if (_vChildID != 0)
             {
-                _s[_p++] = 0x08; // ChildTags.TagChildID, VARINT
-                _p = _PbPutVarint(_s, _p, (ulong)ChildID);
+                _p = _PbPutTagVarint(ref _d, _p, 0x08, (ulong)_vChildID); // ChildTags.TagChildID, VARINT
             }
-            buf.Length += _p;
+            System.Diagnostics.Debug.Assert(_p <= _scalarMax, "a scalar run wrote more than _scalarMax bytes");
+            buf.Length += (int)_p;
         }
         return default;
     }
@@ -94,6 +100,107 @@ public partial struct Child
             value >>= 7;
         }
         s[p++] = (byte)value;
+        return p;
+    }
+
+
+    // ── Reserving room: ToProtobuf never fails ─────────────────────────────────────────────────────────────────
+    // Every write is preceded by _PbReserve (or _PbRoom), and a short room always means growing the buffer, never an
+    // error or an exception: not for default(RentedBuffer) (no array yet), and not when a nested message writes more
+    // than its ProtobufSize (for example because another thread changed it). Sizes are computed from values that
+    // were read once into locals (strings, bytes, wrapper references, list snapshots), so a write never needs more
+    // than what was reserved for it; the only exception to that, the second pass over a packed varint list, checks
+    // the room per element.
+
+    /// <summary>Makes sure buf has at least <paramref name="room"/> free bytes, growing it if needed.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static void _PbReserve(ref RentedBuffer buf, int room)
+    {
+        byte[] data = buf.Data;
+        if (data == null || data.Length - buf.Length < room) _PbGrow(ref buf, room);
+    }
+
+    /// <summary>Slow path of <see cref="_PbReserve"/> and <see cref="_PbRoom"/>, kept out of line.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void _PbGrow(ref RentedBuffer buf, int room)
+    {
+        if (buf.Data == null) buf = new RentedBuffer(room); // default(RentedBuffer): empty, no array rented yet
+        else buf.Extend(room); // keeps buf.Length, may replace buf.Data
+    }
+
+    // ── Scalar-run writers: ref byte d + nint p, no per-write bounds checks ─────────────────────────────────────
+    // A scalar run starts with _PbRoom(ref buf, _scalarMax), which makes sure at least _scalarMax bytes are free:
+    // it checks the room itself (independently of the reservations before it, and of whether ProtobufSize matched
+    // what the nested messages wrote) and, if the room is short, grows the buffer instead of failing. _scalarMax is
+    // the sum, computed at generation time, of the largest encoding of every fixed-size scalar field
+    // (tag + 10/8/4/1 bytes), so no write in a run can go past the room.
+
+    /// <summary>Makes sure buf has at least <paramref name="room"/> free bytes (growing it if needed) and returns a
+    /// reference to buf.Data[buf.Length].</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static ref byte _PbRoom(ref RentedBuffer buf, int room)
+    {
+        byte[] data = buf.Data;
+        int len = buf.Length;
+        if (data == null || (uint)len > (uint)data.Length || (uint)(data.Length - len) < (uint)room)
+        {
+            _PbGrow(ref buf, room);
+            data = buf.Data;
+            len = buf.Length;
+        }
+        return ref System.Runtime.CompilerServices.Unsafe.Add(ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(data), (nint)(uint)len);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static void _PbPut8(ref byte d, nint p, byte value) => System.Runtime.CompilerServices.Unsafe.Add(ref d, p) = value;
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static void _PbPut32(ref byte d, nint p, uint value) =>
+        System.Runtime.CompilerServices.Unsafe.WriteUnaligned(ref System.Runtime.CompilerServices.Unsafe.Add(ref d, p),
+            BitConverter.IsLittleEndian ? value : BinaryPrimitives.ReverseEndianness(value));
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static void _PbPut64(ref byte d, nint p, ulong value) =>
+        System.Runtime.CompilerServices.Unsafe.WriteUnaligned(ref System.Runtime.CompilerServices.Unsafe.Add(ref d, p),
+            BitConverter.IsLittleEndian ? value : BinaryPrimitives.ReverseEndianness(value));
+
+    /// <summary>Writes a varint at d[p..] and returns the new position (fast path for one-byte values).</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static nint _PbPutVarint(ref byte d, nint p, ulong value)
+    {
+        if (value < 0x80)
+        {
+            System.Runtime.CompilerServices.Unsafe.Add(ref d, p) = (byte)value;
+            return p + 1;
+        }
+        return _PbPutVarintSlow(ref d, p, value);
+    }
+
+    /// <summary>Writes a one-byte tag and a varint at d[p..] and returns the new position. A value below 0x80 is
+    /// written together with the tag as one 16-bit store.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static nint _PbPutTagVarint(ref byte d, nint p, byte tag, ulong value)
+    {
+        if (value < 0x80)
+        {
+            ushort w = (ushort)(tag | ((uint)value << 8));
+            System.Runtime.CompilerServices.Unsafe.WriteUnaligned(ref System.Runtime.CompilerServices.Unsafe.Add(ref d, p),
+                BitConverter.IsLittleEndian ? w : BinaryPrimitives.ReverseEndianness(w));
+            return p + 2;
+        }
+        System.Runtime.CompilerServices.Unsafe.Add(ref d, p) = tag;
+        return _PbPutVarintSlow(ref d, p + 1, value);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static nint _PbPutVarintSlow(ref byte d, nint p, ulong value)
+    {
+        while (value >= 0x80)
+        {
+            System.Runtime.CompilerServices.Unsafe.Add(ref d, p++) = (byte)(value | 0x80);
+            value >>= 7;
+        }
+        System.Runtime.CompilerServices.Unsafe.Add(ref d, p++) = (byte)value;
         return p;
     }
 }

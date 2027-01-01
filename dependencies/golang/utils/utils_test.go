@@ -1,6 +1,8 @@
 package utils
 
 import (
+	"bytes"
+	"encoding/binary"
 	"math"
 	"testing"
 	"unsafe"
@@ -823,4 +825,44 @@ func BenchmarkEncodeJSONString(b *testing.B) {
 		dst = EncodeJSONString(benchmarkInput, dst[:0])
 	}
 	_ = dst
+}
+
+// ─── PatchLenDelim ────────────────────────────────────────────────────────────
+
+// TestPatchLenDelim writes a prefix, a 1-byte placeholder and a body, patches the length and compares the result
+// with prefix + canonical varint(len(body)) + body, for body lengths around every varint size boundary and for
+// buffers with and without spare capacity (the shift must not depend on growing in place).
+func TestPatchLenDelim(t *testing.T) {
+	lengths := []int{0, 1, 0x7f, 0x80, 0x81, 300, 0x3fff, 0x4000, 0x4001, 1<<21 - 1, 1 << 21}
+	prefix := []byte{0xC2, 0x3E}
+	for _, n := range lengths {
+		body := make([]byte, n)
+		for i := range body {
+			body[i] = byte(i*7 + 1)
+		}
+		want := append(append(append([]byte{}, prefix...), binary.AppendUvarint(nil, uint64(n))...), body...)
+		for _, spare := range []int{0, 16} {
+			b := make([]byte, 0, len(prefix)+1+n+spare)
+			b = append(b, prefix...)
+			at := len(b)
+			b = append(b, 0)
+			b = append(b, body...)
+			// The inline fast path of the generated code, then the function itself.
+			var got []byte
+			if m := len(b) - at - 1; m < 0x80 {
+				b[at] = byte(m)
+				got = b
+			} else {
+				got = PatchLenDelim(b, at)
+			}
+			if !bytes.Equal(got, want) {
+				t.Fatalf("len=%d spare=%d: patched encoding differs", n, spare)
+			}
+			// PatchLenDelim alone must also handle short values.
+			b2 := append(append(append([]byte{}, prefix...), 0), body...)
+			if got2 := PatchLenDelim(b2, len(prefix)); !bytes.Equal(got2, want) {
+				t.Fatalf("len=%d spare=%d: PatchLenDelim alone differs", n, spare)
+			}
+		}
+	}
 }

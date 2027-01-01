@@ -34,12 +34,13 @@ func (m *Child) ProtobufSize() int {
 
 func (m *Child) ToProtobufByAppend(in []byte) []byte {
 	if m.ChildID != 0 {
-		in = utils.AppendTag(in, ChildChildIDTag, utils.WireTypeVarint)
+		in = append(in, 0x08) /* ChildChildIDTag, Varint */
 		in = utils.AppendVarint(in, uint64(m.ChildID))
 	}
 	if m.ChildName != "" {
-		in = utils.AppendTag(in, ChildChildNameTag, utils.WireTypeLenDelim)
-		in = utils.AppendLenDelim(in, unsafe.Slice(unsafe.StringData(m.ChildName), len(m.ChildName)))
+		in = append(in, 0x12) /* ChildChildNameTag, LenDelim */
+		in = utils.AppendVarint(in, uint64(len(m.ChildName)))
+		in = append(in, m.ChildName...)
 	}
 	return in
 }

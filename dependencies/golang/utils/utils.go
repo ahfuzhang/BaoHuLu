@@ -31,14 +31,23 @@ const (
 // ─── Varint write ─────────────────────────────────────────────────────────────
 
 // AppendVarint encodes v as a protobuf varint and appends it to b.
-// VarintSize computes the byte count via a single LZCNT/BSR instruction (no comparisons).
-// The switch dispatches on that integer value, which the compiler lowers to a jump table.
-// todo: there is still room to optimize the performance of this function => use *[10]byte
+//
+// Only the 1-byte case is written here so that the function stays under the inlining budget: generated encoders
+// call it for every tag, length and value, and most of those are < 0x80 (or compile-time constants, which the
+// inlined comparison folds away). Longer values go to the out-of-line appendVarintSlow.
 func AppendVarint(b []byte, v uint64) []byte {
-	// fast path
 	if v < 0x80 {
 		return append(b, byte(v))
 	}
+	return appendVarintSlow(b, v)
+}
+
+// appendVarintSlow appends a varint of 2..10 bytes.
+// The byte count comes from a single LZCNT/BSR instruction (no comparisons) and the switch on it is lowered to a
+// jump table.
+//
+//go:noinline
+func appendVarintSlow(b []byte, v uint64) []byte {
 	if v < 0x4000 {
 		return append(b,
 			byte(v)|0x80,
@@ -272,6 +281,37 @@ func AppendFixed64(b []byte, v uint64) []byte {
 func AppendLenDelim(b []byte, data []byte) []byte {
 	b = AppendVarint(b, uint64(len(data)))
 	return append(b, data...)
+}
+
+// PatchLenDelim writes the length prefix of a length-delimited value written in a single forward pass: the caller
+// appended a 1-byte placeholder at b[at] and then the value itself, so the value is b[at+1:]. When the value is
+// shorter than 128 bytes the placeholder simply becomes the length; otherwise the value is moved right (one memmove)
+// to make room for the longer varint. The result is byte-for-byte the canonical (minimal) varint encoding.
+//
+// It does not fit the inlining budget, so generated code writes the < 128 case inline and calls this function only
+// for longer values:
+//
+//	if n := len(b) - at - 1; n < 0x80 { b[at] = byte(n) } else { b = utils.PatchLenDelim(b, at) }
+//
+//go:noinline
+func PatchLenDelim(b []byte, at int) []byte {
+	v := uint64(len(b) - at - 1)
+	if v < 0x80 {
+		b[at] = byte(v)
+		return b
+	}
+	k := (bits.Len64(v) + 6) / 7 // 2..10 bytes
+	end := len(b)
+	b = append(b, make([]byte, k-1)...) // the compiler grows b in place, no temporary slice
+	copy(b[at+k:], b[at+1:end])
+	i := at
+	for v >= 0x80 {
+		b[i] = byte(v) | 0x80
+		v >>= 7
+		i++
+	}
+	b[i] = byte(v)
+	return b
 }
 
 // ─── Forward writes without capacity checks ──────────────────────────────────

@@ -84,96 +84,105 @@ public partial struct ValueTypes
 
     public readonly Error ToProtobuf(ref RentedBuffer buf)
     {
-        // Capacity is reserved before writing, and the writes skip the per-write capacity checks.
+        // Capacity is reserved before writing (growing the buffer if needed, never failing), and the writes skip the
+        // per-write capacity checks.
         // _scalarMax bounds what all fixed-size scalar fields can write (tag + at most 10/8/4/1 value bytes each).
-        // Every variable-length field reserves its exact bound plus _scalarMax, so the room kept for the scalar
-        // fields is never used up by it. Nested messages reserve their own room as well.
+        // Every run of scalar fields starts with _PbRoom(ref buf, _scalarMax); every variable-length field reserves
+        // its exact bound plus _scalarMax, so the scalar fields after it usually need no growing. Nested messages
+        // reserve their own room as well.
         const int _scalarMax = 122;
-        buf.Extend(_scalarMax);
-        // Writes go through a local cursor (Span<byte> _s over the reserved room + int _p) and buf.Length is updated
+        // Writes go through a local cursor (Span<byte> _s over the reserved room + int _p; in a run of scalar fields
+        // ref byte _d + nint _p over room made sure of once by _PbRoom) and buf.Length is updated
         // once per group of writes: the JIT keeps _p in a register instead of loading and storing buf.Length for
         // every byte. buf.Length is always brought up to date before a nested ToProtobuf(ref buf) call.
         {
-            // consecutive fixed-size scalar fields, covered by _scalarMax
-            Span<byte> _s = buf.Data.AsSpan(buf.Length);
-            int _p = 0;
-            if (DoubleValue != 0.0)
+            // consecutive fixed-size scalar fields, covered by _scalarMax: _PbRoom makes sure of the room once, the writes
+            // below go through ref byte _d + nint _p without per-write bounds checks.
+            ref byte _d = ref _PbRoom(ref buf, _scalarMax);
+            nint _p = 0;
+            var _vDoubleValue = DoubleValue;
+            if (_vDoubleValue != 0.0)
             {
-                _s[_p++] = 0x09; // ValueTypesTags.TagDoubleValue, I64
-                BinaryPrimitives.WriteDoubleLittleEndian(_s.Slice(_p), DoubleValue);
+                _PbPut8(ref _d, _p++, 0x09); // ValueTypesTags.TagDoubleValue, I64
+                _PbPut64(ref _d, _p, BitConverter.DoubleToUInt64Bits(_vDoubleValue));
                 _p += 8;
             }
-            if (Int64Value != 0)
+            var _vInt64Value = Int64Value;
+            if (_vInt64Value != 0)
             {
-                _s[_p++] = 0x20; // ValueTypesTags.TagInt64Value, VARINT
-                _p = _PbPutVarint(_s, _p, (ulong)Int64Value);
+                _p = _PbPutTagVarint(ref _d, _p, 0x20, (ulong)_vInt64Value); // ValueTypesTags.TagInt64Value, VARINT
             }
-            if (Uint64Value != 0)
+            var _vUint64Value = Uint64Value;
+            if (_vUint64Value != 0)
             {
-                _s[_p++] = 0x30; // ValueTypesTags.TagUint64Value, VARINT
-                _p = _PbPutVarint(_s, _p, (ulong)Uint64Value);
+                _p = _PbPutTagVarint(ref _d, _p, 0x30, (ulong)_vUint64Value); // ValueTypesTags.TagUint64Value, VARINT
             }
-            if (Sint64Value != 0)
+            var _vSint64Value = Sint64Value;
+            if (_vSint64Value != 0)
             {
-                _s[_p++] = 0x40; // ValueTypesTags.TagSint64Value, VARINT
-                _p = _PbPutVarint(_s, _p, ZigZagEncode64(Sint64Value));
+                _p = _PbPutTagVarint(ref _d, _p, 0x40, ZigZagEncode64(_vSint64Value)); // ValueTypesTags.TagSint64Value, VARINT
             }
-            if (Fixed64Value != 0)
+            var _vFixed64Value = Fixed64Value;
+            if (_vFixed64Value != 0)
             {
-                _s[_p++] = 0x51; // ValueTypesTags.TagFixed64Value, I64
-                BinaryPrimitives.WriteUInt64LittleEndian(_s.Slice(_p), Fixed64Value);
+                _PbPut8(ref _d, _p++, 0x51); // ValueTypesTags.TagFixed64Value, I64
+                _PbPut64(ref _d, _p, (ulong)_vFixed64Value);
                 _p += 8;
             }
-            if (Sfixed64Value != 0)
+            var _vSfixed64Value = Sfixed64Value;
+            if (_vSfixed64Value != 0)
             {
-                _s[_p++] = 0x61; // ValueTypesTags.TagSfixed64Value, I64
-                BinaryPrimitives.WriteInt64LittleEndian(_s.Slice(_p), Sfixed64Value);
+                _PbPut8(ref _d, _p++, 0x61); // ValueTypesTags.TagSfixed64Value, I64
+                _PbPut64(ref _d, _p, (ulong)_vSfixed64Value);
                 _p += 8;
             }
-            if (FloatValue != 0.0f)
+            var _vFloatValue = FloatValue;
+            if (_vFloatValue != 0.0f)
             {
-                _s[_p++] = 0x15; // ValueTypesTags.TagFloatValue, I32
-                BinaryPrimitives.WriteSingleLittleEndian(_s.Slice(_p), FloatValue);
+                _PbPut8(ref _d, _p++, 0x15); // ValueTypesTags.TagFloatValue, I32
+                _PbPut32(ref _d, _p, BitConverter.SingleToUInt32Bits(_vFloatValue));
                 _p += 4;
             }
-            if (Int32Value != 0)
+            var _vInt32Value = Int32Value;
+            if (_vInt32Value != 0)
             {
-                _s[_p++] = 0x18; // ValueTypesTags.TagInt32Value, VARINT
-                _p = _PbPutVarint(_s, _p, (ulong)Int32Value);
+                _p = _PbPutTagVarint(ref _d, _p, 0x18, (ulong)_vInt32Value); // ValueTypesTags.TagInt32Value, VARINT
             }
-            if (Uint32Value != 0)
+            var _vUint32Value = Uint32Value;
+            if (_vUint32Value != 0)
             {
-                _s[_p++] = 0x28; // ValueTypesTags.TagUint32Value, VARINT
-                _p = _PbPutVarint(_s, _p, (ulong)Uint32Value);
+                _p = _PbPutTagVarint(ref _d, _p, 0x28, (ulong)_vUint32Value); // ValueTypesTags.TagUint32Value, VARINT
             }
-            if (Sint32Value != 0)
+            var _vSint32Value = Sint32Value;
+            if (_vSint32Value != 0)
             {
-                _s[_p++] = 0x38; // ValueTypesTags.TagSint32Value, VARINT
-                _p = _PbPutVarint(_s, _p, ZigZagEncode32(Sint32Value));
+                _p = _PbPutTagVarint(ref _d, _p, 0x38, ZigZagEncode32(_vSint32Value)); // ValueTypesTags.TagSint32Value, VARINT
             }
-            if (Fixed32Value != 0)
+            var _vFixed32Value = Fixed32Value;
+            if (_vFixed32Value != 0)
             {
-                _s[_p++] = 0x4D; // ValueTypesTags.TagFixed32Value, I32
-                BinaryPrimitives.WriteUInt32LittleEndian(_s.Slice(_p), Fixed32Value);
+                _PbPut8(ref _d, _p++, 0x4D); // ValueTypesTags.TagFixed32Value, I32
+                _PbPut32(ref _d, _p, (uint)_vFixed32Value);
                 _p += 4;
             }
-            if (Sfixed32Value != 0)
+            var _vSfixed32Value = Sfixed32Value;
+            if (_vSfixed32Value != 0)
             {
-                _s[_p++] = 0x5D; // ValueTypesTags.TagSfixed32Value, I32
-                BinaryPrimitives.WriteInt32LittleEndian(_s.Slice(_p), Sfixed32Value);
+                _PbPut8(ref _d, _p++, 0x5D); // ValueTypesTags.TagSfixed32Value, I32
+                _PbPut32(ref _d, _p, (uint)_vSfixed32Value);
                 _p += 4;
             }
-            if ((int)Status != 0)
+            int _vStatus = (int)Status;
+            if (_vStatus != 0)
             {
-                _s[_p++] = 0x80; _s[_p++] = 0x01; // ValueTypesTags.TagStatus, VARINT
-                _p = _PbPutVarint(_s, _p, (ulong)(int)Status);
+                _PbPut8(ref _d, _p++, 0x80); _PbPut8(ref _d, _p++, 0x01); _p = _PbPutVarint(ref _d, _p, (ulong)_vStatus); // ValueTypesTags.TagStatus, VARINT
             }
             if (BoolValue)
             {
-                _s[_p++] = 0x68; // ValueTypesTags.TagBoolValue, VARINT
-                _s[_p++] = 1;
+                _p = _PbPutTagVarint(ref _d, _p, 0x68, 1UL); // ValueTypesTags.TagBoolValue, VARINT
             }
-            buf.Length += _p;
+            System.Diagnostics.Debug.Assert(_p <= _scalarMax, "a scalar run wrote more than _scalarMax bytes");
+            buf.Length += (int)_p;
         }
         return default;
     }
@@ -201,6 +210,107 @@ public partial struct ValueTypes
             value >>= 7;
         }
         s[p++] = (byte)value;
+        return p;
+    }
+
+
+    // ── Reserving room: ToProtobuf never fails ─────────────────────────────────────────────────────────────────
+    // Every write is preceded by _PbReserve (or _PbRoom), and a short room always means growing the buffer, never an
+    // error or an exception: not for default(RentedBuffer) (no array yet), and not when a nested message writes more
+    // than its ProtobufSize (for example because another thread changed it). Sizes are computed from values that
+    // were read once into locals (strings, bytes, wrapper references, list snapshots), so a write never needs more
+    // than what was reserved for it; the only exception to that, the second pass over a packed varint list, checks
+    // the room per element.
+
+    /// <summary>Makes sure buf has at least <paramref name="room"/> free bytes, growing it if needed.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static void _PbReserve(ref RentedBuffer buf, int room)
+    {
+        byte[] data = buf.Data;
+        if (data == null || data.Length - buf.Length < room) _PbGrow(ref buf, room);
+    }
+
+    /// <summary>Slow path of <see cref="_PbReserve"/> and <see cref="_PbRoom"/>, kept out of line.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void _PbGrow(ref RentedBuffer buf, int room)
+    {
+        if (buf.Data == null) buf = new RentedBuffer(room); // default(RentedBuffer): empty, no array rented yet
+        else buf.Extend(room); // keeps buf.Length, may replace buf.Data
+    }
+
+    // ── Scalar-run writers: ref byte d + nint p, no per-write bounds checks ─────────────────────────────────────
+    // A scalar run starts with _PbRoom(ref buf, _scalarMax), which makes sure at least _scalarMax bytes are free:
+    // it checks the room itself (independently of the reservations before it, and of whether ProtobufSize matched
+    // what the nested messages wrote) and, if the room is short, grows the buffer instead of failing. _scalarMax is
+    // the sum, computed at generation time, of the largest encoding of every fixed-size scalar field
+    // (tag + 10/8/4/1 bytes), so no write in a run can go past the room.
+
+    /// <summary>Makes sure buf has at least <paramref name="room"/> free bytes (growing it if needed) and returns a
+    /// reference to buf.Data[buf.Length].</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static ref byte _PbRoom(ref RentedBuffer buf, int room)
+    {
+        byte[] data = buf.Data;
+        int len = buf.Length;
+        if (data == null || (uint)len > (uint)data.Length || (uint)(data.Length - len) < (uint)room)
+        {
+            _PbGrow(ref buf, room);
+            data = buf.Data;
+            len = buf.Length;
+        }
+        return ref System.Runtime.CompilerServices.Unsafe.Add(ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(data), (nint)(uint)len);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static void _PbPut8(ref byte d, nint p, byte value) => System.Runtime.CompilerServices.Unsafe.Add(ref d, p) = value;
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static void _PbPut32(ref byte d, nint p, uint value) =>
+        System.Runtime.CompilerServices.Unsafe.WriteUnaligned(ref System.Runtime.CompilerServices.Unsafe.Add(ref d, p),
+            BitConverter.IsLittleEndian ? value : BinaryPrimitives.ReverseEndianness(value));
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static void _PbPut64(ref byte d, nint p, ulong value) =>
+        System.Runtime.CompilerServices.Unsafe.WriteUnaligned(ref System.Runtime.CompilerServices.Unsafe.Add(ref d, p),
+            BitConverter.IsLittleEndian ? value : BinaryPrimitives.ReverseEndianness(value));
+
+    /// <summary>Writes a varint at d[p..] and returns the new position (fast path for one-byte values).</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static nint _PbPutVarint(ref byte d, nint p, ulong value)
+    {
+        if (value < 0x80)
+        {
+            System.Runtime.CompilerServices.Unsafe.Add(ref d, p) = (byte)value;
+            return p + 1;
+        }
+        return _PbPutVarintSlow(ref d, p, value);
+    }
+
+    /// <summary>Writes a one-byte tag and a varint at d[p..] and returns the new position. A value below 0x80 is
+    /// written together with the tag as one 16-bit store.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    private static nint _PbPutTagVarint(ref byte d, nint p, byte tag, ulong value)
+    {
+        if (value < 0x80)
+        {
+            ushort w = (ushort)(tag | ((uint)value << 8));
+            System.Runtime.CompilerServices.Unsafe.WriteUnaligned(ref System.Runtime.CompilerServices.Unsafe.Add(ref d, p),
+                BitConverter.IsLittleEndian ? w : BinaryPrimitives.ReverseEndianness(w));
+            return p + 2;
+        }
+        System.Runtime.CompilerServices.Unsafe.Add(ref d, p) = tag;
+        return _PbPutVarintSlow(ref d, p + 1, value);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static nint _PbPutVarintSlow(ref byte d, nint p, ulong value)
+    {
+        while (value >= 0x80)
+        {
+            System.Runtime.CompilerServices.Unsafe.Add(ref d, p++) = (byte)(value | 0x80);
+            value >>= 7;
+        }
+        System.Runtime.CompilerServices.Unsafe.Add(ref d, p++) = (byte)value;
         return p;
     }
 }

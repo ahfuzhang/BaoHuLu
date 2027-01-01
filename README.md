@@ -107,148 +107,107 @@ For more implemented features, see: [TODO](./doc/TODO.md)
 
 ### Benchmark Data
 
-BaoHuLu is compared against 13 Go JSON/protobuf libraries (encoding/json, encoding/json/v2, bytedance/sonic, goccy/go-json, json-iterator, segmentio/encoding/json, go-faster/jx, easyjson, google.golang.org/protobuf, vtprotobuf, gogo/protobuf, cloudwego/fastpb, simdjson) on two messages:
+> The `main` branch only keeps the summary below. The benchmark code, the raw data and the full reports
+> (every library, ns/op, B/op, allocs/op, ops/s charts, appendices and the analysis of every library that beats BaoHuLu)
+> live in the [`benchmark` branch](https://github.com/ahfuzhang/BaoHuLu/tree/benchmark/test/benchmark): `git checkout benchmark`, then see `test/benchmark/`.
+
+BaoHuLu's three implementations (golang / rust / csharp, all generated from the same `.proto`) are compared in one process per
+platform with 13 Go JSON/protobuf libraries (encoding/json, encoding/json/v2, bytedance/sonic, goccy/go-json, json-iterator,
+segmentio/encoding/json, go-faster/jx, easyjson, gojay, google.golang.org/protobuf, vtprotobuf, gogo/protobuf, cloudwego/fastpb),
+4 Rust libraries (sonic-rs, simd-json, prost, quick-protobuf), C++ simdjson v5.5.0 and, on macOS, 8 .NET libraries
+(System.Text.Json, System.Text.Json source-gen, Newtonsoft.Json, SpanJson, Utf8Json, Google.Protobuf, protobuf-net, LightProto),
+on two messages:
 
 | Message | JSON bytes | Protobuf bytes | Description |
 |---|---:|---:|---|
 | AllTypes | 128,234 | 80,839 | All protobuf wire types, 101-entry maps/slices covering every map key type, escaped strings, bytes, enums, nested and recursive messages |
 | ValueTypes | 232 | 59 | Scalar and enum fields only |
 
-The main metric is throughput (MB/s, higher is better); BaoHuLu is highlighted as the baseline. The simdjson row is C++ simdjson v5.5.0 (DOM parse + full traversal) and does not materialize Go structs. Benchmark code: [test/benchmark](./test/benchmark).
+The metric is throughput (MB/s, higher is better). The rank among all libraries of that dimension is in parentheses; the fastest library is in bold.
+Encoders append to a reused buffer; BaoHuLu decoders reuse a `Readonly*` object and call `Reset()` after each decode.
+The simdjson row is C++ simdjson (DOM parse + full traversal) and does not materialize structs.
 
 #### Linux + amd64
 
-* CPU: Intel Core Ultra 7 265KF, pinned to E-cores `8-19`, GOMAXPROCS=12
-* OS: Linux 6.14, Go 1.27.5
-* Full report (tables, allocations, analysis of libraries that beat BaoHuLu): [global.md](./test/benchmark/reports_linux_amd64_20261223_1429/global.md)
+* CPU: Intel Core Ultra 7 265KF, pinned to E-cores `8-19`, GOMAXPROCS=12, governor `powersave`
+* OS: Linux 6.14, Go 1.27.5, rustc 1.99.0, .NET 10.0.11, clang 18.1.3; run on 2026-12-31
+* 21 libraries (the only .NET library in this run is BaoHuLu (csharp))
+* Full report: [global.md](https://github.com/ahfuzhang/BaoHuLu/blob/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/global.md) (in the `benchmark` branch)
 
-##### JSON
+| Dimension | BaoHuLu (golang) | BaoHuLu (rust) | BaoHuLu (csharp) | Fastest non-BaoHuLu library |
+|---|---:|---:|---:|---|
+| AllTypes JSON encode | 1,182.98 (#3/14) | **2,722.88 (#1/14)** | 819.68 (#7/14) | sonic-rs (rust) 1,360.36 (#2) |
+| AllTypes JSON decode | 542.20 (#4/15) | **1,286.30 (#1/15)** | 780.48 (#3/15) | simdjson v5.5.0 (c++) 1,228.20 (#2) |
+| ValueTypes JSON encode | 2,354.13 (#2/14) | **2,825.89 (#1/14)** | 1,651.99 (#3/14) | sonic-rs (rust) 1,595.82 (#4) |
+| ValueTypes JSON decode | 2,010.40 (#2/15) | **2,192.55 (#1/15)** | 1,641.37 (#3/15) | simdjson v5.5.0 (c++) 1,341.35 (#4) |
+| AllTypes Protobuf encode | 883.89 (#5/9) | **6,569.17 (#1/9)** | 1,491.22 (#3/9) | quick-protobuf (rust) 1,913.66 (#2) |
+| AllTypes Protobuf decode | 702.09 (#3/9) | **1,262.84 (#1/9)** | 750.03 (#2/9) | quick-protobuf (rust) 368.21 (#4) |
+| ValueTypes Protobuf encode | **9,830.06 (#1/9)** | 7,400.90 (#3/9) | 7,401.21 (#2/9) | quick-protobuf (rust) 3,278.14 (#4) |
+| ValueTypes Protobuf decode | 2,564.10 (#2/9) | **2,671.86 (#1/9)** | 2,153.95 (#3/9) | gogo/protobuf (golang) 1,950.41 (#4) |
 
-![AllTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_encode.svg)
-
-![AllTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_decode.svg)
-
-![ValueTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_encode.svg)
-
-![ValueTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_decode.svg)
-
-##### Protobuf
-
-![AllTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_encode.svg)
-
-![AllTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_decode.svg)
-
-![ValueTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_encode.svg)
-
-![ValueTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_decode.svg)
+![BaoHuLu in three languages (Linux)](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/baohulu_languages.svg)
 
 <details>
-<summary>Ops/s charts (Linux + amd64)</summary>
+<summary>MB/s leaderboards (Linux + amd64)</summary>
 
-##### JSON
+![AllTypes JSON encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/alltypes_json_encode.svg)
 
-![AllTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_encode_ops.svg)
+![AllTypes JSON decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/alltypes_json_decode.svg)
 
-![AllTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_decode_ops.svg)
+![ValueTypes JSON encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/valuetypes_json_encode.svg)
 
-![ValueTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_encode_ops.svg)
+![ValueTypes JSON decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/valuetypes_json_decode.svg)
 
-![ValueTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_decode_ops.svg)
+![AllTypes Protobuf encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/alltypes_protobuf_encode.svg)
 
-##### Protobuf
+![AllTypes Protobuf decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/alltypes_protobuf_decode.svg)
 
-![AllTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_encode_ops.svg)
+![ValueTypes Protobuf encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/valuetypes_protobuf_encode.svg)
 
-![AllTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_decode_ops.svg)
-
-![ValueTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_encode_ops.svg)
-
-![ValueTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_decode_ops.svg)
+![ValueTypes Protobuf decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/valuetypes_protobuf_decode.svg)
 
 </details>
 
 #### macOS + arm64
 
 * CPU: Apple M5 Ultra, P-core QoS via `taskpolicy -t 0 -l 0`, GOMAXPROCS=12
-* OS: macOS (Darwin 27.2), Go 1.27.5
-* Full report (tables, allocations, analysis of libraries that beat BaoHuLu): [global.md](./test/benchmark/reports_macos_m5_ultra_20261223_1449/global.md)
+* OS: macOS (Darwin 27.2), Go 1.27.5, rustc 1.100.1, .NET 10.0.16, Apple clang 21.0.0; run on 2027-01-01
+* 29 libraries (Go 14, Rust 5, .NET 9, C++ 1)
+* Full report: [global.md](https://github.com/ahfuzhang/BaoHuLu/blob/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/global.md) (in the `benchmark` branch)
 
-##### JSON
+| Dimension | BaoHuLu (golang) | BaoHuLu (rust) | BaoHuLu (csharp) | Fastest non-BaoHuLu library |
+|---|---:|---:|---:|---|
+| AllTypes JSON encode | 1,695.21 (#3/20) | **3,945.75 (#1/20)** | 1,445.70 (#4/20) | sonic-rs (rust) 2,141.27 (#2) |
+| AllTypes JSON decode | 838.23 (#4/21) | **1,849.28 (#1/21)** | 1,067.39 (#3/21) | simdjson v5.5.0 (c++) 1,800.29 (#2) |
+| ValueTypes JSON encode | 2,787.79 (#4/20) | **4,799.64 (#1/20)** | 3,336.40 (#2/20) | sonic-rs (rust) 2,962.43 (#3) |
+| ValueTypes JSON decode | 2,819.98 (#2/21) | **3,036.09 (#1/21)** | 2,003.12 (#4/21) | simdjson v5.5.0 (c++) 2,184.93 (#3) |
+| AllTypes Protobuf encode | 2,006.03 (#4/12) | **9,259.42 (#1/12)** | 2,529.76 (#2/12) | quick-protobuf (rust) 2,258.67 (#3) |
+| AllTypes Protobuf decode | 1,135.76 (#2/12) | **2,242.85 (#1/12)** | 1,070.35 (#3/12) | LightProto (csharp) 694.27 (#4) |
+| ValueTypes Protobuf encode | 12,893.36 (#3/12) | **18,718.27 (#1/12)** | 18,713.70 (#2/12) | planetscale/vtprotobuf (golang) 5,017.01 (#4) |
+| ValueTypes Protobuf decode | 2,955.91 (#5/12) | **5,338.88 (#1/12)** | 3,714.17 (#2/12) | gogo/protobuf (golang) 3,299.78 (#3) |
 
-![AllTypes JSON encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_json_encode.svg)
+![BaoHuLu in three languages (macOS)](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/baohulu_languages.svg)
 
-![AllTypes JSON decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_json_decode.svg)
+<details>
+<summary>MB/s leaderboards (macOS + arm64)</summary>
 
-![ValueTypes JSON encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_json_encode.svg)
+![AllTypes JSON encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/alltypes_json_encode.svg)
 
-![ValueTypes JSON decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_json_decode.svg)
+![AllTypes JSON decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/alltypes_json_decode.svg)
 
-##### Protobuf
+![ValueTypes JSON encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/valuetypes_json_encode.svg)
 
-![AllTypes Protobuf encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_protobuf_encode.svg)
+![ValueTypes JSON decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/valuetypes_json_decode.svg)
 
-![AllTypes Protobuf decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_protobuf_decode.svg)
+![AllTypes Protobuf encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/alltypes_protobuf_encode.svg)
 
-![ValueTypes Protobuf encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_protobuf_encode.svg)
+![AllTypes Protobuf decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/alltypes_protobuf_decode.svg)
 
-![ValueTypes Protobuf decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_protobuf_decode.svg)
+![ValueTypes Protobuf encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/valuetypes_protobuf_encode.svg)
 
-#### Rust: BaoHuLu (Rust) vs the Rust ecosystem
+![ValueTypes Protobuf decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/valuetypes_protobuf_decode.svg)
 
-Code generated by the BaoHuLu Rust templates is compared with sonic-rs, simd-json (JSON), prost and quick-protobuf (Protobuf)
-in the same process on the same canonical data: **first in all 8 dimensions** (Apple M5, see the [Rust report](test/benchmark/reports_rust_macos_m5_20261226_1249/global.md)):
-
-| Dimension | BaoHuLu (Rust) MB/s | Fastest other Rust library | Ratio |
-|---|---:|---|---:|
-| AllTypes JSON encode | 3,583.86 | sonic-rs 1,913.17 | 1.87× |
-| AllTypes JSON decode | 1,743.15 | simd-json 765.59 | 2.28× |
-| ValueTypes JSON encode | 4,637.68 | sonic-rs 2,570.18 | 1.80× |
-| ValueTypes JSON decode | 2,914.39 | sonic-rs 1,752.68 | 1.66× |
-| AllTypes Protobuf encode | 8,125.57 | quick-protobuf 2,182.55 | 3.72× |
-| AllTypes Protobuf decode | 2,106.73 | quick-protobuf 543.60 | 3.88× |
-| ValueTypes Protobuf encode | 8,071.14 | prost 3,428.64 | 2.35× |
-| ValueTypes Protobuf decode | 5,292.43 | quick-protobuf 2,794.22 | 1.89× |
-
-For its rank among all Go libraries, C++ simdjson, the Rust libraries and BaoHuLu C#, see “BaoHuLu in three languages” below.
-
-![AllTypes JSON decode (Rust)](test/benchmark/reports_rust_macos_m5_20261226_1249/charts/alltypes_json_decode.svg)
-
-![AllTypes Protobuf encode (Rust)](test/benchmark/reports_rust_macos_m5_20261226_1249/charts/alltypes_protobuf_encode.svg)
-
-#### C#: BaoHuLu C# vs the .NET ecosystem
-
-With `FromJSON` on QiWa.Common's streaming reader, BaoHuLu C# is **first in all 8 dimensions** against System.Text.Json,
-Newtonsoft.Json, SpanJson, Utf8Json, Google.Protobuf, protobuf-net and LightProto (JSON decode was 3rd before; Apple M5,
-see the [C# report](test/benchmark/reports_csharp_macos_m5_20261226_1212/global.md)).
-
-![AllTypes JSON decode (C#)](test/benchmark/reports_csharp_macos_m5_20261226_1212/charts/alltypes_json_decode.svg)
-
-![ValueTypes JSON decode (C#)](test/benchmark/reports_csharp_macos_m5_20261226_1212/charts/valuetypes_json_decode.svg)
-
-#### BaoHuLu in three languages (golang / rust / csharp)
-
-The same schema is generated by the golang, rust and csharp template bundles and measured together with 13 Go libraries,
-C++ simdjson and 4 Rust libraries in one [multi-language report](test/benchmark/reports_macos_m5_20261226_2002/global.md) (each library name ends with its language).
-MB/s, with the rank among all libraries of that dimension in parentheses (Apple M5):
-
-| Dimension | BaoHuLu (golang) | BaoHuLu (rust) | BaoHuLu (csharp) |
-|---|---:|---:|---:|
-| AllTypes JSON encode | 1,541.37 (#3/13) | **3,501.90 (#1/13)** | 1,316.66 (#4/13) |
-| AllTypes JSON decode | 586.13 (#6/14) | **1,668.86 (#1/14)** | 989.98 (#3/14) |
-| ValueTypes JSON encode | 2,729.73 (#3/13) | **4,606.28 (#1/13)** | 2,924.05 (#2/13) |
-| ValueTypes JSON decode | 886.85 (#9/14) | **2,890.75 (#1/14)** | 1,867.64 (#3/14) |
-| AllTypes Protobuf encode | 1,304.40 (#5/9) | **8,265.85 (#1/9)** | 2,094.96 (#3/9) |
-| AllTypes Protobuf decode | 1,129.10 (#2/9) | **2,005.10 (#1/9)** | 1,014.50 (#3/9) |
-| ValueTypes Protobuf encode | **12,105.05 (#1/9)** | 7,977.29 (#3/9) | 8,835.07 (#2/9) |
-| ValueTypes Protobuf decode | 3,503.56 (#2/9) | **5,069.60 (#1/9)** | 3,451.46 (#3/9) |
-
-The rust version is first in 7 dimensions (in AllTypes JSON decode it is within 0.01% of C++ simdjson, a tie within measurement noise);
-the golang version is first in ValueTypes Protobuf encode (4.87 ns; csharp 6.68 ns, rust 7.40 ns — this run predates the rust
-top-level encode fix, after which the rust version takes about 3.5–4.0 ns on the same machine). Compared with golang, the csharp version
-is faster in JSON decode (1.69× / 2.11×) and AllTypes Protobuf encode (1.61×), slower in AllTypes JSON encode, AllTypes Protobuf decode
-and ValueTypes Protobuf encode, and on par in ValueTypes Protobuf decode.
-
-![BaoHuLu in three languages](test/benchmark/reports_macos_m5_20261226_2002/charts/baohulu_languages.svg)
+</details>
 
 See: [doc/Performance](./doc/Performance.md)
 

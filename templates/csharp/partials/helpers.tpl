@@ -44,6 +44,15 @@
 {{- /* csSpanTag：同上，但写入 ToProtobuf 的局部游标（Span<byte> _s + int _p），例如 _s[_p++] = 0x0A;
      写入位置保存在局部变量中，JIT 可以把它放在寄存器里，不必每写一个字节就读写一次 RentedBuffer.Length。 */}}
 {{define "fn/csSpanTag"}}{{range $index, $value := tagBytes (index .Args 0) (index .Args 1)}}{{if $index}} {{end}}_s[_p++] = {{printf "0x%02X" $value}};{{end}}{{end}}
+{{- /* csRefTag：同上，但写入标量段的局部游标（ref byte _d + nint _p），例如 _PbPut8(ref _d, _p++, 0x0A);
+     标量段入口已用 _PbRoom 一次性检查过剩余空间 >= _scalarMax，段内写入不再做边界检查。 */}}
+{{define "fn/csRefTag"}}{{range $index, $value := tagBytes (index .Args 0) (index .Args 1)}}{{if $index}} {{end}}_PbPut8(ref _d, _p++, {{printf "0x%02X" $value}});{{end}}{{end}}
+{{- /* csRefTagVarint：在标量段写 varint 字段的 tag 和值（第 2 个参数是值的 C# 表达式，类型为 ulong 或可隐式转换为 ulong）。
+     tag 只有 1 个字节时用 _PbPutTagVarint：值 < 0x80（最常见的情况）时 tag 和值合成一次 16 位写入。 */}}
+{{define "fn/csRefTagVarint"}}{{- $b := tagBytes (index .Args 0) 0 -}}
+{{- if eq (len $b) 1 -}}_p = _PbPutTagVarint(ref _d, _p, {{printf "0x%02X" (index $b 0)}}, {{index .Args 1}});
+{{- else -}}{{range $b}}_PbPut8(ref _d, _p++, {{printf "0x%02X" .}}); {{end}}_p = _PbPutVarint(ref _d, _p, {{index .Args 1}});
+{{- end -}}{{end}}
 {{define "fn/csTagByteArray"}}new byte[] { {{range $index, $value := tagBytes (index .Args 0) (index .Args 1)}}{{if $index}}, {{end}}{{printf "0x%02X" $value}}{{end}} }{{end}}
 {{define "fn/benchCsMapFill"}}{{- $field := index .Args 0 -}}
 {{- if eq $field.MapKeyCS "bool" -}}{{- $fixed := benchCsFixedMapValLit $field -}}{{printf "dict[true] = %s; dict[false] = %s;" $fixed $fixed}}

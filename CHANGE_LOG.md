@@ -1,3 +1,34 @@
+* 2027-01-01（未发布，分支 `feat/go-json-jsonscan`）：C# 模板的 Protobuf 编码（`ToProtobuf`）改为永远成功、不抛异常；连续的标量字段不再逐次做边界检查。
+  - 原因：ValueTypes Protobuf 编码 6.13 ns，是 Go（4.58 ns）的 0.75×。tag 字节和 `_scalarMax` 本来就是生成时算好的常量，`Extend` 也已内联；反汇编显示开销在每次写入的 `Span` 边界检查（`_s[_p++]` 和 `Slice` 各一次，每个字段 2～4 次）、`int` 游标的符号扩展，以及写入后 JIT 无法证明 `this` 没被改写，每个字段的值都要重新从内存读一次。另外，编码库应当百分之百成功，原来的代码在以下情况会抛异常：`default(RentedBuffer)`（`Extend` 内 `NullReferenceException`）；字段在判断和写入之间被另一个线程改掉（`NullReferenceException`、`ArgumentNullException`，写入超出预留空间时 `IndexOutOfRangeException`/`ArgumentException`）；遍历 List 时 List 被修改（`InvalidOperationException`）。
+  - csharp（`templates/csharp/methods/ToProtobuf.cs.tpl`、`partials/helpers.tpl`）：
+    - 所有预留都通过 `_PbReserve` / `_PbRoom`：空间不够就扩容（`NoInlining` 的 `_PbGrow`），`Data` 为 null 的 `default(RentedBuffer)` 当作空缓冲区，新租一块。生成的 `ToProtobuf` 里没有 `throw`。
+    - 计算长度和写入用同一份值：string、bytes、map、wrapper 字段先读到局部变量；List 先取一次 `CollectionsMarshal.AsSpan` 快照，`ProtobufSize()` 和 `ToProtobuf` 都不再用枚举器。packed varint 是唯一分两遍（先算长度再写）的写法，第二遍写每个元素前检查剩余空间（多预留 10 字节，元素不变时这个检查不会扩容）。嵌套 message 写的比 `ProtobufSize()` 多时，后面的预留照样扩容。
+    - 标量段改为 `ref byte _d` + `nint _p` 写入。段入口的 `_PbRoom(ref buf, _scalarMax)` 单独检查剩余空间 >= `_scalarMax`（不依赖前面的预留，也不依赖 `ProtobufSize()` 与嵌套 message 实际写入一致），不够就扩容。`_scalarMax` 是生成时算出的所有标量字段最大编码长度之和，段内写入不会越过这块空间。段末的 `Debug.Assert(_p <= _scalarMax)` 可以在 Debug 构建里发现模板算错 `_scalarMax` 的情况。方法开头的 `Extend(_scalarMax)` 因此多余，已删除。
+    - 标量字段的值先读到局部变量 `_v<字段名>`，定长值用 `Unsafe.WriteUnaligned` 写入（大端机器上先调用 `ReverseEndianness`）。1 字节 tag 的 varint/bool/enum 字段用 `_PbPutTagVarint`：值 < 0x80 时 tag 和值合成一次 16 位写入。新增模板函数 `fn/csRefTag`、`fn/csRefTagVarint`。
+    - 输出字节不变。
+  - 仍然无法保证的情况（.NET 或 QiWa.Common 本身的限制）：另一个线程在原地修改 `Dictionary`（枚举器抛异常）或对 `List` 做 `Add`/`Remove`/`Clear`（.NET 10 的 `CollectionsMarshal.AsSpan` 发现内部状态不一致时抛 `ConcurrentOperationsNotSupported`），这两种集合本来就不支持并发修改；`buf.Length` 被调用方设成负数或超过容量；message 超过 2 GB 或内存不足；message 之间有环（无限递归）。
+  - 测试：
+    - 差分测试：用 HEAD 模板和新模板为 AllTypes/Shapes/Symmetry 各生成一份代码（共 35 种 message，含 5 字节 tag `big_tag`、2 字节 tag 的 enum、`@decimal`），编进同一个程序。随机填充字段（加权加入 varint 各字节数的边界、int/long 最值、负数、NaN/±Inf/-0.0、未知 enum 值、嵌套 message、字符串/bytes/repeated），随机缓冲区前缀，初始容量从 1 开始（强制扩容），约 1/8 的用例直接传 `default(RentedBuffer)`，逐字节比较输出。Release 每种 20 万例共 11.2 亿字节一致，Debug（Assert 生效）每种 2 万例一致。
+    - 并发压力测试：一个线程不停修改共享的 AllTypes（替换 string/bytes/wrapper/map/List，原地改 List 元素的值，改嵌套的 Child 和 `next` 里的字段），3 个线程同时编码（部分用 `default(RentedBuffer)`），60 秒：新代码 1.27 亿次编码、0 次异常；旧代码同样条件下 3509 万次编码、692 万次异常。
+    - 扩容路径：删掉生成代码里变长字段之前的预留，每种 5 万例仍一致。变异测试：快路径放宽为 `< 0x100`、32 位定长值写错、2 字节 tag 少写一字节，3 个都被差分测试发现；`_scalarMax` 改小后 Debug 下 Assert 触发。
+    - 生成的 xunit 测试：AllTypes 177/179、Symmetry 401/407 通过。失败的都是 YAML roundtrip，用 HEAD 模板生成的代码失败的是同样这些用例，与本次改动无关。benchmark `verify` 全部通过，`go test ./cmd/... ./internal/...` 通过。
+  - perf（Apple M5 Ultra，.NET 10，BenchmarkDotNet `--launchCount 2 --warmupCount 5 --iterationCount 15`）：ValueTypes Protobuf 编码 6.04 → 3.16 ns（−48%，Go 为 4.58 ns，Rust 为 3.17 ns）；AllTypes Protobuf 编码 35.4 → 32.1 µs（−9%）。全局报告 `test/benchmark/reports_macos_m5_ultra_20270101_1229/`（`--count 3`）：ValueTypes 6.1 → 3.15 ns、AllTypes 35.4 → 32.0 µs，均为第 2/12（第 1 为 BaoHuLu (rust)，ValueTypes 上只差 0.02%）。
+
+* 2026-12-31（未发布，分支 `feat/go-json-jsonscan`）：Go 模板的 Protobuf 编码（`ToProtobufByAppend`）减少函数调用、ValueTypes 这类嵌套 message 改为单遍写入。
+  - 原因：AllTypes Protobuf 编码 profile（Apple M5 Ultra，58.6 µs）中 `utils.AppendVarint` 占 33%：内联成本 386，超过预算 80，连编译期常量 tag 也要走一次函数调用；嵌套 message 先 `ProtobufSize()` 再写入，占 25%。
+  - golang（`dependencies/golang/utils`，模板 `templates/golang`）：
+    - `AppendVarint` 只保留 1 字节快路径（内联成本 71），2～10 字节移到 `//go:noinline` 的 `appendVarintSlow`。`AppendTag`/`AppendSint32`/`AppendSint64`/`AppendLenDelim` 加上快路径后都超过预算（81～90），所以模板不再调用它们：tag 在生成时展开为字节常量（新增 `fn/tagByteList`，如 `append(in, 0xC2, 0x3E)`），zigzag 和长度前缀直接写成 `utils.AppendVarint(...)`。
+    - 只含定长标量字段的嵌套 message（`fn/isFixedScalarMsg`，如 ValueTypes，最大 112 字节）作为 map 值、单个字段或 repeated 元素时，先写 1 字节长度占位，写完 body 再回填，不再先调用 `ProtobufSize()`。最大编码长度生成时已知（model 新增 `FixedMsgMax`，按被引用的 schema message 计算，与声明顺序无关）：< 128 时直接写 1 字节长度；否则长度 ≥128 时调用新增的 `utils.PatchLenDelim`，把 body 后移一次（memmove）后写最短 varint。数字 key 的 map entry 总长也有上界（如 `map<uint64, ValueTypes>` ≤ 126），同样直接回填；string key 的 entry 走 `PatchLenDelim`。单个字段的空 message 写完后截掉 tag，与原来"空 message 不写"一致。其他嵌套 message（`next`、`children` 等含 map 的）不变，仍先算大小。
+    - 输出字节与原来相同（规范编码），`ProtobufSize()`、`ToProtobufVT` 不变。
+  - 测试：
+    - `utils`：`TestPatchLenDelim`，body 长度覆盖每个 varint 字节数的边界（0、127、128、16383、16384、2^21…），有/无空余容量，与 `encoding/binary.AppendUvarint` 比较。
+    - `test/benchmark/baohulu/protobuf_encode_test.go`：BaoHuLu 编码用 google.golang.org/protobuf 解码后 `proto.Equal`，并检查长度等于 `proto.Size`（证明每个 varint 都是最短形式）。用例：benchmark 的 AllTypes（含 dst 已有前缀、多次扩容）；`map<string, ValueTypes>` 的空 key/空值、nil 值、最大值（112 字节，与 `ValueTypesProtobufMaxSize` 一致）、entry 正好 127/128 字节、2 字节和 3 字节 entry 长度。
+    - 变异测试：去掉 memmove、值长度差一、`PatchLenDelim` 后移少一字节，3 个都被发现。
+    - `BAOHULU_BUILD_GENERATED=1` 的 `TestGoRoundtripFixtures`（AllTypes/Shapes/Symmetry，生成的测试逐字节比较 `ToProtobufByAppend` 与 `ToProtobufVT`）通过；Shapes 的 `Series` 覆盖单个字段、repeated 和 map 三种写法。`make test` 全部通过。
+  - perf（Apple M5 Ultra，Go 1.27.5，`bench_report.py --benchtime 1s --count 3 --bind-pcores on`，与同一机器上一轮 `_2216` 比较，中位数）：
+    - AllTypes Protobuf 编码 58.6 → 40.3 µs（−31%，1,378 → 2,004 MB/s），`EncodeAlloc` 90.2 → 72.2 µs；`ValueTypes.ToProtobufByAppend` 20.5 → 6.2 ns。其余维度 ±2% 以内（ValueTypes Protobuf 解码 17.2 → 14.9 ns，这次没有改解码代码，原因未查）。报告：`test/benchmark/reports_macos_m5_ultra_20261231_2241/`。
+    - 新的 profile：map 迭代 61%，`next`/`children` 的 `ProtobufSize()` 28%，`AppendVarint` 5%。不改 map 类型的话，下一步是让含 map 的嵌套 message 也单遍写入、回填长度。
+
 * 2026-12-31（未发布，分支 `feat/go-json-jsonscan`）：Go 的 JSON 解码全部改用单遍读取器 `jsonscan`，删除 `dependencies/golang/fastjson`。
   - 原因：fastjson 路径要先建语法树再遍历，并且带着 AGENTS.md 里列为已知缺口的宽松语法、32 位整数截断和不精确的指数解析；之前只有值类型 message 走 `jsonscan`。
   - golang（`dependencies/golang/jsonscan`，模板 `templates/golang`）：

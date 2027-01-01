@@ -163,10 +163,10 @@ RUST_CONCLUSION = (
     "{{ns:quick_protobuf:AllTypes_ProtobufDecodeHashbrown}} ns/op 也仍落后）。这与 BaoHuLu `Readonly*` + `Reset()` 复用 map/slice 容量的 "
     "设计一致（{{allocs:baohulu:AllTypes_ProtobufDecode}} allocs/op），而 Rust 库在“每次新建对象”的口径下要逐条分配。"
     "Rust 编码领先的主因是 map 迭代：2026-12-26 Apple M5 拆解实验中，遍历一个 map entry Go 需要 4.24 ns（每个元素一次非内联的 "
-    "`runtime.mapIterNext`），Rust 只要 0.51 ns；BaoHuLu 的 AllTypes Protobuf 编码约一半时间（≈30 µs / 60 µs）花在 map 迭代上，"
-    "扣除后与 quick-protobuf 写字节的成本（≈30 µs）几乎相同，而 quick-protobuf 遍历 map 的次数反而多 1.8 倍。"
-    "JSON 编码的 profile 中 map 迭代也约占 BaoHuLu 的 21%。因此减少 map 遍历次数（例如嵌套消息先预留长度前缀、写完后回填，"
-    "避免 `ProtobufSize` + 写入两遍遍历）是 BaoHuLu AllTypes 编码最直接的优化方向。"
+    "`runtime.mapIterNext`），Rust 只要 0.51 ns；2026-12-31 的 profile 中 BaoHuLu AllTypes Protobuf 编码（约 40 µs）61% 的时间"
+    "花在 map 迭代上，写字节约 15 µs，已少于 quick-protobuf（≈30 µs），而 quick-protobuf 遍历 map 的次数反而多 1.8 倍。"
+    "JSON 编码的 profile 中 map 迭代也约占 BaoHuLu 的 21%。剩下可做的是减少 map 遍历次数：`next`/`children` 这类含 map 的嵌套消息"
+    "仍先 `ProtobufSize()` 再写入（约占 28%），改为先预留长度前缀、写完后回填即可省掉第二遍。"
 )
 
 RUST_SONIC_IMPLEMENTATION = (
@@ -307,8 +307,10 @@ RUST_QPB_WHY = {
         "12,726 次，BaoHuLu 只需 7,070 次（顶层 1 次，`next`、`children[0]` 各 2 次）。2026-12-26 在 Apple M5 上的拆解实验："
         "只遍历一遍全部 4,243 个 map entry、不编码，Go 需要 18.0 µs（4.24 ns/entry，`for range` 每个元素一次非内联的 "
         "`runtime.mapIterNext` 调用），Rust 只要 2.18 µs（0.51 ns/entry，hashbrown 迭代器内联为按控制字节组的位掩码扫描）。"
-        "按访问次数折算，map 迭代在 BaoHuLu 中约占 30 µs，在 quick-protobuf 中约 6.5 µs；扣除迭代后两者写字节的部分都约 30 µs，"
-        "几乎相同。也就是说差距几乎全部来自 Go 的 map 迭代开销，而不是 quick-protobuf 少做了工作。"
+        "按访问次数折算，map 迭代在 BaoHuLu 中约占 25~30 µs（2026-12-31 Apple M5 Ultra profile：约 61%），在 quick-protobuf 中约 6.5 µs。"
+        "2026-12-31 起 BaoHuLu 写字节的部分（tag 在生成时展开为字节常量、`AppendVarint` 的 1 字节快路径内联、ValueTypes 这类"
+        "定长标量 message 单遍写入后回填长度）降到约 15 µs，已少于 quick-protobuf 的约 30 µs；剩下的差距全部来自 Go 的 map 迭代开销，"
+        "而不是 quick-protobuf 少做了工作。"
         "（整棵树的 size 计算：quick-protobuf `get_size()` 4.45 µs，BaoHuLu `ProtobufSize()` 20.0 µs，差别同样主要来自 map 迭代。）"
     ),
     "ValueTypes_ProtobufEncode": (
@@ -362,7 +364,8 @@ RUST_BHL_WHY = {
     ),
     "AllTypes_ProtobufEncode": (
         "单遍正向写入：map entry 与嵌套 message 的长度前缀先占 1 字节、写完回填（≥128 字节时整体后移一次），"
-        "不需要 Go 版对嵌套 message 先 `ProtobufSize()` 再写入的两遍遍历；tag 在编译期算出、一次写入；"
+        "不需要先 `ProtobufSize()` 再写入的两遍遍历（Go 版 2026-12-31 起只对 ValueTypes 这类定长标量 message 单遍写入、回填长度，"
+        "`next`/`children` 仍是两遍）；tag 在编译期算出、一次写入；"
         "标量 map entry 的长度前缀永远是 1 字节，整条 entry 只做一次容量检查；hashbrown 迭代内联。"
     ),
     "AllTypes_ProtobufDecode": (
@@ -418,8 +421,9 @@ CSHARP_BHL_WHY = {
         "`Peek` 对无空白的紧凑 JSON 有快速路径，0 B/op。"
     ),
     "AllTypes_ProtobufEncode": (
-        "与 Go 版算法相同（嵌套 message / map entry 先算 `ProtobufSize()` 再写入），差别在 map 遍历：Go 每个元素一次非内联的 "
-        "`runtime.mapIterNext`（2026-12-26 Apple M5 实测 4.24 ns/entry，约占 Go 版 AllTypes protobuf 编码一半时间），"
+        "与 Go 版算法基本相同（`next`/`children` 先算 `ProtobufSize()` 再写入；Go 版 2026-12-31 起对 ValueTypes 这类定长标量 message "
+        "改为单遍写入、回填长度，C# 版仍先算大小），差别在 map 遍历：Go 每个元素一次非内联的 "
+        "`runtime.mapIterNext`（2026-12-26 Apple M5 实测 4.24 ns/entry；2026-12-31 profile 中约占 Go 版 AllTypes protobuf 编码 61% 时间），"
         "而 .NET `Dictionary` 的 struct 枚举器是对内部 entries 数组的顺序扫描，可被 JIT 内联。"
     ),
 }

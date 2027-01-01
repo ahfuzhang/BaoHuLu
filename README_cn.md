@@ -109,144 +109,106 @@
 
 ### Benchmark 数据
 
-将 BaoHuLu 与 13 个 Go 的 JSON/protobuf 库（encoding/json、encoding/json/v2、bytedance/sonic、goccy/go-json、json-iterator、segmentio/encoding/json、go-faster/jx、easyjson、google.golang.org/protobuf、vtprotobuf、gogo/protobuf、cloudwego/fastpb、simdjson）在两种消息上进行对比：
+> `main` 分支只保留下面的摘要。Benchmark 代码、原始数据和完整报告（所有库的 ns/op、B/op、allocs/op、ops/s 柱图、附录，
+> 以及每个超过 BaoHuLu 的库的原因分析）都在 [`benchmark` 分支](https://github.com/ahfuzhang/BaoHuLu/tree/benchmark/test/benchmark)：`git checkout benchmark` 后查看 `test/benchmark/`。
+
+BaoHuLu 的三种实现（golang / rust / csharp，由同一份 `.proto` 生成）在每个平台上与以下库一起对比：
+13 个 Go 的 JSON/protobuf 库（encoding/json、encoding/json/v2、bytedance/sonic、goccy/go-json、json-iterator、
+segmentio/encoding/json、go-faster/jx、easyjson、gojay、google.golang.org/protobuf、vtprotobuf、gogo/protobuf、cloudwego/fastpb），
+4 个 Rust 库（sonic-rs、simd-json、prost、quick-protobuf），C++ simdjson v5.5.0，以及 macOS 上的 8 个 .NET 库
+（System.Text.Json、System.Text.Json source-gen、Newtonsoft.Json、SpanJson、Utf8Json、Google.Protobuf、protobuf-net、LightProto）。
+测试数据为两种消息：
 
 | 消息 | JSON 字节 | Protobuf 字节 | 说明 |
 |---|---:|---:|---|
 | AllTypes | 128,234 | 80,839 | 包含所有 protobuf wire type、覆盖全部 map key 类型的 101 项 map/slice、含转义字符的字符串、bytes、枚举、嵌套消息和递归字段 |
 | ValueTypes | 232 | 59 | 只包含标量/枚举字段 |
 
-核心指标为每秒处理字节数（MB/s，越高越好），图中高亮的 BaoHuLu 为基线。simdjson 一行为 C++ simdjson v5.5.0（DOM parse + 全量遍历），不物化 Go 结构体。Benchmark 代码：[test/benchmark](./test/benchmark)。
+指标为每秒处理字节数（MB/s，越高越好），括号内为在该维度全部库中的名次，第一名加粗。
+编码追加到复用的 buffer；BaoHuLu 解码复用 `Readonly*` 对象、每次解码后 `Reset()`。
+simdjson 一行为 C++ simdjson（DOM parse + 全量遍历），不物化结构体。
 
 #### Linux + amd64
 
-* CPU：Intel Core Ultra 7 265KF，绑定 E 核 `8-19`，GOMAXPROCS=12
-* 系统：Linux 6.14，Go 1.27.5
-* 完整报告（数据表格、内存分配、超过 BaoHuLu 的库及原因分析）：[global.md](./test/benchmark/reports_linux_amd64_20261223_1429/global.md)
+* CPU：Intel Core Ultra 7 265KF，绑定 E-core `8-19`，GOMAXPROCS=12，governor `powersave`
+* 系统：Linux 6.14，Go 1.27.5，rustc 1.99.0，.NET 10.0.11，clang 18.1.3；运行于 2026-12-31
+* 共 21 个库（本次 .NET 只有 BaoHuLu (csharp)）
+* 完整报告：[global.md](https://github.com/ahfuzhang/BaoHuLu/blob/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/global.md)（`benchmark` 分支）
 
-##### JSON
+| 维度 | BaoHuLu (golang) | BaoHuLu (rust) | BaoHuLu (csharp) | 最快的非 BaoHuLu 库 |
+|---|---:|---:|---:|---|
+| AllTypes JSON encode | 1,182.98 (#3/14) | **2,722.88 (#1/14)** | 819.68 (#7/14) | sonic-rs (rust) 1,360.36 (#2) |
+| AllTypes JSON decode | 542.20 (#4/15) | **1,286.30 (#1/15)** | 780.48 (#3/15) | simdjson v5.5.0 (c++) 1,228.20 (#2) |
+| ValueTypes JSON encode | 2,354.13 (#2/14) | **2,825.89 (#1/14)** | 1,651.99 (#3/14) | sonic-rs (rust) 1,595.82 (#4) |
+| ValueTypes JSON decode | 2,010.40 (#2/15) | **2,192.55 (#1/15)** | 1,641.37 (#3/15) | simdjson v5.5.0 (c++) 1,341.35 (#4) |
+| AllTypes Protobuf encode | 883.89 (#5/9) | **6,569.17 (#1/9)** | 1,491.22 (#3/9) | quick-protobuf (rust) 1,913.66 (#2) |
+| AllTypes Protobuf decode | 702.09 (#3/9) | **1,262.84 (#1/9)** | 750.03 (#2/9) | quick-protobuf (rust) 368.21 (#4) |
+| ValueTypes Protobuf encode | **9,830.06 (#1/9)** | 7,400.90 (#3/9) | 7,401.21 (#2/9) | quick-protobuf (rust) 3,278.14 (#4) |
+| ValueTypes Protobuf decode | 2,564.10 (#2/9) | **2,671.86 (#1/9)** | 2,153.95 (#3/9) | gogo/protobuf (golang) 1,950.41 (#4) |
 
-![AllTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_encode.svg)
-
-![AllTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_decode.svg)
-
-![ValueTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_encode.svg)
-
-![ValueTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_decode.svg)
-
-##### Protobuf
-
-![AllTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_encode.svg)
-
-![AllTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_decode.svg)
-
-![ValueTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_encode.svg)
-
-![ValueTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_decode.svg)
+![BaoHuLu 三种语言实现对比（Linux）](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/baohulu_languages.svg)
 
 <details>
-<summary>每秒处理次数 ops/s 柱图（Linux + amd64）</summary>
+<summary>MB/s 排行榜柱图（Linux + amd64）</summary>
 
-##### JSON
+![AllTypes JSON encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/alltypes_json_encode.svg)
 
-![AllTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_encode_ops.svg)
+![AllTypes JSON decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/alltypes_json_decode.svg)
 
-![AllTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_json_decode_ops.svg)
+![ValueTypes JSON encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/valuetypes_json_encode.svg)
 
-![ValueTypes JSON encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_encode_ops.svg)
+![ValueTypes JSON decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/valuetypes_json_decode.svg)
 
-![ValueTypes JSON decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_json_decode_ops.svg)
+![AllTypes Protobuf encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/alltypes_protobuf_encode.svg)
 
-##### Protobuf
+![AllTypes Protobuf decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/alltypes_protobuf_decode.svg)
 
-![AllTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_encode_ops.svg)
+![ValueTypes Protobuf encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/valuetypes_protobuf_encode.svg)
 
-![AllTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/alltypes_protobuf_decode_ops.svg)
-
-![ValueTypes Protobuf encode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_encode_ops.svg)
-
-![ValueTypes Protobuf decode](./test/benchmark/reports_linux_amd64_20261223_1429/charts/valuetypes_protobuf_decode_ops.svg)
+![ValueTypes Protobuf decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_linux_amd64_20261231_1352/charts/valuetypes_protobuf_decode.svg)
 
 </details>
 
 #### macOS + arm64
 
-* CPU：Apple M5 Ultra，通过 `taskpolicy -t 0 -l 0` 提升到 P 核 QoS，GOMAXPROCS=12
-* 系统：macOS（Darwin 27.2），Go 1.27.5
-* 完整报告（数据表格、内存分配、超过 BaoHuLu 的库及原因分析）：[global.md](./test/benchmark/reports_macos_m5_ultra_20261223_1449/global.md)
+* CPU：Apple M5 Ultra，通过 `taskpolicy -t 0 -l 0` 使用 P 核 QoS，GOMAXPROCS=12
+* 系统：macOS（Darwin 27.2），Go 1.27.5，rustc 1.100.1，.NET 10.0.16，Apple clang 21.0.0；运行于 2027-01-01
+* 共 29 个库（Go 14、Rust 5、.NET 9、C++ 1）
+* 完整报告：[global.md](https://github.com/ahfuzhang/BaoHuLu/blob/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/global.md)（`benchmark` 分支）
 
-##### JSON
+| 维度 | BaoHuLu (golang) | BaoHuLu (rust) | BaoHuLu (csharp) | 最快的非 BaoHuLu 库 |
+|---|---:|---:|---:|---|
+| AllTypes JSON encode | 1,695.21 (#3/20) | **3,945.75 (#1/20)** | 1,445.70 (#4/20) | sonic-rs (rust) 2,141.27 (#2) |
+| AllTypes JSON decode | 838.23 (#4/21) | **1,849.28 (#1/21)** | 1,067.39 (#3/21) | simdjson v5.5.0 (c++) 1,800.29 (#2) |
+| ValueTypes JSON encode | 2,787.79 (#4/20) | **4,799.64 (#1/20)** | 3,336.40 (#2/20) | sonic-rs (rust) 2,962.43 (#3) |
+| ValueTypes JSON decode | 2,819.98 (#2/21) | **3,036.09 (#1/21)** | 2,003.12 (#4/21) | simdjson v5.5.0 (c++) 2,184.93 (#3) |
+| AllTypes Protobuf encode | 2,006.03 (#4/12) | **9,259.42 (#1/12)** | 2,529.76 (#2/12) | quick-protobuf (rust) 2,258.67 (#3) |
+| AllTypes Protobuf decode | 1,135.76 (#2/12) | **2,242.85 (#1/12)** | 1,070.35 (#3/12) | LightProto (csharp) 694.27 (#4) |
+| ValueTypes Protobuf encode | 12,893.36 (#3/12) | **18,718.27 (#1/12)** | 18,713.70 (#2/12) | planetscale/vtprotobuf (golang) 5,017.01 (#4) |
+| ValueTypes Protobuf decode | 2,955.91 (#5/12) | **5,338.88 (#1/12)** | 3,714.17 (#2/12) | gogo/protobuf (golang) 3,299.78 (#3) |
 
-![AllTypes JSON encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_json_encode.svg)
+![BaoHuLu 三种语言实现对比（macOS）](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/baohulu_languages.svg)
 
-![AllTypes JSON decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_json_decode.svg)
+<details>
+<summary>MB/s 排行榜柱图（macOS + arm64）</summary>
 
-![ValueTypes JSON encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_json_encode.svg)
+![AllTypes JSON encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/alltypes_json_encode.svg)
 
-![ValueTypes JSON decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_json_decode.svg)
+![AllTypes JSON decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/alltypes_json_decode.svg)
 
-##### Protobuf
+![ValueTypes JSON encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/valuetypes_json_encode.svg)
 
-![AllTypes Protobuf encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_protobuf_encode.svg)
+![ValueTypes JSON decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/valuetypes_json_decode.svg)
 
-![AllTypes Protobuf decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/alltypes_protobuf_decode.svg)
+![AllTypes Protobuf encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/alltypes_protobuf_encode.svg)
 
-![ValueTypes Protobuf encode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_protobuf_encode.svg)
+![AllTypes Protobuf decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/alltypes_protobuf_decode.svg)
 
-![ValueTypes Protobuf decode](./test/benchmark/reports_macos_m5_ultra_20261223_1449/charts/valuetypes_protobuf_decode.svg)
+![ValueTypes Protobuf encode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/valuetypes_protobuf_encode.svg)
 
-#### Rust：BaoHuLu (Rust) 与 Rust 生态库
+![ValueTypes Protobuf decode](https://github.com/ahfuzhang/BaoHuLu/raw/benchmark/test/benchmark/reports_macos_m5_ultra_20270101_1229/charts/valuetypes_protobuf_decode.svg)
 
-BaoHuLu Rust 模板生成的代码与 sonic-rs、simd-json（JSON）和 prost、quick-protobuf（Protobuf）在同一进程、同一份 canonical 数据上对比，
-**8 个维度全部第一**（Apple M5，详见 [Rust 报告](test/benchmark/reports_rust_macos_m5_20261226_1249/global.md)）：
-
-| 维度 | BaoHuLu (Rust) MB/s | 最快的其它 Rust 库 | 倍数 |
-|---|---:|---|---:|
-| AllTypes JSON encode | 3,583.86 | sonic-rs 1,913.17 | 1.87× |
-| AllTypes JSON decode | 1,743.15 | simd-json 765.59 | 2.28× |
-| ValueTypes JSON encode | 4,637.68 | sonic-rs 2,570.18 | 1.80× |
-| ValueTypes JSON decode | 2,914.39 | sonic-rs 1,752.68 | 1.66× |
-| AllTypes Protobuf encode | 8,125.57 | quick-protobuf 2,182.55 | 3.72× |
-| AllTypes Protobuf decode | 2,106.73 | quick-protobuf 543.60 | 3.88× |
-| ValueTypes Protobuf encode | 8,071.14 | prost 3,428.64 | 2.35× |
-| ValueTypes Protobuf decode | 5,292.43 | quick-protobuf 2,794.22 | 1.89× |
-
-在包含全部 Go 库、C++ simdjson、Rust 库和 BaoHuLu C# 的多语言总报告中的名次，见下文“BaoHuLu 三种语言实现对比”。
-
-![AllTypes JSON decode (Rust)](test/benchmark/reports_rust_macos_m5_20261226_1249/charts/alltypes_json_decode.svg)
-
-![AllTypes Protobuf encode (Rust)](test/benchmark/reports_rust_macos_m5_20261226_1249/charts/alltypes_protobuf_encode.svg)
-
-#### C#：BaoHuLu C# 与 .NET 生态库
-
-C# 的 `FromJSON` 改用 QiWa.Common 的流式读取器后，BaoHuLu C# 在 System.Text.Json、Newtonsoft.Json、SpanJson、Utf8Json、
-Google.Protobuf、protobuf-net、LightProto 中 **8 个维度全部第一**（JSON 解码此前排第 3；Apple M5，详见 [C# 报告](test/benchmark/reports_csharp_macos_m5_20261226_1212/global.md)）。
-
-![AllTypes JSON decode (C#)](test/benchmark/reports_csharp_macos_m5_20261226_1212/charts/alltypes_json_decode.svg)
-
-![ValueTypes JSON decode (C#)](test/benchmark/reports_csharp_macos_m5_20261226_1212/charts/valuetypes_json_decode.svg)
-
-#### BaoHuLu 三种语言实现对比（golang / rust / csharp）
-
-同一份 schema 由 golang、rust、csharp 三套模板生成，与 13 个 Go 库、C++ simdjson、4 个 Rust 库放进同一份
-[多语言总报告](test/benchmark/reports_macos_m5_20261226_2002/global.md)（库名后的括号是实现语言）。单位 MB/s，括号内为在该维度全部库中的名次（Apple M5）：
-
-| 维度 | BaoHuLu (golang) | BaoHuLu (rust) | BaoHuLu (csharp) |
-|---|---:|---:|---:|
-| AllTypes JSON encode | 1,541.37（#3/13） | **3,501.90（#1/13）** | 1,316.66（#4/13） |
-| AllTypes JSON decode | 586.13（#6/14） | **1,668.86（#1/14）** | 989.98（#3/14） |
-| ValueTypes JSON encode | 2,729.73（#3/13） | **4,606.28（#1/13）** | 2,924.05（#2/13） |
-| ValueTypes JSON decode | 886.85（#9/14） | **2,890.75（#1/14）** | 1,867.64（#3/14） |
-| AllTypes Protobuf encode | 1,304.40（#5/9） | **8,265.85（#1/9）** | 2,094.96（#3/9） |
-| AllTypes Protobuf decode | 1,129.10（#2/9） | **2,005.10（#1/9）** | 1,014.50（#3/9） |
-| ValueTypes Protobuf encode | **12,105.05（#1/9）** | 7,977.29（#3/9） | 8,835.07（#2/9） |
-| ValueTypes Protobuf decode | 3,503.56（#2/9） | **5,069.60（#1/9）** | 3,451.46（#3/9） |
-
-rust 版在 7 个维度排第一（其中 AllTypes JSON 解码与 C++ simdjson 只差 0.01%，属于测量误差内的并列）；ValueTypes Protobuf 编码
-golang 版第一（4.87 ns，csharp 6.68 ns，rust 7.40 ns；这次运行早于 rust 版的顶层编码优化，优化后 rust 版同机约 3.5～4.0 ns）。csharp 版相对 golang 版：JSON 解码 1.69× / 2.11×、AllTypes Protobuf 编码 1.61×，
-AllTypes JSON 编码、AllTypes Protobuf 解码、ValueTypes Protobuf 编码较慢，ValueTypes Protobuf 解码持平。
-
-![BaoHuLu 三种语言实现对比](test/benchmark/reports_macos_m5_20261226_2002/charts/baohulu_languages.svg)
+</details>
 
 See: [doc/Performance](./doc/Performance_cn.md)
 

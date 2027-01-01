@@ -90,3 +90,5 @@ jsonscan.MapOf(d, &r.{{$f.Name}}, {{$key}}, {{$val}})
 {{- if lt $tag 128 -}}i--{{"\n"}}{{$ind}}{{printf "dAtA[i] = %d /*field=%d, wireType=%s, (%d<<3)|%d (%d)*/" $tag $number $name $number $wire $tag}}
 {{- else if lt $tag 16384 -}}{{- $low := add (mod $tag 128) 128 -}}{{- $high := div $tag 128 -}}i--{{"\n"}}{{$ind}}{{printf "dAtA[i] = %d /*field=%d, wireType=%s, (%d<<3)|%d=%d, byte[1]=%d>>7 (%d)*/" $high $number $name $number $wire $tag $tag $high}}{{"\n"}}{{$ind}}i--{{"\n"}}{{$ind}}{{printf "dAtA[i] = %d /*byte[0]=%d&0x7f|0x80 (%d)*/" $low $tag $low}}
 {{- else -}}{{printf "i = utils.EncodeVarint(dAtA, i, %d) /*field=%d, wireType=%s, (%d<<3)|%d (%d)*/" $tag $number $name $number $wire $tag}}{{- end -}}{{end}}
+{{/* fn/tagByteList renders the protobuf tag of (field number, wire type) as Go byte literals, e.g. "0xC2, 0x3E". */}}
+{{define "fn/tagByteList"}}{{- range $i, $b := tagBytes (index .Args 0) (index .Args 1) -}}{{if $i}}, {{end}}{{printf "0x%02X" $b}}{{- end -}}{{end}}

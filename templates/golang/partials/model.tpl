@@ -72,6 +72,19 @@
 {{- set $field "Align" $align -}}{{- set $field "Size" $size -}}{{- set $field "Ptrdata" $ptr -}}
 {{end}}
 
+{{/* fn/fixedMsgMax sets FixedMsgMax on a message-typed field (single, repeated or map value): the largest protobuf
+  encoding of the referenced message when all its fields are fixed-size scalars (see fn/isFixedScalarMsg), else 0.
+  ToProtobuf then writes such a message in one forward pass and patches its length prefix afterwards. The bound is
+  computed from the referenced schema message itself (not from the shared model, which is built in an order that
+  only follows single message fields). */}}
+{{define "fn/fixedMsgMax"}}
+{{- $field := index .Args 0 -}}{{- $raw := index .Args 1 -}}{{- $max := 0 -}}
+{{- if and (or $field.IsMsg $field.MapValIsMsg) $raw.Type.Message -}}{{- $ref := $raw.Type.Message -}}{{- $refFields := list -}}
+{{- range $ref.ActiveFields -}}{{- $refFields = append $refFields (goField . $ref) -}}{{- end -}}
+{{- if isFixedScalarMsg $refFields -}}{{- $max = pbScalarMaxSize $refFields -}}{{- end -}}
+{{- end -}}{{- set $field "FixedMsgMax" $max -}}
+{{end}}
+
 {{define "fn/goSchemaModel"}}
 {{- validateGo -}}
 {{- $writerLayouts := dict -}}{{- $readerLayouts := dict -}}{{- $messages := dict -}}{{- $decimal := false -}}
@@ -79,7 +92,7 @@
 {{- if .Generate -}}
 {{- $message := . -}}{{- $fields := list -}}{{- $readerFields := list -}}
 {{- range .ActiveFields -}}
-{{- $field := goField . $message -}}{{- goDimensions $field $writerLayouts -}}{{- $fields = append $fields $field -}}
+{{- $field := goField . $message -}}{{- goDimensions $field $writerLayouts -}}{{- fixedMsgMax $field . -}}{{- $fields = append $fields $field -}}
 {{- $readerField := goField . $message -}}{{- goDimensions $readerField $readerLayouts -}}{{- $readerFields = append $readerFields $readerField -}}
 {{- if $field.IsDecimal -}}{{- $decimal = true -}}{{- end -}}
 {{- end -}}

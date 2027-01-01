@@ -61,6 +61,21 @@ macOS Apple M5（4 P 核 + 6 E 核）上加入 Rust 库后的完整报告：
   （System.Text.Json 反射 / source gen、Newtonsoft.Json、SpanJson、Utf8Json、Google.Protobuf、protobuf-net、LightProto），共 29 个库。
   BaoHuLu (csharp) 在 8 个维度上都是 C# 库中第一；AllTypes JSON 编码 1,378.6 MB/s（第 4/20），之后是 STJ source-gen 1,307.9 MB/s、
   System.Text.Json 1,276.8 MB/s；AllTypes JSON 解码 1,014.1 MB/s（第 3/21），C# 第二名 SpanJson 755.0 MB/s
+- [`reports_macos_m5_ultra_20261231_2241/`](reports_macos_m5_ultra_20261231_2241/global.md)：Go 模板 Protobuf 编码优化后
+  （tag 在生成时展开为字节常量、`AppendVarint` 只保留可内联的 1 字节快路径；ValueTypes 这类定长标量嵌套 message 单遍写入、
+  写完回填长度前缀，不再先调用 `ProtobufSize()`）：与 `_2216` 相比，BaoHuLu (golang) AllTypes Protobuf 编码 58.6 → 40.3 µs
+  （1,378 → 2,004 MB/s，−31%），第 4/12，Go 库中第一（vtprotobuf 71.6 µs）；与 BaoHuLu (csharp) 的比值（Go ÷ C# 吞吐）从 0.63× 提高到 0.88×。
+  其余 7 个维度在 ±2% 以内，ValueTypes Protobuf 解码 17.2 → 14.9 ns（这次没有改解码代码，原因未查）
+- [`reports_macos_m5_ultra_20270101_1229/`](reports_macos_m5_ultra_20270101_1229/global.md)：C# 模板 Protobuf 编码改为永远成功、
+  不抛异常（传入 `default(RentedBuffer)`、字段被并发替换时都改为扩容而不是抛异常），连续标量字段每段只检查一次剩余空间、
+  经 `ref byte` 直接写入：与 `_2241` 相比，BaoHuLu (csharp) ValueTypes Protobuf 编码 6.1 → 3.15 ns（−49%，18,714 MB/s，
+  第 2/12，与第 1 名 BaoHuLu (rust) 3.15 ns 相差 0.02%），AllTypes Protobuf 编码 35.4 → 32.0 µs（−10%，2,530 MB/s，第 2/12）。
+  C# 其余 6 个维度在 ±2% 以内。这次没有改 Go 代码，但 BaoHuLu (golang) ValueTypes Protobuf 解码从 14.9 ns 变成 20.0 ns，
+  在 Protobuf 解码里排到 Go 库第 3（gogo 17.9、vtprotobuf 18.1）。这是进程地址布局（ASLR）带来的波动，不是代码变慢：
+  同一个测试二进制连续启动 20 个进程，结果在 14.9～19.0 ns 之间（中位数 16.9 ns），之前还测到过 20.3 ns；同一进程内几乎不变，
+  而 `go test -count=3` 的 3 个样本都来自同一个进程，所以报告里 3 个样本都是 20.0 ns。
+  用 `posix_spawn` 关闭 ASLR 后，8 个进程都是 16.8～17.1 ns。gogo、vtprotobuf 在 ASLR 下一直稳定在 18.0～18.2 ns。
+  Go 其余维度在 ±3% 以内（ValueTypes JSON 编码 +6%）
 
 C# 库（BaoHuLu C# 生成代码、System.Text.Json / Newtonsoft.Json / SpanJson / Utf8Json /
 Google.Protobuf / protobuf-net / LightProto）的 benchmark 代码位于 [`csharp/`](csharp/)，使用同一份 canonical 输入和

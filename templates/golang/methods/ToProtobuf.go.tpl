@@ -1,3 +1,30 @@
+{{- /* goPbAppendMapKey appends the value of map key k (its tag is already written). */ -}}
+{{define "goPbAppendMapKey"}}
+		{{- if eq .MapKey "string"}}
+		in = utils.AppendVarint(in, uint64(len(k)))
+		in = append(in, k...)
+		{{- else if eq .MapKey "bool"}}
+		if k {
+			in = append(in, 1)
+		} else {
+			in = append(in, 0)
+		}
+		{{- else if eq .MapKey "fixed32"}}
+		in = binary.LittleEndian.AppendUint32(in, k)
+		{{- else if eq .MapKey "sfixed32"}}
+		in = binary.LittleEndian.AppendUint32(in, uint32(k))
+		{{- else if eq .MapKey "fixed64"}}
+		in = binary.LittleEndian.AppendUint64(in, k)
+		{{- else if eq .MapKey "sfixed64"}}
+		in = binary.LittleEndian.AppendUint64(in, uint64(k))
+		{{- else if eq .MapKey "sint32"}}
+		in = utils.AppendVarint(in, uint64((uint32(k)<<1)^uint32(k>>31)))
+		{{- else if eq .MapKey "sint64"}}
+		in = utils.AppendVarint(in, (uint64(k)<<1)^uint64(k>>63))
+		{{- else}}
+		in = utils.AppendVarint(in, uint64(k))
+		{{- end}}
+{{- end -}}
 {{with model . -}}
 {{/* Protobuf encoding: size calculation, append / VT encoding and their helpers. */ -}}
 {{template "partials/header.go.tpl" .}}
@@ -236,7 +263,44 @@ func (m *{{$goName}}) ProtobufSize() int {
 
 func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 {{- range .ReverseFields}}
-{{- if .Map}}
+{{- if and .Map .FixedMsgMax}}
+{{- /* The value message has only fixed-size scalar fields: write the entry in one forward pass and patch the two
+  length prefixes afterwards (1-byte placeholders; a memmove only when a length needs 2+ bytes), instead of calling
+  ProtobufSize() on the value first. Its encoding is at most .FixedMsgMax bytes, so when that is < 128 the value
+  length is always one byte; with a non-string key the whole entry may be bounded below 128 too. */}}
+{{- $keyMax := 0}}
+{{- if ne .MapKey "string"}}{{$keyMax = pbScalarMaxValueSize (dict "Type" .MapKey "IsDecimal" false)}}{{end}}
+{{- $entryMax := add (add 4 $keyMax) .FixedMsgMax}}
+	for k, v := range m.{{.Name}} {
+		// {{.MapVal}} has only fixed-size scalar fields (at most {{.FixedMsgMax}} bytes): single pass, lengths patched below.
+		in = append(in, {{tagByteList .Number 2}}, 0, {{tagByteList 1 (protoWireTypeInt .MapKey)}}) /* {{$goName}}{{.Name}}Tag, entry length placeholder, key tag */
+		at := len(in) - {{add 1 (tagSize 1 (protoWireTypeInt .MapKey))}}
+{{- template "goPbAppendMapKey" .}}
+		in = append(in, {{tagByteList 2 2}}, 0) // value tag, value length placeholder
+		vat := len(in) - 1
+		if v != nil {
+			in = v.ToProtobuf(in)
+		}
+{{- if lt .FixedMsgMax 128}}
+		in[vat] = byte(len(in) - vat - 1)
+{{- else}}
+		if n := len(in) - vat - 1; n < 0x80 {
+			in[vat] = byte(n)
+		} else {
+			in = utils.PatchLenDelim(in, vat)
+		}
+{{- end}}
+{{- if and (ne .MapKey "string") (lt .FixedMsgMax 128) (lt $entryMax 128)}}
+		in[at] = byte(len(in) - at - 1) // the entry is at most {{$entryMax}} bytes
+{{- else}}
+		if n := len(in) - at - 1; n < 0x80 {
+			in[at] = byte(n)
+		} else {
+			in = utils.PatchLenDelim(in, at)
+		}
+{{- end}}
+	}
+{{- else if .Map}}
 	for k, v := range m.{{.Name}} {
 		entrySize := 0
 		{{- if eq .MapKey "string"}}
@@ -304,43 +368,21 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 		{{- else}}
 		entrySize += {{tagSize 2 0}} /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
 		{{- end}}
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireTypeLenDelim)
+		in = append(in, {{tagByteList .Number 2}}) /* {{$goName}}{{.Name}}Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, {{protoWireType .MapKey}})
-		{{- if eq .MapKey "string"}}
-		in = utils.AppendVarint(in, uint64(len(k)))
-		in = append(in, k...)
-		{{- else if eq .MapKey "bool"}}
-		if k {
-			in = utils.AppendVarint(in, 1)
-		} else {
-			in = utils.AppendVarint(in, 0)
-		}
-		{{- else if eq .MapKey "fixed32"}}
-		in = binary.LittleEndian.AppendUint32(in, k)
-		{{- else if eq .MapKey "sfixed32"}}
-		in = binary.LittleEndian.AppendUint32(in, uint32(k))
-		{{- else if eq .MapKey "fixed64"}}
-		in = binary.LittleEndian.AppendUint64(in, k)
-		{{- else if eq .MapKey "sfixed64"}}
-		in = binary.LittleEndian.AppendUint64(in, uint64(k))
-		{{- else if eq .MapKey "sint32"}}
-		in = utils.AppendSint32(in, k)
-		{{- else if eq .MapKey "sint64"}}
-		in = utils.AppendSint64(in, k)
-		{{- else}}
-		in = utils.AppendVarint(in, uint64(k))
-		{{- end}}
+		in = append(in, {{tagByteList 1 (protoWireTypeInt .MapKey)}})
+{{- template "goPbAppendMapKey" .}}
 		{{- if (mapValIsMsg .MapVal)}}
-		in = utils.AppendTag(in, 2, utils.WireTypeLenDelim)
+		in = append(in, {{tagByteList 2 2}})
 		{{- else}}
-		in = utils.AppendTag(in, 2, {{protoWireType .MapVal}})
+		in = append(in, {{tagByteList 2 (protoWireTypeInt .MapVal)}})
 		{{- end}}
 		{{- if eq .MapVal "string"}}
 		in = utils.AppendVarint(in, uint64(len(v)))
 		in = append(in, v...)
 		{{- else if eq .MapVal "bytes"}}
-		in = utils.AppendLenDelim(in, v)
+		in = utils.AppendVarint(in, uint64(len(v)))
+		in = append(in, v...)
 		{{- else if (mapValIsMsg .MapVal)}}
 		in = utils.AppendVarint(in, uint64(valMsgSize))
 		if v != nil {
@@ -359,9 +401,9 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 		{{- else if eq .MapVal "sfixed64"}}
 		in = binary.LittleEndian.AppendUint64(in, uint64(v))
 		{{- else if eq .MapVal "sint32"}}
-		in = utils.AppendSint32(in, v)
+		in = utils.AppendVarint(in, uint64((uint32(v)<<1)^uint32(v>>31)))
 		{{- else if eq .MapVal "sint64"}}
-		in = utils.AppendSint64(in, v)
+		in = utils.AppendVarint(in, (uint64(v)<<1)^uint64(v>>63))
 		{{- else if eq .MapVal "bool"}}
 		if v {
 			in = utils.AppendVarint(in, 1)
@@ -406,13 +448,13 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 			packedSize += (bits.Len64((uint64(v))|1) + 6) / 7
 			{{- end}}
 		}
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireTypeLenDelim)
+		in = append(in, {{tagByteList .Number 2}}) /* {{$goName}}{{.Name}}Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(packedSize))
 		for _, v := range m.{{.Name}} {
 			{{- if eq .Type "sint32"}}
-			in = utils.AppendSint32(in, v)
+			in = utils.AppendVarint(in, uint64((uint32(v)<<1)^uint32(v>>31)))
 			{{- else if eq .Type "sint64"}}
-			in = utils.AppendSint64(in, v)
+			in = utils.AppendVarint(in, (uint64(v)<<1)^uint64(v>>63))
 			{{- else if eq .Type "fixed32"}}
 			in = binary.LittleEndian.AppendUint32(in, uint32(v))
 			{{- else if eq .Type "fixed64"}}
@@ -438,18 +480,37 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 	}
 {{- else if eq .Type "string"}}
 	for _, v := range m.{{.Name}} {
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireTypeLenDelim)
-		in = utils.AppendLenDelim(in, unsafe.Slice(unsafe.StringData(v), len(v)))
+		in = append(in, {{tagByteList .Number 2}}) /* {{$goName}}{{.Name}}Tag, LenDelim */
+		in = utils.AppendVarint(in, uint64(len(v)))
+		in = append(in, v...)
 	}
 {{- else if eq .Type "bytes"}}
 	for _, v := range m.{{.Name}} {
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireTypeLenDelim)
-		in = utils.AppendLenDelim(in, v)
+		in = append(in, {{tagByteList .Number 2}}) /* {{$goName}}{{.Name}}Tag, LenDelim */
+		in = utils.AppendVarint(in, uint64(len(v)))
+		in = append(in, v...)
+	}
+{{- else if .FixedMsgMax}}
+	for i := range m.{{.Name}} {
+		// Empty elements are encoded too: the element count and positions are part of the data.
+		// {{.Type}} has only fixed-size scalar fields (at most {{.FixedMsgMax}} bytes): single pass, length patched below.
+		in = append(in, {{tagByteList .Number 2}}, 0) /* {{$goName}}{{.Name}}Tag, length placeholder */
+		at := len(in) - 1
+		in = m.{{.Name}}[i].ToProtobuf(in)
+{{- if lt .FixedMsgMax 128}}
+		in[at] = byte(len(in) - at - 1)
+{{- else}}
+		if n := len(in) - at - 1; n < 0x80 {
+			in[at] = byte(n)
+		} else {
+			in = utils.PatchLenDelim(in, at)
+		}
+{{- end}}
 	}
 {{- else}}
 	for i := range m.{{.Name}} {
 		// Empty elements are encoded too: the element count and positions are part of the data.
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireTypeLenDelim)
+		in = append(in, {{tagByteList .Number 2}}) /* {{$goName}}{{.Name}}Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(m.{{.Name}}[i].ProtobufSize()))
 		in = m.{{.Name}}[i].ToProtobuf(in)
 	}
@@ -458,15 +519,35 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 {{- if .IsRecursive}}
 	if m.{{.Name}} != nil {
 		// An empty message is encoded too: it is distinct from nil.
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireTypeLenDelim)
+		in = append(in, {{tagByteList .Number 2}}) /* {{$goName}}{{.Name}}Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(m.{{.Name}}.ProtobufSize()))
 		in = m.{{.Name}}.ToProtobuf(in)
+	}
+{{- else if .FixedMsgMax}}
+	{
+		// {{.Type}} has only fixed-size scalar fields (at most {{.FixedMsgMax}} bytes): single pass, length patched below.
+		in = append(in, {{tagByteList .Number 2}}, 0) /* {{$goName}}{{.Name}}Tag, length placeholder */
+		at := len(in) - 1
+		in = m.{{.Name}}.ToProtobuf(in)
+		if n := len(in) - at - 1; n == 0 {
+			in = in[:at-{{tagSize .Number 2}}] // an empty message is not written
+{{- if lt .FixedMsgMax 128}}
+		} else {
+			in[at] = byte(n)
+		}
+{{- else}}
+		} else if n < 0x80 {
+			in[at] = byte(n)
+		} else {
+			in = utils.PatchLenDelim(in, at)
+		}
+{{- end}}
 	}
 {{- else}}
 	{
 		sub := m.{{.Name}}.ProtobufSize()
 		if sub > 0 {
-			in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireTypeLenDelim)
+			in = append(in, {{tagByteList .Number 2}}) /* {{$goName}}{{.Name}}Tag, LenDelim */
 			in = utils.AppendVarint(in, uint64(sub))
 			in = m.{{.Name}}.ToProtobuf(in)
 		}
@@ -475,67 +556,69 @@ func (m *{{$goName}}) ToProtobufByAppend(in []byte) []byte {
 {{- else if .IsDecimal}}
 	if !m.{{.Name}}.IsZero() {
 		_df{{.Name}}, _ := m.{{.Name}}.Round({{.DecimalRound}}).Float64()
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireType64bit)
+		in = append(in, {{tagByteList .Number 1}}) /* {{$goName}}{{.Name}}Tag, 64bit */
 		in = binary.LittleEndian.AppendUint64(in, math.Float64bits(_df{{.Name}}))
 	}
 {{- else if eq .Type "double"}}
 	if m.{{.Name}} != 0 {
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireType64bit)
+		in = append(in, {{tagByteList .Number 1}}) /* {{$goName}}{{.Name}}Tag, 64bit */
 		in = binary.LittleEndian.AppendUint64(in, math.Float64bits(m.{{.Name}}))
 	}
 {{- else if eq .Type "float"}}
 	if m.{{.Name}} != 0 {
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireType32bit)
+		in = append(in, {{tagByteList .Number 5}}) /* {{$goName}}{{.Name}}Tag, 32bit */
 		in = binary.LittleEndian.AppendUint32(in, math.Float32bits(m.{{.Name}}))
 	}
 {{- else if eq .Type "fixed32"}}
 	if m.{{.Name}} != 0 {
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireType32bit)
+		in = append(in, {{tagByteList .Number 5}}) /* {{$goName}}{{.Name}}Tag, 32bit */
 		in = binary.LittleEndian.AppendUint32(in, m.{{.Name}})
 	}
 {{- else if eq .Type "fixed64"}}
 	if m.{{.Name}} != 0 {
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireType64bit)
+		in = append(in, {{tagByteList .Number 1}}) /* {{$goName}}{{.Name}}Tag, 64bit */
 		in = binary.LittleEndian.AppendUint64(in, m.{{.Name}})
 	}
 {{- else if eq .Type "sfixed32"}}
 	if m.{{.Name}} != 0 {
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireType32bit)
+		in = append(in, {{tagByteList .Number 5}}) /* {{$goName}}{{.Name}}Tag, 32bit */
 		in = binary.LittleEndian.AppendUint32(in, uint32(m.{{.Name}}))
 	}
 {{- else if eq .Type "sfixed64"}}
 	if m.{{.Name}} != 0 {
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireType64bit)
+		in = append(in, {{tagByteList .Number 1}}) /* {{$goName}}{{.Name}}Tag, 64bit */
 		in = binary.LittleEndian.AppendUint64(in, uint64(m.{{.Name}}))
 	}
 {{- else if eq .Type "sint32"}}
 	if m.{{.Name}} != 0 {
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireTypeVarint)
-		in = utils.AppendSint32(in, m.{{.Name}})
+		in = append(in, {{tagByteList .Number 0}}) /* {{$goName}}{{.Name}}Tag, Varint */
+		in = utils.AppendVarint(in, uint64((uint32(m.{{.Name}})<<1)^uint32(m.{{.Name}}>>31)))
 	}
 {{- else if eq .Type "sint64"}}
 	if m.{{.Name}} != 0 {
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireTypeVarint)
-		in = utils.AppendSint64(in, m.{{.Name}})
+		in = append(in, {{tagByteList .Number 0}}) /* {{$goName}}{{.Name}}Tag, Varint */
+		in = utils.AppendVarint(in, (uint64(m.{{.Name}})<<1)^uint64(m.{{.Name}}>>63))
 	}
 {{- else if eq .Type "bool"}}
 	if m.{{.Name}} {
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireTypeVarint)
+		in = append(in, {{tagByteList .Number 0}}) /* {{$goName}}{{.Name}}Tag, Varint */
 		in = append(in, 1)
 	}
 {{- else if eq .Type "string"}}
 	if m.{{.Name}} != "" {
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireTypeLenDelim)
-		in = utils.AppendLenDelim(in, unsafe.Slice(unsafe.StringData(m.{{.Name}}), len(m.{{.Name}})))
+		in = append(in, {{tagByteList .Number 2}}) /* {{$goName}}{{.Name}}Tag, LenDelim */
+		in = utils.AppendVarint(in, uint64(len(m.{{.Name}})))
+		in = append(in, m.{{.Name}}...)
 	}
 {{- else if eq .Type "bytes"}}
 	if len(m.{{.Name}}) > 0 {
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireTypeLenDelim)
-		in = utils.AppendLenDelim(in, m.{{.Name}})
+		in = append(in, {{tagByteList .Number 2}}) /* {{$goName}}{{.Name}}Tag, LenDelim */
+		in = utils.AppendVarint(in, uint64(len(m.{{.Name}})))
+		in = append(in, m.{{.Name}}...)
 	}
 {{- else}}
 	if m.{{.Name}} != 0 {
-		in = utils.AppendTag(in, {{$goName}}{{.Name}}Tag, utils.WireTypeVarint)
+		in = append(in, {{tagByteList .Number 0}}) /* {{$goName}}{{.Name}}Tag, Varint */
 		in = utils.AppendVarint(in, uint64(m.{{.Name}}))
 	}
 {{- end}}

@@ -223,75 +223,76 @@ func (m *AllTypes) ProtobufSize() int {
 
 func (m *AllTypes) ToProtobufByAppend(in []byte) []byte {
 	if m.BoolValue {
-		in = utils.AppendTag(in, AllTypesBoolValueTag, utils.WireTypeVarint)
+		in = append(in, 0x68) /* AllTypesBoolValueTag, Varint */
 		in = append(in, 1)
 	}
 	if m.BigTag != 0 {
-		in = utils.AppendTag(in, AllTypesBigTagTag, utils.WireTypeVarint)
+		in = append(in, 0xF8, 0xFF, 0xFF, 0xFF, 0x0F) /* AllTypesBigTagTag, Varint */
 		in = utils.AppendVarint(in, uint64(m.BigTag))
 	}
 	if m.Status != 0 {
-		in = utils.AppendTag(in, AllTypesStatusTag, utils.WireTypeVarint)
+		in = append(in, 0x80, 0x01) /* AllTypesStatusTag, Varint */
 		in = utils.AppendVarint(in, uint64(m.Status))
 	}
 	if m.Sfixed32Value != 0 {
-		in = utils.AppendTag(in, AllTypesSfixed32ValueTag, utils.WireType32bit)
+		in = append(in, 0x5D) /* AllTypesSfixed32ValueTag, 32bit */
 		in = binary.LittleEndian.AppendUint32(in, uint32(m.Sfixed32Value))
 	}
 	if m.Fixed32Value != 0 {
-		in = utils.AppendTag(in, AllTypesFixed32ValueTag, utils.WireType32bit)
+		in = append(in, 0x4D) /* AllTypesFixed32ValueTag, 32bit */
 		in = binary.LittleEndian.AppendUint32(in, m.Fixed32Value)
 	}
 	if m.Sint32Value != 0 {
-		in = utils.AppendTag(in, AllTypesSint32ValueTag, utils.WireTypeVarint)
-		in = utils.AppendSint32(in, m.Sint32Value)
+		in = append(in, 0x38) /* AllTypesSint32ValueTag, Varint */
+		in = utils.AppendVarint(in, uint64((uint32(m.Sint32Value)<<1)^uint32(m.Sint32Value>>31)))
 	}
 	if m.Uint32Value != 0 {
-		in = utils.AppendTag(in, AllTypesUint32ValueTag, utils.WireTypeVarint)
+		in = append(in, 0x28) /* AllTypesUint32ValueTag, Varint */
 		in = utils.AppendVarint(in, uint64(m.Uint32Value))
 	}
 	if m.Int32Value != 0 {
-		in = utils.AppendTag(in, AllTypesInt32ValueTag, utils.WireTypeVarint)
+		in = append(in, 0x18) /* AllTypesInt32ValueTag, Varint */
 		in = utils.AppendVarint(in, uint64(m.Int32Value))
 	}
 	if m.FloatValue != 0 {
-		in = utils.AppendTag(in, AllTypesFloatValueTag, utils.WireType32bit)
+		in = append(in, 0x15) /* AllTypesFloatValueTag, 32bit */
 		in = binary.LittleEndian.AppendUint32(in, math.Float32bits(m.FloatValue))
 	}
 	if m.Sfixed64Value != 0 {
-		in = utils.AppendTag(in, AllTypesSfixed64ValueTag, utils.WireType64bit)
+		in = append(in, 0x61) /* AllTypesSfixed64ValueTag, 64bit */
 		in = binary.LittleEndian.AppendUint64(in, uint64(m.Sfixed64Value))
 	}
 	if m.Fixed64Value != 0 {
-		in = utils.AppendTag(in, AllTypesFixed64ValueTag, utils.WireType64bit)
+		in = append(in, 0x51) /* AllTypesFixed64ValueTag, 64bit */
 		in = binary.LittleEndian.AppendUint64(in, m.Fixed64Value)
 	}
 	if m.Sint64Value != 0 {
-		in = utils.AppendTag(in, AllTypesSint64ValueTag, utils.WireTypeVarint)
-		in = utils.AppendSint64(in, m.Sint64Value)
+		in = append(in, 0x40) /* AllTypesSint64ValueTag, Varint */
+		in = utils.AppendVarint(in, (uint64(m.Sint64Value)<<1)^uint64(m.Sint64Value>>63))
 	}
 	if m.Uint64Value != 0 {
-		in = utils.AppendTag(in, AllTypesUint64ValueTag, utils.WireTypeVarint)
+		in = append(in, 0x30) /* AllTypesUint64ValueTag, Varint */
 		in = utils.AppendVarint(in, uint64(m.Uint64Value))
 	}
 	if m.Int64Value != 0 {
-		in = utils.AppendTag(in, AllTypesInt64ValueTag, utils.WireTypeVarint)
+		in = append(in, 0x20) /* AllTypesInt64ValueTag, Varint */
 		in = utils.AppendVarint(in, uint64(m.Int64Value))
 	}
 	if m.DoubleValue != 0 {
-		in = utils.AppendTag(in, AllTypesDoubleValueTag, utils.WireType64bit)
+		in = append(in, 0x09) /* AllTypesDoubleValueTag, 64bit */
 		in = binary.LittleEndian.AppendUint64(in, math.Float64bits(m.DoubleValue))
 	}
 	for _, v := range m.Tags {
-		in = utils.AppendTag(in, AllTypesTagsTag, utils.WireTypeLenDelim)
-		in = utils.AppendLenDelim(in, unsafe.Slice(unsafe.StringData(v), len(v)))
+		in = append(in, 0x9A, 0x01) /* AllTypesTagsTag, LenDelim */
+		in = utils.AppendVarint(in, uint64(len(v)))
+		in = append(in, v...)
 	}
 	if len(m.Numbers) > 0 {
 		packedSize := 0
 		for _, v := range m.Numbers {
 			packedSize += (bits.Len64((uint64(v))|1) + 6) / 7
 		}
-		in = utils.AppendTag(in, AllTypesNumbersTag, utils.WireTypeLenDelim)
+		in = append(in, 0x92, 0x01) /* AllTypesNumbersTag, LenDelim */
 		in = utils.AppendVarint(in, uint64(packedSize))
 		for _, v := range m.Numbers {
 			in = utils.AppendVarint(in, uint64(v))
@@ -300,18 +301,20 @@ func (m *AllTypes) ToProtobufByAppend(in []byte) []byte {
 	{
 		sub := m.Child.ProtobufSize()
 		if sub > 0 {
-			in = utils.AppendTag(in, AllTypesChildTag, utils.WireTypeLenDelim)
+			in = append(in, 0x8A, 0x01) /* AllTypesChildTag, LenDelim */
 			in = utils.AppendVarint(in, uint64(sub))
 			in = m.Child.ToProtobuf(in)
 		}
 	}
 	if len(m.BytesValue) > 0 {
-		in = utils.AppendTag(in, AllTypesBytesValueTag, utils.WireTypeLenDelim)
-		in = utils.AppendLenDelim(in, m.BytesValue)
+		in = append(in, 0x7A) /* AllTypesBytesValueTag, LenDelim */
+		in = utils.AppendVarint(in, uint64(len(m.BytesValue)))
+		in = append(in, m.BytesValue...)
 	}
 	if m.StringValue != "" {
-		in = utils.AppendTag(in, AllTypesStringValueTag, utils.WireTypeLenDelim)
-		in = utils.AppendLenDelim(in, unsafe.Slice(unsafe.StringData(m.StringValue), len(m.StringValue)))
+		in = append(in, 0x72) /* AllTypesStringValueTag, LenDelim */
+		in = utils.AppendVarint(in, uint64(len(m.StringValue)))
+		in = append(in, m.StringValue...)
 	}
 	for k, v := range m.M14 {
 		entrySize := 0
@@ -320,12 +323,12 @@ func (m *AllTypes) ToProtobufByAppend(in []byte) []byte {
 			entrySize += 1 /* TagSize(1, LenDelim=2) */ + (bits.Len64((uint64(kn))|1)+6)/7 + kn
 		}
 		entrySize += 1 /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
-		in = utils.AppendTag(in, AllTypesM14Tag, utils.WireTypeLenDelim)
+		in = append(in, 0xFA, 0x44) /* AllTypesM14Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireTypeLenDelim)
+		in = append(in, 0x0A)
 		in = utils.AppendVarint(in, uint64(len(k)))
 		in = append(in, k...)
-		in = utils.AppendTag(in, 2, utils.WireTypeVarint)
+		in = append(in, 0x10)
 		in = utils.AppendVarint(in, uint64(v))
 	}
 	for k, v := range m.M13 {
@@ -338,13 +341,14 @@ func (m *AllTypes) ToProtobufByAppend(in []byte) []byte {
 			vn := len(v)
 			entrySize += 1 /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(vn))|1)+6)/7 + vn
 		}
-		in = utils.AppendTag(in, AllTypesM13Tag, utils.WireTypeLenDelim)
+		in = append(in, 0xF2, 0x44) /* AllTypesM13Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireTypeLenDelim)
+		in = append(in, 0x0A)
 		in = utils.AppendVarint(in, uint64(len(k)))
 		in = append(in, k...)
-		in = utils.AppendTag(in, 2, utils.WireTypeLenDelim)
-		in = utils.AppendLenDelim(in, v)
+		in = append(in, 0x12)
+		in = utils.AppendVarint(in, uint64(len(v)))
+		in = append(in, v...)
 	}
 	for k, v := range m.Children {
 		entrySize := 0
@@ -354,11 +358,11 @@ func (m *AllTypes) ToProtobufByAppend(in []byte) []byte {
 			valMsgSize = v.ProtobufSize()
 		}
 		entrySize += 1 /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(valMsgSize))|1)+6)/7 + valMsgSize
-		in = utils.AppendTag(in, AllTypesChildrenTag, utils.WireTypeLenDelim)
+		in = append(in, 0xA2, 0x3F) /* AllTypesChildrenTag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireTypeVarint)
+		in = append(in, 0x08)
 		in = utils.AppendVarint(in, uint64(k))
-		in = utils.AppendTag(in, 2, utils.WireTypeLenDelim)
+		in = append(in, 0x12)
 		in = utils.AppendVarint(in, uint64(valMsgSize))
 		if v != nil {
 			in = v.ToProtobuf(in)
@@ -366,140 +370,136 @@ func (m *AllTypes) ToProtobufByAppend(in []byte) []byte {
 	}
 	if m.Next != nil {
 		// An empty message is encoded too: it is distinct from nil.
-		in = utils.AppendTag(in, AllTypesNextTag, utils.WireTypeLenDelim)
+		in = append(in, 0x9A, 0x3F) /* AllTypesNextTag, LenDelim */
 		in = utils.AppendVarint(in, uint64(m.Next.ProtobufSize()))
 		in = m.Next.ToProtobuf(in)
 	}
 	for k, v := range m.Values {
-		entrySize := 0
-		{
-			kn := len(k)
-			entrySize += 1 /* TagSize(1, LenDelim=2) */ + (bits.Len64((uint64(kn))|1)+6)/7 + kn
-		}
-		var valMsgSize int
-		if v != nil {
-			valMsgSize = v.ProtobufSize()
-		}
-		entrySize += 1 /* TagSize(2, LenDelim=2) */ + (bits.Len64((uint64(valMsgSize))|1)+6)/7 + valMsgSize
-		in = utils.AppendTag(in, AllTypesValuesTag, utils.WireTypeLenDelim)
-		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireTypeLenDelim)
+		// ValueTypes has only fixed-size scalar fields (at most 112 bytes): single pass, lengths patched below.
+		in = append(in, 0x92, 0x3F, 0, 0x0A) /* AllTypesValuesTag, entry length placeholder, key tag */
+		at := len(in) - 2
 		in = utils.AppendVarint(in, uint64(len(k)))
 		in = append(in, k...)
-		in = utils.AppendTag(in, 2, utils.WireTypeLenDelim)
-		in = utils.AppendVarint(in, uint64(valMsgSize))
+		in = append(in, 0x12, 0) // value tag, value length placeholder
+		vat := len(in) - 1
 		if v != nil {
 			in = v.ToProtobuf(in)
+		}
+		in[vat] = byte(len(in) - vat - 1)
+		if n := len(in) - at - 1; n < 0x80 {
+			in[at] = byte(n)
+		} else {
+			in = utils.PatchLenDelim(in, at)
 		}
 	}
 	for k, v := range m.M10 {
 		entrySize := 0
 		entrySize += 1 /* TagSize(1, 64bit=1) */ + 8
 		entrySize += 1 /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
-		in = utils.AppendTag(in, AllTypesM10Tag, utils.WireTypeLenDelim)
+		in = append(in, 0x8A, 0x3F) /* AllTypesM10Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireType64bit)
+		in = append(in, 0x09)
 		in = binary.LittleEndian.AppendUint64(in, uint64(k))
-		in = utils.AppendTag(in, 2, utils.WireTypeVarint)
+		in = append(in, 0x10)
 		in = utils.AppendVarint(in, uint64(v))
 	}
 	for k, v := range m.M9 {
 		entrySize := 0
 		entrySize += 1 /* TagSize(1, 32bit=5) */ + 4
 		entrySize += 1 /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
-		in = utils.AppendTag(in, AllTypesM9Tag, utils.WireTypeLenDelim)
+		in = append(in, 0x82, 0x3F) /* AllTypesM9Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireType32bit)
+		in = append(in, 0x0D)
 		in = binary.LittleEndian.AppendUint32(in, uint32(k))
-		in = utils.AppendTag(in, 2, utils.WireTypeVarint)
+		in = append(in, 0x10)
 		in = utils.AppendVarint(in, uint64(v))
 	}
 	for k, v := range m.M8 {
 		entrySize := 0
 		entrySize += 1 /* TagSize(1, 64bit=1) */ + 8
 		entrySize += 1 /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
-		in = utils.AppendTag(in, AllTypesM8Tag, utils.WireTypeLenDelim)
+		in = append(in, 0xFA, 0x3E) /* AllTypesM8Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireType64bit)
+		in = append(in, 0x09)
 		in = binary.LittleEndian.AppendUint64(in, k)
-		in = utils.AppendTag(in, 2, utils.WireTypeVarint)
+		in = append(in, 0x10)
 		in = utils.AppendVarint(in, uint64(v))
 	}
 	for k, v := range m.M7 {
 		entrySize := 0
 		entrySize += 1 /* TagSize(1, 32bit=5) */ + 4
 		entrySize += 1 /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
-		in = utils.AppendTag(in, AllTypesM7Tag, utils.WireTypeLenDelim)
+		in = append(in, 0xF2, 0x3E) /* AllTypesM7Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireType32bit)
+		in = append(in, 0x0D)
 		in = binary.LittleEndian.AppendUint32(in, k)
-		in = utils.AppendTag(in, 2, utils.WireTypeVarint)
+		in = append(in, 0x10)
 		in = utils.AppendVarint(in, uint64(v))
 	}
 	for k, v := range m.M6 {
 		entrySize := 0
 		entrySize += 1 /* TagSize(1, Varint=0) */ + (bits.Len64(((uint64(k)<<1)^uint64(k>>63))|1)+6)/7
 		entrySize += 1 /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
-		in = utils.AppendTag(in, AllTypesM6Tag, utils.WireTypeLenDelim)
+		in = append(in, 0xEA, 0x3E) /* AllTypesM6Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireTypeVarint)
-		in = utils.AppendSint64(in, k)
-		in = utils.AppendTag(in, 2, utils.WireTypeVarint)
+		in = append(in, 0x08)
+		in = utils.AppendVarint(in, (uint64(k)<<1)^uint64(k>>63))
+		in = append(in, 0x10)
 		in = utils.AppendVarint(in, uint64(v))
 	}
 	for k, v := range m.M5 {
 		entrySize := 0
 		entrySize += 1 /* TagSize(1, Varint=0) */ + (bits.Len64((uint64((uint32(k)<<1)^uint32(k>>31)))|1)+6)/7
 		entrySize += 1 /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
-		in = utils.AppendTag(in, AllTypesM5Tag, utils.WireTypeLenDelim)
+		in = append(in, 0xE2, 0x3E) /* AllTypesM5Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireTypeVarint)
-		in = utils.AppendSint32(in, k)
-		in = utils.AppendTag(in, 2, utils.WireTypeVarint)
+		in = append(in, 0x08)
+		in = utils.AppendVarint(in, uint64((uint32(k)<<1)^uint32(k>>31)))
+		in = append(in, 0x10)
 		in = utils.AppendVarint(in, uint64(v))
 	}
 	for k, v := range m.M4 {
 		entrySize := 0
 		entrySize += 1 /* TagSize(1, utils.WireTypeVarint) */ + (bits.Len64((uint64(k))|1)+6)/7
 		entrySize += 1 /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
-		in = utils.AppendTag(in, AllTypesM4Tag, utils.WireTypeLenDelim)
+		in = append(in, 0xDA, 0x3E) /* AllTypesM4Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireTypeVarint)
+		in = append(in, 0x08)
 		in = utils.AppendVarint(in, uint64(k))
-		in = utils.AppendTag(in, 2, utils.WireTypeVarint)
+		in = append(in, 0x10)
 		in = utils.AppendVarint(in, uint64(v))
 	}
 	for k, v := range m.M3 {
 		entrySize := 0
 		entrySize += 1 /* TagSize(1, utils.WireTypeVarint) */ + (bits.Len64((uint64(k))|1)+6)/7
 		entrySize += 1 /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
-		in = utils.AppendTag(in, AllTypesM3Tag, utils.WireTypeLenDelim)
+		in = append(in, 0xD2, 0x3E) /* AllTypesM3Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireTypeVarint)
+		in = append(in, 0x08)
 		in = utils.AppendVarint(in, uint64(k))
-		in = utils.AppendTag(in, 2, utils.WireTypeVarint)
+		in = append(in, 0x10)
 		in = utils.AppendVarint(in, uint64(v))
 	}
 	for k, v := range m.M2 {
 		entrySize := 0
 		entrySize += 1 /* TagSize(1, utils.WireTypeVarint) */ + (bits.Len64((uint64(k))|1)+6)/7
 		entrySize += 1 /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
-		in = utils.AppendTag(in, AllTypesM2Tag, utils.WireTypeLenDelim)
+		in = append(in, 0xCA, 0x3E) /* AllTypesM2Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireTypeVarint)
+		in = append(in, 0x08)
 		in = utils.AppendVarint(in, uint64(k))
-		in = utils.AppendTag(in, 2, utils.WireTypeVarint)
+		in = append(in, 0x10)
 		in = utils.AppendVarint(in, uint64(v))
 	}
 	for k, v := range m.M1 {
 		entrySize := 0
 		entrySize += 1 /* TagSize(1, utils.WireTypeVarint) */ + (bits.Len64((uint64(k))|1)+6)/7
 		entrySize += 1 /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
-		in = utils.AppendTag(in, AllTypesM1Tag, utils.WireTypeLenDelim)
+		in = append(in, 0xC2, 0x3E) /* AllTypesM1Tag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireTypeVarint)
+		in = append(in, 0x08)
 		in = utils.AppendVarint(in, uint64(k))
-		in = utils.AppendTag(in, 2, utils.WireTypeVarint)
+		in = append(in, 0x10)
 		in = utils.AppendVarint(in, uint64(v))
 	}
 	for k, v := range m.Scores {
@@ -509,12 +509,12 @@ func (m *AllTypes) ToProtobufByAppend(in []byte) []byte {
 			entrySize += 1 /* TagSize(1, LenDelim=2) */ + (bits.Len64((uint64(kn))|1)+6)/7 + kn
 		}
 		entrySize += 1 /* TagSize(2, Varint=0) */ + (bits.Len64((uint64(v))|1)+6)/7
-		in = utils.AppendTag(in, AllTypesScoresTag, utils.WireTypeLenDelim)
+		in = append(in, 0xA2, 0x01) /* AllTypesScoresTag, LenDelim */
 		in = utils.AppendVarint(in, uint64(entrySize))
-		in = utils.AppendTag(in, 1, utils.WireTypeLenDelim)
+		in = append(in, 0x0A)
 		in = utils.AppendVarint(in, uint64(len(k)))
 		in = append(in, k...)
-		in = utils.AppendTag(in, 2, utils.WireTypeVarint)
+		in = append(in, 0x10)
 		in = utils.AppendVarint(in, uint64(v))
 	}
 	return in

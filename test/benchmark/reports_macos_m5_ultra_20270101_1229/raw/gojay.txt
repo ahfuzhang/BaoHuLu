@@ -1,0 +1,29 @@
+# command: GOMAXPROCS=12 taskpolicy -t 0 -l 0 go test ./gojay -run ^$ -bench . -benchmem -benchtime 1s -count 3
+# cpu_binding: taskpolicy -t 0 -l 0 (P-core QoS) + GOMAXPROCS=12
+goos: darwin
+goarch: arm64
+pkg: github.com/ahfuzhang/BaoHuLu/test/benchmark/gojay
+cpu: Apple M5 Ultra
+BenchmarkAllTypes_JSONEncode-12            	    5890	    201615 ns/op	 636.03 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONEncode-12            	    5919	    202632 ns/op	 632.84 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONEncode-12            	    5890	    203875 ns/op	 628.98 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONEncode-12          	 3543997	       338.2 ns/op	 686.04 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONEncode-12          	 3546438	       338.1 ns/op	 686.11 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONEncode-12          	 3548070	       338.2 ns/op	 685.89 MB/s	       0 B/op	       0 allocs/op
+BenchmarkAllTypes_JSONDecode-12            	    2172	    537789 ns/op	 238.45 MB/s	  410317 B/op	    5669 allocs/op
+BenchmarkAllTypes_JSONDecode-12            	    2202	    536878 ns/op	 238.85 MB/s	  410315 B/op	    5669 allocs/op
+BenchmarkAllTypes_JSONDecode-12            	    2244	    536551 ns/op	 239.00 MB/s	  410314 B/op	    5669 allocs/op
+BenchmarkValueTypes_JSONDecode-12          	 5041608	       239.4 ns/op	 969.21 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONDecode-12          	 5013717	       238.5 ns/op	 972.61 MB/s	     240 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONDecode-12          	 5088214	       235.1 ns/op	 986.82 MB/s	     240 B/op	       1 allocs/op
+BenchmarkAllTypes_JSONEncodeAlloc-12       	    5320	    225667 ns/op	 568.24 MB/s	  291680 B/op	       9 allocs/op
+BenchmarkAllTypes_JSONEncodeAlloc-12       	    5347	    225985 ns/op	 567.44 MB/s	  291648 B/op	       9 allocs/op
+BenchmarkAllTypes_JSONEncodeAlloc-12       	    5281	    226488 ns/op	 566.18 MB/s	  291871 B/op	       9 allocs/op
+BenchmarkValueTypes_JSONEncodeAlloc-12     	 2897869	       416.8 ns/op	 556.62 MB/s	     512 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncodeAlloc-12     	 2888242	       416.0 ns/op	 557.73 MB/s	     512 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONEncodeAlloc-12     	 2885060	       415.7 ns/op	 558.09 MB/s	     512 B/op	       1 allocs/op
+BenchmarkValueTypes_JSONDecodeUnsafe-12    	 5802063	       207.4 ns/op	1118.74 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecodeUnsafe-12    	 5728693	       208.3 ns/op	1114.02 MB/s	       0 B/op	       0 allocs/op
+BenchmarkValueTypes_JSONDecodeUnsafe-12    	 5722918	       208.4 ns/op	1113.48 MB/s	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/ahfuzhang/BaoHuLu/test/benchmark/gojay	30.086s
